@@ -1,0 +1,90 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Routing;
+using static OpenIddict.Abstractions.OpenIddictConstants;
+
+namespace CashBridge.Participants.Identity;
+
+/// <summary>The page where an employee enters a password. It has no script and nothing from another address.</summary>
+internal static class LoginEndpoints
+{
+    public const string Path = "/login";
+    public const string ReturnUrl = "returnUrl";
+    public const string SecurityStamp = "security_stamp";
+
+    private const string Style =
+        "body{font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;background:#f4f5f7;color:#1c2330}"
+        + "form{display:grid;gap:12px;width:min(320px,88vw)}h1{font-size:22px;margin:0}label{display:grid;gap:4px}"
+        + "input,button{font:inherit;padding:10px;border:1px solid #767f8d;border-radius:6px}button{background:#1c4fd6;color:#fff;border:0}"
+        + "p{margin:0;color:#a31621}";
+
+    private static readonly string ContentSecurityPolicy =
+        $"default-src 'none'; style-src 'sha256-{Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(Style)))}'; "
+        + "base-uri 'none'; frame-ancestors 'none'";
+
+    public static void Map(IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet(Path, (HttpContext http, IAntiforgery antiforgery, string returnUrl = "") =>
+            IsAllowed(returnUrl) ? Page(http, antiforgery, error: null) : Results.BadRequest()).AllowAnonymous();
+        endpoints.MapPost(Path, SignInAsync).AllowAnonymous();
+    }
+
+    private static async Task<IResult> SignInAsync(
+        HttpContext http, IAntiforgery antiforgery, PasswordLogin login, CancellationToken cancellationToken, string returnUrl = "")
+    {
+        if (!IsAllowed(returnUrl) || !http.Request.HasFormContentType || !await antiforgery.IsRequestValidAsync(http))
+        {
+            return Results.BadRequest();
+        }
+
+        var form = await http.Request.ReadFormAsync(cancellationToken);
+        if (await login.FindAsync(form["user"].ToString(), form["password"].ToString(), cancellationToken) is not { } user)
+        {
+            return Page(http, antiforgery, "The user name or the password is not correct.");
+        }
+
+        return TypedResults.SignIn(PrincipalOf(user), new() { RedirectUri = returnUrl }, IdentityServices.LoginScheme);
+    }
+
+    // The page is only a step of the authorization, so it never sends the browser anywhere else.
+    private static bool IsAllowed(string returnUrl) => returnUrl.StartsWith("/connect/authorize?", StringComparison.Ordinal);
+
+    private static ClaimsPrincipal PrincipalOf(IdentityUser<Guid> user) => new(new ClaimsIdentity(
+        [new Claim(Claims.Subject, user.Id.ToString()), new Claim(SecurityStamp, user.SecurityStamp!)], IdentityServices.LoginScheme));
+
+    private static IResult Page(HttpContext http, IAntiforgery antiforgery, string? error)
+    {
+        var token = antiforgery.GetAndStoreTokens(http);
+        http.Response.Headers.ContentSecurityPolicy = ContentSecurityPolicy;
+        http.Response.Headers.CacheControl = "no-store";
+        http.Response.Headers["Referrer-Policy"] = "no-referrer";
+
+        return Results.Content($"""
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width">
+            <title>CashBridge: sign in</title>
+            <style>{Style}</style>
+            </head>
+            <body>
+            <form method="post">
+            <h1>CashBridge BackOffice</h1>
+            {(error is null ? "" : $"<p role=\"alert\">{error}</p>")}
+            <label>User name <input name="user" autocomplete="username" required autofocus></label>
+            <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+            <input type="hidden" name="{token.FormFieldName}" value="{HtmlEncoder.Default.Encode(token.RequestToken!)}">
+            <button>Sign in</button>
+            </form>
+            </body>
+            </html>
+            """, "text/html; charset=utf-8");
+    }
+}

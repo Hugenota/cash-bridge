@@ -7,24 +7,20 @@ using CashBridge.Providers;
 using CashBridge.Reconciliation;
 using CashBridge.Sessions;
 using CashBridge.Settlement;
-using CashBridge.SharedKernel.Http;
 using CashBridge.Transactions;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = RequestLimits.MaxBodySize);
+
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddRateLimiter(_ => { });
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>(
     "database", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
-builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
-{
-    if (context.ProblemDetails.Status == StatusCodes.Status500InternalServerError)
-    {
-        context.ProblemDetails.Extensions.TryAdd(ErrorHttpExtensions.CodeKey, "internal_error");
-    }
-});
+builder.Services.AddApiErrors();
 
-builder.Services.AddParticipantsModule(builder.Configuration);
+builder.Services.AddParticipantsModule(builder.Configuration, builder.Environment);
 builder.Services.AddDevicesModule(builder.Configuration);
 builder.Services.AddSessionsModule(builder.Configuration);
 builder.Services.AddTransactionsModule(builder.Configuration);
@@ -36,11 +32,17 @@ builder.Services.AddNotificationsModule(builder.Configuration);
 
 var app = builder.Build();
 
-app.UseExceptionHandler();
+app.UseApiErrors();
+app.UseLoginLimit();
+app.UseAuthentication();
+app.UseRequestLimit();
+app.UseAuthorization();
 
 // Liveness only says that the process responds. Checks tagged "ready" decide about readiness.
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
+    .AllowAnonymous().DisableRateLimiting();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
+    .AllowAnonymous().DisableRateLimiting();
 
 app.MapParticipantsEndpoints();
 app.MapDevicesEndpoints();
