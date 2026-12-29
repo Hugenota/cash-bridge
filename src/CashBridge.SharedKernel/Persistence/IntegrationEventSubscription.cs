@@ -41,6 +41,10 @@ internal sealed class IntegrationEventSubscription<TContext, TEvent, THandler>()
         await handler.HandleAsync(EventSerializer.Deserialize<TEvent>(message.Payload), cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
+
+        // When a statement has failed and the handler has hidden the error, PostgreSQL turns COMMIT into a silent
+        // rollback. Any other statement is refused in that state, so this one reveals the problem.
+        await context.Database.ExecuteSqlAsync($"SELECT 1", cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 }

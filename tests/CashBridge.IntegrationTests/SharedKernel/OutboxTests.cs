@@ -230,6 +230,29 @@ public sealed class OutboxTests(PostgresFixture postgres) : MessagingTest(postgr
     }
 
     [Fact]
+    public async Task EventUnknownToThisVersion_dispatched_waitsForAVersionThatKnowsIt()
+    {
+        await using var services = Start();
+        var orderId = await PlaceOrderAsync(services);
+        await RenameEventsAsync("orders.from_the_future");
+
+        await DispatchAsync(services);
+
+        var message = await MessageAsync(services);
+        message.Status.ShouldBe(OutboxStatus.Pending);
+        message.Attempts.ShouldBe(1);
+
+        await RenameEventsAsync("orders.placed");
+        Clock.Advance(TimeSpan.FromSeconds(2));
+        await DispatchAsync(services);
+
+        (await InvoicedOrdersAsync(services)).ShouldBe([orderId]);
+
+        Task<int> RenameEventsAsync(string name) => QueryAsync<OrdersContext, int>(services, context =>
+            context.Database.ExecuteSqlAsync($"UPDATE probe_orders.outbox_messages SET event_name = {name}", CancellationToken));
+    }
+
+    [Fact]
     public async Task Handler_changesAggregate_publishesItsEventFromItsOwnModule()
     {
         await using var services = Start();

@@ -1,3 +1,4 @@
+using CashBridge.SharedKernel.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -15,6 +16,9 @@ internal sealed partial class OutboxDispatcher<TContext>(
     private const int BatchSize = 20;
 
     private readonly ILookup<string, IntegrationEventSubscription> _subscriptions = subscriptions.ToLookup(s => s.EventName);
+
+    /// <summary>A module publishes only events declared in its own assembly.</summary>
+    private readonly HashSet<string> _knownEvents = EventName.AllIn(typeof(TContext).Assembly);
 
     /// <summary>
     /// Processes one batch and returns its size. The rows stay locked until the end, so another instance skips them.
@@ -52,6 +56,13 @@ internal sealed partial class OutboxDispatcher<TContext>(
     private async Task DeliverAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
         Exception? failure = null;
+        if (!_knownEvents.Contains(message.EventName))
+        {
+            // A damaged row, or an event of a newer version during a deployment. Retried, so that version can handle it.
+            failure = new UnknownEventException();
+            LogEventUnknown(message.EventName, message.Id, message.Attempts + 1);
+        }
+
         foreach (var subscription in _subscriptions[message.EventName])
         {
             try
@@ -80,9 +91,15 @@ internal sealed partial class OutboxDispatcher<TContext>(
         }
     }
 
+    [LoggerMessage(LogLevel.Warning, "{EventName} {EventId} is unknown to this version, attempt {Attempt}.")]
+    private partial void LogEventUnknown(string eventName, Guid eventId, int attempt);
+
     [LoggerMessage(LogLevel.Warning, "Handling of {EventName} {EventId} failed on attempt {Attempt}.")]
     private partial void LogHandlerFailed(Exception exception, string eventName, Guid eventId, int attempt);
 
     [LoggerMessage(LogLevel.Error, "{EventName} {EventId} is dead after {Attempts} attempts and needs a manual decision.")]
     private partial void LogMessageDead(string eventName, Guid eventId, int attempts);
 }
+
+/// <summary>Only its name matters: it is stored as the last error of the message.</summary>
+internal sealed class UnknownEventException : Exception;

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using CashBridge.IntegrationTests.Infrastructure;
 using CashBridge.Transactions;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +33,20 @@ public sealed class ApiDatabaseTests(PostgresFixture postgres) : ApiTest(postgre
             "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none";
 
         (await ProbeAsync(path)).ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task DatabaseFrozen_readinessProbed_answersWithinSeconds()
+    {
+        // The system accepts the connection, but nobody ever answers. The driver itself would wait without a limit.
+        using var frozen = new TcpListener(IPAddress.Loopback, 0);
+        frozen.Start();
+        Api.Services.GetRequiredService<IConfiguration>()["ConnectionStrings:CashBridge"] =
+            $"Host=127.0.0.1;Port={((IPEndPoint)frozen.LocalEndpoint).Port};Database=none;Username=none;Password=none;Timeout=0";
+
+        var status = await ProbeAsync("/health/ready").WaitAsync(TimeSpan.FromSeconds(10), CancellationToken);
+
+        status.ShouldBe(HttpStatusCode.ServiceUnavailable);
     }
 
     private async Task<HttpStatusCode> ProbeAsync(string path)
