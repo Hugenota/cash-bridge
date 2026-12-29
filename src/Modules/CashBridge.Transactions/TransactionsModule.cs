@@ -21,6 +21,7 @@ public static class TransactionsModule
 
     public static IEndpointRouteBuilder MapTransactionsEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        DeviceEndpoints.Map(endpoints);
         PartnerEndpoints.Map(endpoints);
 
         return endpoints;

@@ -1,49 +1,32 @@
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Text.Json;
+using CashBridge.Devices;
+using CashBridge.Devices.Contracts;
 using CashBridge.IntegrationTests.Infrastructure;
-using CashBridge.IntegrationTests.Participants;
 using CashBridge.Sessions.Contracts;
 using CashBridge.SharedKernel;
 using CashBridge.SharedKernel.Persistence;
 using CashBridge.Transactions;
 using CashBridge.Transactions.Contracts;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CashBridge.IntegrationTests.Transactions;
 
-/// <summary>The Partner API as a bank uses it: with a real token and through HTTP.</summary>
-public sealed class PartnerApiTests(PostgresFixture postgres) : IdentityTest(postgres), IAsyncLifetime
+/// <summary>The Partner API as a bank uses it.</summary>
+public sealed class PartnerApiTests(PostgresFixture postgres) : TransactionsApiTest(postgres)
 {
-    private static readonly object Amount = new { minorUnits = 50_000, currency = "PLN" };
-
-    private WebApplicationFactory<Program> _host = null!;
-    private HttpClient _client = null!;
-    private string _bank = "";
-    private string _otherBank = "";
-
-    async ValueTask IAsyncLifetime.InitializeAsync()
-    {
-        await InitializeAsync();
-        _host = Host();
-        _client = _host.CreateClient();
-        _bank = await TokenAsync(_client, TestIdentity.BankClientId, TestIdentity.BankSecret);
-        _otherBank = await TokenAsync(_client, "other-provider", OtherSecret);
-    }
-
     [Fact]
     public async Task Claim_accepted_returnsWhatTheCustomerHasToConfirm()
     {
-        var (status, body) = await ClaimAsync(await OpenAsync());
+        var (status, body, _) = await ClaimAsync(await OpenAsync());
 
         status.ShouldBe(HttpStatusCode.OK);
         body.GetProperty("operationType").GetString().ShouldBe("Withdrawal");
         body.GetProperty("amount").GetProperty("minorUnits").GetInt64().ShouldBe(50_000);
         body.GetProperty("amount").GetProperty("currency").GetString().ShouldBe("PLN");
         body.GetProperty("expiresAt").GetDateTimeOffset().ShouldBe(Api.Clock.GetUtcNow().AddSeconds(120));
+        body.GetProperty("operatorName").GetString().ShouldBe("Operator <script>");
+        body.GetProperty("deviceAddress").GetString().ShouldBe("1 Test Street");
         (await StatusAsync(IdOf(body))).ShouldBe("AwaitingAuthorization");
     }
 
@@ -54,7 +37,7 @@ public sealed class PartnerApiTests(PostgresFixture postgres) : IdentityTest(pos
     public async Task Step_accepted_changesTheStatusOnce(string step, string expected)
     {
         var id = await StartAsync();
-        var key = NewKey();
+        var key = RequestKey();
 
         var first = await StepAsync(id, step, key: key);
         var repeated = await StepAsync(id, step, key: key);
@@ -101,11 +84,12 @@ public sealed class PartnerApiTests(PostgresFixture postgres) : IdentityTest(pos
     public async Task ForeignTransaction_usedByAnotherBank_looksExactlyLikeAMissingOne()
     {
         var id = await StartAsync();
+        var otherBank = await TokenAsync(Caller, "other-provider", OtherSecret);
 
         foreach (var step in new[] { "", "authorize", "decline", "cancel" })
         {
-            var foreign = await StepAsync(id, step, token: _otherBank);
-            var missing = await StepAsync(Guid.NewGuid(), step, token: _otherBank);
+            var foreign = await StepAsync(id, step, token: otherBank);
+            var missing = await StepAsync(Guid.NewGuid(), step, token: otherBank);
 
             foreign.Status.ShouldBe(HttpStatusCode.NotFound);
             CodeOf(foreign).ShouldBe("transaction_not_found");
@@ -116,10 +100,26 @@ public sealed class PartnerApiTests(PostgresFixture postgres) : IdentityTest(pos
     }
 
     [Fact]
+    public async Task Operator_readingATransaction_seesOnlyTheOnesOfItsDevices()
+    {
+        var id = await StartAsync();
+        var @operator = await TokenAsync(Caller, "operator", OperatorSecret);
+
+        var own = await StepAsync(id, "", token: @operator);
+        await QueryAsync(context => context.Database.ExecuteSqlAsync($"UPDATE devices.devices SET operator_id = {TestIdentity.Bank.Value}", CancellationToken));
+        var foreign = await StepAsync(id, "", token: @operator);
+
+        own.Status.ShouldBe(HttpStatusCode.OK);
+        own.Body.GetRawText().ShouldBe((await StepAsync(id, "")).Body.GetRawText());
+        foreign.Status.ShouldBe(HttpStatusCode.NotFound);
+        CodeOf(foreign).ShouldBe("transaction_not_found");
+    }
+
+    [Fact]
     public async Task Operator_changingATransaction_isForbidden()
     {
         var id = await StartAsync();
-        var @operator = await TokenAsync(_client, "operator", OperatorSecret);
+        var @operator = await TokenAsync(Caller, "operator", OperatorSecret);
 
         (await StepAsync(id, "authorize", token: @operator)).Status.ShouldBe(HttpStatusCode.Forbidden);
         (await ClaimAsync(await OpenAsync(), token: @operator)).Status.ShouldBe(HttpStatusCode.Forbidden);
@@ -208,69 +208,30 @@ public sealed class PartnerApiTests(PostgresFixture postgres) : IdentityTest(pos
         (await QueryAsync(context => context.Withdrawals.CountAsync(CancellationToken))).ShouldBe(accepted);
     }
 
-    private static string NewKey() => Guid.NewGuid().ToString();
-
-    private static Guid IdOf(JsonElement body) => body.GetProperty("transactionId").GetGuid();
-
-    private static string? CodeOf((HttpStatusCode Status, JsonElement Body) answer) => answer.Body.GetProperty("code").GetString();
-
-    private static string WithoutTrace(JsonElement problem) =>
-        string.Join('|', problem.EnumerateObject().Where(property => property.Name != "traceId").Select(property => property.ToString()));
-
     private async Task<Guid> StartAsync() => IdOf((await ClaimAsync(await OpenAsync())).Body);
 
+    /// <summary>Opens a session at a new device and returns the token from its code.</summary>
     private async Task<string> OpenAsync()
     {
-        await using var scope = _host.Services.CreateAsyncScope();
+        await using var scope = Server.Services.CreateAsyncScope();
+        var devices = scope.ServiceProvider.GetRequiredService<DevicesDbContext>();
+        var device = new Device
+        {
+            Id = DeviceId.New(),
+            OperatorId = Operator,
+            Type = DeviceType.Atm,
+            Address = "1 Test Street",
+            Capabilities = new DeviceCapabilities(CanDispense: true, CanAccept: false, CanDisplayCode: true),
+            Currencies = [Currency.PLN],
+        };
+        devices.Add(device);
+        await devices.SaveChangesAsync(CancellationToken);
         var opened = await scope.ServiceProvider.GetRequiredService<ISessions>()
-            .OpenAsync(DeviceId.New(), OperationType.Withdrawal, new Money(50_000, Currency.PLN), CancellationToken);
+            .OpenAsync(device.Id, OperationType.Withdrawal, new Money(50_000, Currency.PLN), CancellationToken);
 
         return opened.Value.QrContent[ApiFactory.QrPrefix.Length..];
     }
 
-    private Task<(HttpStatusCode Status, JsonElement Body)> ClaimAsync(string sessionToken, string? token = null) =>
-        SendJsonAsync(HttpMethod.Post, "/v1/partner/sessions/claim", new { token = sessionToken, customerRef = "customer-1" }, token, NewKey());
-
-    /// <summary>An empty step reads the transaction.</summary>
-    private Task<(HttpStatusCode Status, JsonElement Body)> StepAsync(
-        Guid id, string step, object? body = null, string? token = null, string? key = null) => step == ""
-        ? SendJsonAsync(HttpMethod.Get, $"/v1/partner/transactions/{id}", null, token, null)
-        : SendJsonAsync(
-            HttpMethod.Post,
-            $"/v1/partner/transactions/{id}/{step}",
-            body ?? (step == "authorize" ? new { holdReference = "hold-1", amount = Amount } : null),
-            token,
-            key ?? NewKey());
-
-    private async Task<string?> StatusAsync(Guid id) => (await StepAsync(id, "")).Body.GetProperty("status").GetString();
-
-    private async Task<(HttpStatusCode Status, JsonElement Body)> SendJsonAsync(
-        HttpMethod method, string path, object? body, string? token, string? key)
-    {
-        using var request = new HttpRequestMessage(method, path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token ?? _bank);
-        if (key is not null)
-        {
-            request.Headers.Add("Idempotency-Key", key);
-        }
-
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-        }
-
-        using var response = await _client.SendAsync(request, CancellationToken);
-
-        return (response.StatusCode, await JsonAsync(response));
-    }
-
     private Task<List<WithdrawalEvent>> HistoryAsync(Guid id) => QueryAsync(context =>
         context.Set<WithdrawalEvent>().Where(entry => entry.WithdrawalId == new TransactionId(id)).ToListAsync(CancellationToken));
-
-    private async Task<T> QueryAsync<T>(Func<TransactionsDbContext, Task<T>> query)
-    {
-        await using var scope = _host.Services.CreateAsyncScope();
-
-        return await query(scope.ServiceProvider.GetRequiredService<TransactionsDbContext>());
-    }
 }

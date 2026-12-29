@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using CashBridge.Sessions.Contracts;
 using CashBridge.SharedKernel;
 using CashBridge.Transactions.Contracts;
@@ -8,12 +9,12 @@ namespace CashBridge.Transactions;
 /// <summary>
 /// What a device does with its sessions. It is here and not in the Sessions module, because only this module knows
 /// whether an earlier withdrawal can still make the device dispense cash.
-/// All methods must run inside a database transaction, as an endpoint with an idempotency key does.
+/// Methods that change something must run inside a database transaction, as an endpoint with an idempotency key does.
 /// </summary>
 internal sealed class DeviceSessions(
     ISessions sessions, ClaimedSessions claimedSessions, TransactionsDbContext context, TimeProvider clock)
 {
-    private static readonly Error DeviceBusy =
+    public static readonly Error DeviceBusy =
         new("device_busy", "The previous withdrawal of this device has not ended. Wait for it or cancel it.");
 
     private static readonly Error NotFound = new("session_not_found", "This device has no such session.");
@@ -115,6 +116,7 @@ internal sealed class DeviceSessions(
 internal sealed record DeviceSessionView(SessionId SessionId, DeviceSessionStatus Status, DateTimeOffset? ExpiresAt);
 
 /// <summary>The names are part of the Device API.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<DeviceSessionStatus>))]
 internal enum DeviceSessionStatus
 {
     WaitingForScan,
