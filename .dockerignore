@@ -1,0 +1,12 @@
+# Only what "dotnet publish" needs reaches the build. Secrets never do.
+*
+!src
+!simulators
+!.editorconfig
+!global.json
+!nuget.config
+!Directory.Build.props
+!Directory.Packages.props
+**/bin
+**/obj
+**/*.user
