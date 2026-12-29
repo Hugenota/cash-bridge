@@ -13,12 +13,15 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = RequestLimits.MaxBodySize);
+
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddRateLimiter(_ => { });
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>(
     "database", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
 builder.Services.AddApiErrors();
 
-builder.Services.AddParticipantsModule(builder.Configuration);
+builder.Services.AddParticipantsModule(builder.Configuration, builder.Environment);
 builder.Services.AddDevicesModule(builder.Configuration);
 builder.Services.AddSessionsModule(builder.Configuration);
 builder.Services.AddTransactionsModule(builder.Configuration);
@@ -31,11 +34,17 @@ builder.Services.AddNotificationsModule(builder.Configuration);
 var app = builder.Build();
 
 app.UseApiErrors();
+app.UseLoginLimit();
+app.UseAuthentication();
+app.UseRequestLimit();
+app.UseAuthorization();
 app.UseIdempotency();
 
 // Liveness only says that the process responds. Checks tagged "ready" decide about readiness.
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
+    .AllowAnonymous().DisableRateLimiting();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
+    .AllowAnonymous().DisableRateLimiting();
 
 app.MapParticipantsEndpoints();
 app.MapDevicesEndpoints();
