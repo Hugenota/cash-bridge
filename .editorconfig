@@ -18,6 +18,8 @@ dotnet_sort_system_directives_first = true
 dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
 dotnet_style_readonly_field = true:warning
 dotnet_diagnostic.IDE0005.severity = warning
+# Protects Visual Basic consumers. The platform is C# only and uses names such as Error.
+dotnet_diagnostic.CA1716.severity = none
 
 [tests/**/*.cs]
 # Test names follow State_event_expectedResult.
