@@ -47,6 +47,30 @@ public sealed class PaymentTests(PostgresFixture postgres) : BankTest(postgres)
             .Select(request => request.IdempotencyKey).Distinct().Count().ShouldBe(1);
     }
 
+    [Theory]
+    [InlineData("operatorName", " ")]
+    [InlineData("operatorName", null)]
+    [InlineData("deviceAddress", "")]
+    [InlineData("expiresAt", "0001-01-01T00:00:00Z")]
+    public async Task IncompleteSession_claimed_isRefusedAndNotClaimedAgain(string field, string? value)
+    {
+        var account = await OpenAccountAsync(100_000);
+        CashBridge.ChangeClaimed = session => session[field] = value;
+
+        (await Payments.ScanAsync(account, Qr, CancellationToken)).ErrorCode.ShouldBe("session_not_supported");
+
+        CashBridge.CountOf("claim").ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task TooLongOperatorName_claimed_isRefusedWithoutError()
+    {
+        var account = await OpenAccountAsync(100_000);
+        CashBridge.ChangeClaimed = session => session["operatorName"] = new string('x', 201);
+
+        (await Payments.ScanAsync(account, Qr, CancellationToken)).ErrorCode.ShouldBe("session_not_supported");
+    }
+
     [Fact]
     public async Task UsedQr_scanned_returnsTheReasonFromCashBridge()
     {

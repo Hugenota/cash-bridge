@@ -29,8 +29,17 @@ internal sealed class BankDatabaseCheck(IDbContextFactory<BankDbContext> context
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
+        // The driver ignores cancellation while it waits for the first answer of the server. A frozen database would
+        // hold the probe, so the check stops waiting on its own. The abandoned attempt ends with the driver's timeout.
+        return await CanConnectAsync(cancellationToken).WaitAsync(cancellationToken)
+            ? HealthCheckResult.Healthy()
+            : HealthCheckResult.Unhealthy();
+    }
+
+    private async Task<bool> CanConnectAsync(CancellationToken cancellationToken)
+    {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
 
-        return await db.Database.CanConnectAsync(cancellationToken) ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy();
+        return await db.Database.CanConnectAsync(cancellationToken);
     }
 }

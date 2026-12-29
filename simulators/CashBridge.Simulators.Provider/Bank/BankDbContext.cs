@@ -62,8 +62,8 @@ internal sealed class BankDbContext(DbContextOptions<BankDbContext> options) : D
             payment.HasOne(p => p.Hold).WithMany().HasForeignKey(p => p.HoldId);
             payment.HasIndex(p => p.TransactionId).IsUnique();
             payment.Property(p => p.Currency).HasMaxLength(3);
-            payment.Property(p => p.OperatorName).HasMaxLength(200);
-            payment.Property(p => p.DeviceAddress).HasMaxLength(300);
+            payment.Property(p => p.OperatorName).HasMaxLength(Payment.MaxOperatorName);
+            payment.Property(p => p.DeviceAddress).HasMaxLength(Payment.MaxDeviceAddress);
             payment.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
         });
     }

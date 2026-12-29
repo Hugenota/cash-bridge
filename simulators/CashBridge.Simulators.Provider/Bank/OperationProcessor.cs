@@ -77,6 +77,11 @@ internal sealed class OperationProcessor(IDbContextFactory<BankDbContext> contex
             return "currency_mismatch";
         }
 
+        if (order.Amount > long.MaxValue - account.Balance)
+        {
+            return "balance_limit_exceeded";
+        }
+
         account.Deposit(order.Amount!.Value);
 
         return null;

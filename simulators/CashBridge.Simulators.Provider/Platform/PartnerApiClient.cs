@@ -1,11 +1,31 @@
 using System.Text.Json;
+using CashBridge.Simulators.Provider.Customers;
 
 namespace CashBridge.Simulators.Provider.Platform;
 
 internal sealed record AmountDto(long MinorUnits, string Currency);
 
 internal sealed record ClaimedSession(
-    Guid TransactionId, AmountDto Amount, string OperatorName, string DeviceAddress, DateTimeOffset ExpiresAt);
+    Guid TransactionId,
+    string? OperationType,
+    AmountDto? Amount,
+    string? OperatorName,
+    string? DeviceAddress,
+    DateTimeOffset ExpiresAt)
+{
+    /// <summary>
+    /// The bank asks for consent only when it can show who pays out, where and how much. Deposits are not supported yet.
+    /// </summary>
+    public bool IsCompleteWithdrawal() =>
+        TransactionId != Guid.Empty
+        && OperationType == "Withdrawal"
+        && Amount is { MinorUnits: > 0, Currency.Length: 3 }
+        && !string.IsNullOrWhiteSpace(OperatorName)
+        && OperatorName.Length <= Payment.MaxOperatorName
+        && !string.IsNullOrWhiteSpace(DeviceAddress)
+        && DeviceAddress.Length <= Payment.MaxDeviceAddress
+        && ExpiresAt != default;
+}
 
 /// <summary>Calls the Partner API of CashBridge. No method throws when CashBridge does not answer.</summary>
 internal sealed partial class PartnerApiClient(IHttpClientFactory httpClients, ILogger<PartnerApiClient> logger)
@@ -13,7 +33,7 @@ internal sealed partial class PartnerApiClient(IHttpClientFactory httpClients, I
     public const string HttpClientName = "cashbridge";
     private const int ClaimAttempts = 3;
 
-    /// <summary>Returns the session, or the reason of the refusal.</summary>
+    /// <summary>Returns a complete withdrawal session, or the reason of the refusal.</summary>
     public async Task<(ClaimedSession? Session, string? Error)> ClaimAsync(
         string token, string customerRef, CancellationToken cancellationToken)
     {
@@ -23,9 +43,9 @@ internal sealed partial class PartnerApiClient(IHttpClientFactory httpClients, I
         {
             var (status, body) = await SendAsync(
                 HttpMethod.Post, "v1/partner/sessions/claim", key, new { token, customerRef }, cancellationToken);
-            if (status is >= 200 and < 300 && Read<ClaimedSession>(body) is { Amount.MinorUnits: > 0 } session)
+            if (status is >= 200 and < 300 && Read<ClaimedSession>(body) is { } session)
             {
-                return (session, null);
+                return session.IsCompleteWithdrawal() ? (session, null) : (null, "session_not_supported");
             }
 
             if (status is >= 400 and < 500 && Read<Problem>(body)?.Code is { } code)

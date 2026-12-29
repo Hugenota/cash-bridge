@@ -85,10 +85,10 @@ internal sealed class PaymentService(
         var payment = Payment.Scanned(
             accountId,
             session.TransactionId,
-            session.Amount.MinorUnits,
+            session.Amount!.MinorUnits,
             session.Amount.Currency,
-            session.OperatorName,
-            session.DeviceAddress,
+            session.OperatorName!,
+            session.DeviceAddress!,
             session.ExpiresAt,
             clock.GetUtcNow());
         db.Add(payment);

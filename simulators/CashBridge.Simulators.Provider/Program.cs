@@ -13,7 +13,8 @@ var platform = PlatformOptions.Read(builder.Configuration);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContextFactory<BankDbContext>(options => options.UseNpgsql(connectionString));
-builder.Services.AddHealthChecks().AddCheck<BankDatabaseCheck>("database", tags: ["ready"]);
+builder.Services.AddHealthChecks().AddCheck<BankDatabaseCheck>(
+    "database", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
 
 builder.Services.AddSingleton(platform);
 builder.Services.AddSingleton<AccessTokenSource>();

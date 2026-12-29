@@ -29,6 +29,9 @@ internal enum PaymentStatus
 /// <summary>One scanned withdrawal, as the customer's application sees it.</summary>
 internal sealed class Payment
 {
+    public const int MaxOperatorName = 200;
+    public const int MaxDeviceAddress = 300;
+
     private Payment()
     {
     }

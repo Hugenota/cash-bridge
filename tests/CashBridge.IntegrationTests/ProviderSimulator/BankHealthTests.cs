@@ -1,5 +1,13 @@
+extern alias ProviderSimulator;
+
 using System.Net;
+using System.Net.Sockets;
 using CashBridge.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
+using ProviderSimulator::CashBridge.Simulators.Provider.Bank;
 
 namespace CashBridge.IntegrationTests.ProviderSimulator;
 
@@ -19,12 +27,36 @@ public sealed class BankHealthTests(PostgresFixture postgres) : BankTest(postgre
     }
 
     [Fact]
+    public async Task Database_frozen_doesNotHoldTheReadinessCheck()
+    {
+        // The system accepts the connection, but nobody ever answers. The driver itself would wait without a limit.
+        using var frozen = new TcpListener(IPAddress.Loopback, 0);
+        frozen.Start();
+        var port = ((IPEndPoint)frozen.LocalEndpoint).Port;
+        var check = new BankDatabaseCheck(new FrozenDatabase(new DbContextOptionsBuilder<BankDbContext>()
+            .UseNpgsql($"Host=127.0.0.1;Port={port};Database=none;Username=none;Password=none;Timeout=0").Options));
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
+        limit.CancelAfter(TimeSpan.FromMilliseconds(200));
+
+        await Should.ThrowAsync<OperationCanceledException>(() =>
+            check.CheckHealthAsync(new HealthCheckContext(), limit.Token).WaitAsync(TimeSpan.FromSeconds(10), CancellationToken));
+
+        Bank.Services.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations
+            .ShouldHaveSingleItem().Timeout.ShouldBe(TimeSpan.FromSeconds(3));
+    }
+
+    [Fact]
     public async Task FirstStart_opensDemoAccountsInBothCurrencies()
     {
         var accounts = await Payments.GetAccountsAsync(CancellationToken);
 
         accounts.Select(account => account.Currency).ShouldBe(["PLN", "EUR"], ignoreOrder: true);
         accounts.ShouldAllBe(account => account.Available >= 50_000);
+    }
+
+    private sealed class FrozenDatabase(DbContextOptions<BankDbContext> options) : IDbContextFactory<BankDbContext>
+    {
+        public BankDbContext CreateDbContext() => new(options);
     }
 
     private static async Task<HttpStatusCode> ProbeAsync(HttpClient client, string path)

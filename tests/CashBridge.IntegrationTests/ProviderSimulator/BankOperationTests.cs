@@ -171,6 +171,20 @@ public sealed class BankOperationTests(PostgresFixture postgres) : BankTest(post
         (await Gateway.CreditAsync(Guid.CreateVersion7(), Guid.CreateVersion7().ToString(), new Money(1, Currency.PLN), CancellationToken))
             .ShouldBe(new ProviderOperationResult.Rejected("account_not_found"));
 
+    [Theory]
+    [InlineData(long.MaxValue - 100_000, true)]
+    [InlineData(long.MaxValue - 99_999, false)]
+    public async Task Credit_nearTheLargestBalance_isRejectedOnlyAboveIt(long amount, bool accepted)
+    {
+        var money = new Money(amount, Currency.PLN);
+
+        var result = await Gateway.CreditAsync(Guid.CreateVersion7(), _account.ToString(), money, CancellationToken);
+
+        result.ShouldBe(accepted
+            ? new ProviderOperationResult.Confirmed(money)
+            : new ProviderOperationResult.Rejected("balance_limit_exceeded"));
+    }
+
     [Fact]
     public async Task RejectedOperation_repeatedLater_isStillRejected()
     {
