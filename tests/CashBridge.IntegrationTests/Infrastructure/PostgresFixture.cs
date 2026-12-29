@@ -7,8 +7,9 @@ namespace CashBridge.IntegrationTests.Infrastructure;
 /// <summary>One PostgreSQL container for all tests in the API collection. It starts only when such a test runs.</summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    // Keep the image equal to the one in compose.yaml.
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18").Build();
+    public const string Image = "postgres:18";
+
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(Image).Build();
 
     public string ConnectionString => _container.GetConnectionString();
 
