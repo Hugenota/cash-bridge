@@ -17,6 +17,12 @@ form ::deep .rz-textbox {
   width: 100%;
 }
 
-form ::deep .rz-textbox[aria-invalid] {
+form ::deep .rz-textbox[aria-invalid],
+form ::deep .rz-textbox[aria-invalid]:focus {
   border: 2px solid var(--rz-danger);
+}
+
+form ::deep .rz-textbox:focus-visible {
+  outline: 2px solid var(--rz-primary);
+  outline-offset: 2px;
 }

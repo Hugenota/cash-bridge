@@ -43,6 +43,10 @@ dd:last-child {
   font-size: 0.875rem;
 }
 
+.number span {
+  display: inline-block;
+}
+
 .pin {
   align-items: center;
   display: flex;

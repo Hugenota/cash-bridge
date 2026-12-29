@@ -140,7 +140,7 @@ else if (_stage == PaymentStage.AwaitingConsent)
   }
   @if (_stage is PaymentStage.PaidOut or PaymentStage.PartlyPaidOut or PaymentStage.Released)
   {
-    <p class="secondary number">@Texts["Payment_Number"] @_payment.TransactionId</p>
+    <p class="secondary number">@Texts["Payment_Number"] <span>@_payment.TransactionId</span></p>
   }
 </div>
 

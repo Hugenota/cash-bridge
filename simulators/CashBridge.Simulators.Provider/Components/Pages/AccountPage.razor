@@ -33,7 +33,7 @@
     @Texts["Account_Balance"] <MoneyDisplay MinorUnits="_account.Balance" Currency="@_account.Currency" />
     @if (_account.Balance != _account.Available)
     {
-      @:· @Texts["Account_OnHold"] <MoneyDisplay MinorUnits="_account.Balance - _account.Available" Currency="@_account.Currency" />
+      <text> · @Texts["Account_OnHold"] <MoneyDisplay MinorUnits="_account.Balance - _account.Available" Currency="@_account.Currency" /></text>
     }
   </div>
 </RadzenCard>

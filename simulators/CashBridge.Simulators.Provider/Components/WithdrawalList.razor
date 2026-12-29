@@ -26,7 +26,7 @@ else
             @FormatTime(payment.CreatedAt)
             @if (stage == PaymentStage.PartlyPaidOut)
             {
-              @:· @Texts["Withdrawals_Of"] <MoneyDisplay MinorUnits="payment.Amount" Currency="@payment.Currency" />
+              <text> · @Texts["Withdrawals_Of"] <MoneyDisplay MinorUnits="payment.Amount" Currency="@payment.Currency" /></text>
             }
           </span>
           <StatusBadge Status="stage.GetLook()" Text="@Texts[$"Label_{stage}"]" />
