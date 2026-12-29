@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <InternalsVisibleTo Include="CashBridge.UnitTests" />
+    <InternalsVisibleTo Include="CashBridge.IntegrationTests" />
   </ItemGroup>
 </Project>
