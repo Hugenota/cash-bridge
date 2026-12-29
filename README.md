@@ -58,7 +58,7 @@ Outside Development the API also needs its own keys. Without them it does not st
 
 | Setting | How to create it |
 |---|---|
-| `Identity__SigningKey` | `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -outform DER \| base64 -w0` |
+| `Identity__SigningKey` | `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 \| openssl pkcs8 -topk8 -nocrypt -outform DER \| base64 -w0` |
 | `Identity__EncryptionKey` | `openssl rand -base64 32` |
 
 ## Database migrations

@@ -33,8 +33,8 @@ internal static class IdentityServices
         services.AddPolicies();
         // At the level Trace these two write whole tokens. The full names win over a setting for "OpenIddict".
         services.AddLogging(logging => logging
-            .AddFilter("OpenIddict.Server.OpenIddictServerDispatcher", LogLevel.Debug)
-            .AddFilter("OpenIddict.Validation.OpenIddictValidationDispatcher", LogLevel.Debug));
+            .AddFilter("OpenIddict.Server.OpenIddictServerDispatcher", LogLevel.Warning)
+            .AddFilter("OpenIddict.Validation.OpenIddictValidationDispatcher", LogLevel.Warning));
         services.AddHostedService<IdentitySeeder>();
         services.AddHostedService<TokenCleaner>();
     }
