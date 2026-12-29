@@ -32,19 +32,19 @@ internal static class PartnerEndpoints
         transaction.MapGet("", FindAsync).RequireAuthorization(AccessPolicies.Partner);
         transaction.MapPost("authorize", (
             Guid id, AuthorizeRequest request, ClaimsPrincipal user, TransactionsDbContext context, TimeProvider clock, CancellationToken cancellationToken) =>
-            ChangeAsync(id, user, context, clock, (w, actor, now) => w.Authorize(request.HoldReference, request.Amount, actor, now), cancellationToken))
+            ChangeAsync(id, user, context, clock, (w, actor, now) => Task.FromResult(w.Authorize(request.HoldReference, request.Amount, actor, now)), cancellationToken))
             .RequireAuthorization(AccessPolicies.Provider)
             .RequireIdempotency<TransactionsDbContext>();
         transaction.MapPost("decline", (
             Guid id, ClaimsPrincipal user, TransactionsDbContext context, TimeProvider clock, CancellationToken cancellationToken) =>
-            ChangeAsync(id, user, context, clock, (w, actor, now) => w.Decline(actor, now), cancellationToken))
+            ChangeAsync(id, user, context, clock, (w, actor, now) => Task.FromResult(w.Decline(actor, now)), cancellationToken))
             .RequireAuthorization(AccessPolicies.Provider)
             .RequireIdempotency<TransactionsDbContext>();
         transaction.MapPost("cancel", (
-            Guid id, ClaimsPrincipal user, TransactionsDbContext context, TimeProvider clock, CancellationToken cancellationToken) =>
-            ChangeAsync(id, user, context, clock, (w, actor, now) => w.Cancel(actor, now), cancellationToken))
+            Guid id, ClaimsPrincipal user, TransactionsDbContext context, DispenseOrders orders, TimeProvider clock, CancellationToken cancellationToken) =>
+            ChangeAsync(id, user, context, clock, (w, actor, now) => orders.CancelAsync(w, actor, now, cancellationToken), cancellationToken))
             .RequireAuthorization(AccessPolicies.Provider)
-            .RequireIdempotency<TransactionsDbContext>();
+            .RequireIdempotency<TransactionsDbContext>(callsOtherModules: true);
     }
 
     private static async Task<IResult> ClaimAsync(
@@ -100,7 +100,7 @@ internal static class PartnerEndpoints
         ClaimsPrincipal user,
         TransactionsDbContext context,
         TimeProvider clock,
-        Func<WithdrawalTransaction, string, DateTimeOffset, Result> change,
+        Func<WithdrawalTransaction, string, DateTimeOffset, Task<Result>> change,
         CancellationToken cancellationToken)
     {
         var withdrawal = await context.FindForUpdateAsync(new TransactionId(id), cancellationToken);
@@ -109,7 +109,7 @@ internal static class PartnerEndpoints
             return NotFound.ToProblem();
         }
 
-        var result = change(withdrawal, $"client:{user.FindFirst("sub")!.Value}", clock.GetUtcNow());
+        var result = await change(withdrawal, $"client:{user.FindFirst("sub")!.Value}", clock.GetUtcNow());
         await context.SaveChangesAsync(cancellationToken);
 
         return result.IsSuccess ? View(withdrawal, clock) : result.Error.ToProblem();

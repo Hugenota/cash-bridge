@@ -60,6 +60,7 @@ public sealed class WithdrawalTransactionTests
 
         announced.CommandId.ShouldBe(withdrawal.CommandId!.Value);
         announced.Amount.ShouldBe(Amount);
+        announced.ClaimDeadline.ShouldBe(Now.AddSeconds(30));
         withdrawal.HoldReference.ShouldBe("hold-1");
     }
 

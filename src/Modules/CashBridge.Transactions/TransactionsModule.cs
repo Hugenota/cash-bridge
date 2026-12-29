@@ -1,6 +1,8 @@
+using CashBridge.Devices.Contracts;
 using CashBridge.Sessions.Contracts;
 using CashBridge.SharedKernel.Idempotency;
 using CashBridge.SharedKernel.Persistence;
+using CashBridge.Transactions.Contracts;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,7 +19,12 @@ public static class TransactionsModule
             .AddHostedService<ProviderOperationsWorker>()
             .AddModuleDatabase<TransactionsDbContext>(TransactionsDbContext.Schema)
             .AddIdempotency<TransactionsDbContext>()
-            .AddIntegrationEventHandler<TransactionsDbContext, SessionClaimed, ClaimedSessions>();
+            .AddIntegrationEventHandler<TransactionsDbContext, SessionClaimed, ClaimedSessions>()
+            .AddIntegrationEventHandler<TransactionsDbContext, WithdrawalAuthorized, DispenseOrders>()
+            .AddIntegrationEventHandler<TransactionsDbContext, DispenseClaimed, DispenseProgress>()
+            .AddIntegrationEventHandler<TransactionsDbContext, DispenseWithdrawn, DispenseProgress>()
+            .AddIntegrationEventHandler<TransactionsDbContext, DispenseReported, DispenseProgress>()
+            .AddIntegrationEventHandler<TransactionsDbContext, DispenseContradicted, DispenseProgress>();
 
     public static IEndpointRouteBuilder MapTransactionsEndpoints(this IEndpointRouteBuilder endpoints)
     {

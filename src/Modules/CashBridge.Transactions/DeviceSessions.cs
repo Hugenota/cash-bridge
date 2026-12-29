@@ -12,7 +12,7 @@ namespace CashBridge.Transactions;
 /// Methods that change something must run inside a database transaction, as an endpoint with an idempotency key does.
 /// </summary>
 internal sealed class DeviceSessions(
-    ISessions sessions, ClaimedSessions claimedSessions, TransactionsDbContext context, TimeProvider clock)
+    ISessions sessions, ClaimedSessions claimedSessions, DispenseOrders orders, TransactionsDbContext context, TimeProvider clock)
 {
     public static readonly Error DeviceBusy =
         new("device_busy", "The previous withdrawal of this device has not ended. Wait for it or cancel it.");
@@ -57,7 +57,10 @@ internal sealed class DeviceSessions(
         return View(await claimedSessions.EnsureCreatedAsync(session.Claim, cancellationToken));
     }
 
-    /// <summary>Gives up at the device. It succeeds also when the session has already ended without a withdrawal.</summary>
+    /// <summary>
+    /// Gives up at the device, until it takes the command over. It succeeds also when the session has already ended without
+    /// a withdrawal.
+    /// </summary>
     public async Task<Result<DeviceSessionView>> CancelAsync(
         DeviceId deviceId, SessionId sessionId, string actor, CancellationToken cancellationToken)
     {
@@ -72,7 +75,7 @@ internal sealed class DeviceSessions(
         var id = await context.Withdrawals.Where(w => w.SessionId == sessionId).Select(w => w.Id).SingleAsync(cancellationToken);
         context.ChangeTracker.Clear();
         var withdrawal = (await context.FindForUpdateAsync(id, cancellationToken))!;
-        var result = withdrawal.Cancel(actor, clock.GetUtcNow());
+        var result = await orders.CancelAsync(withdrawal, actor, clock.GetUtcNow(), cancellationToken);
         if (!result.IsSuccess)
         {
             return result.Error;

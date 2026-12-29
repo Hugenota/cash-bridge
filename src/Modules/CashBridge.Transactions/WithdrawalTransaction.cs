@@ -14,6 +14,9 @@ internal sealed class WithdrawalTransaction : AggregateRoot
     /// <summary>How long the customer may take to confirm the operation in the application of the provider.</summary>
     public static readonly TimeSpan AuthorizationTime = TimeSpan.FromSeconds(120);
 
+    /// <summary>How long the device may wait before it takes the command over. The customer stands in front of it.</summary>
+    private static readonly TimeSpan ClaimTime = TimeSpan.FromSeconds(30);
+
     private const string System = "system";
     private const int MaxHoldReferenceLength = 100;
 
@@ -60,6 +63,9 @@ internal sealed class WithdrawalTransaction : AggregateRoot
 
     /// <summary>The command for the device. It exists since the authorization, so sending it again is harmless.</summary>
     public Guid? CommandId { get; private set; }
+
+    /// <summary>Set together with <see cref="CommandId"/>.</summary>
+    public DateTimeOffset? ClaimDeadline { get; private set; }
 
     /// <summary>The first result reported by the device.</summary>
     public Money? DispensedAmount { get; private set; }
@@ -126,8 +132,9 @@ internal sealed class WithdrawalTransaction : AggregateRoot
 
         HoldReference = holdReference;
         CommandId = Guid.CreateVersion7();
+        ClaimDeadline = now + ClaimTime;
         Move(WithdrawalStatus.Authorized, "authorized", actor, now);
-        Raise(new WithdrawalAuthorized(Id, CommandId.Value, DeviceId, Amount));
+        Raise(new WithdrawalAuthorized(Id, CommandId.Value, DeviceId, Amount, ClaimDeadline.Value));
 
         return Result.Success;
     }
@@ -188,6 +195,24 @@ internal sealed class WithdrawalTransaction : AggregateRoot
         ScheduleProviderOperation(now);
 
         return Result.Success;
+    }
+
+    /// <summary>
+    /// A signed result that cannot be true together with the binding one, or a result of a command that the device never
+    /// took over. While dispensing, nobody can tell which result is true, so a person decides. In any other status it is
+    /// only evidence.
+    /// </summary>
+    public void ContradictDispense(Money dispensed, string actor, DateTimeOffset now)
+    {
+        const string Name = "contradictory_result";
+        if (Status is WithdrawalStatus.Dispensing)
+        {
+            Move(WithdrawalStatus.ReconciliationRequired, Name, actor, now, dispensed);
+        }
+        else
+        {
+            AddToHistory(Status, Name, actor, now, dispensed);
+        }
     }
 
     /// <summary>The provider has confirmed the operation with <see cref="ProviderOperationId"/>.</summary>

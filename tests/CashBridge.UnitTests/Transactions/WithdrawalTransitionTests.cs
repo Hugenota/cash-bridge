@@ -28,6 +28,7 @@ public sealed class WithdrawalTransitionTests
         ["dispensed too much"] = w => w.ReportDispense(new Money(50_001, Currency.PLN), "device", Now),
         ["dispensed negative"] = w => w.ReportDispense(new Money(-1, Currency.PLN), "device", Now),
         ["dispensed euro"] = w => w.ReportDispense(new Money(50_000, Currency.EUR), "device", Now),
+        ["result contradicted"] = w => Contradict(w),
         ["provider confirmed"] = w => w.ConfirmProviderOperation(Now),
         ["provider rejected"] = w => w.RejectProviderOperation("hold_expired", Now),
     };
@@ -71,6 +72,7 @@ public sealed class WithdrawalTransitionTests
         [(Dispensing, "dispensed too much")] = ReconciliationRequired,
         [(Dispensing, "dispensed negative")] = ReconciliationRequired,
         [(Dispensing, "dispensed euro")] = ReconciliationRequired,
+        [(Dispensing, "result contradicted")] = ReconciliationRequired,
         [(Capturing, "provider confirmed")] = Completed,
         [(Capturing, "provider rejected")] = ReconciliationRequired,
         [(Reversing, "provider confirmed")] = Reversed,
@@ -120,6 +122,18 @@ public sealed class WithdrawalTransitionTests
         withdrawal.Status.ShouldBe(status);
 
         return withdrawal;
+    }
+
+    /// <summary>It is never refused, because the evidence is always kept. A row outside the table must only leave the status alone.</summary>
+    private static Result Contradict(WithdrawalTransaction withdrawal)
+    {
+        var from = withdrawal.Status;
+        var lines = withdrawal.HistoryLength;
+        withdrawal.ContradictDispense(new Money(30_000, Currency.PLN), "device", Now);
+        withdrawal.HistoryLength.ShouldBe(lines + 1);
+        withdrawal.History[^1].Name.ShouldBe("contradictory_result");
+
+        return withdrawal.Status == from ? new Error("invalid_transition", "Only evidence.") : Result.Success;
     }
 
     private static List<WithdrawalEvent> Transitions(WithdrawalTransaction withdrawal) =>

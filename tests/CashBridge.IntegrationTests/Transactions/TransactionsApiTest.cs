@@ -2,25 +2,48 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using CashBridge.Devices;
 using CashBridge.IntegrationTests.Devices;
 using CashBridge.IntegrationTests.Infrastructure;
+using CashBridge.IntegrationTests.Providers;
+using CashBridge.Sessions;
+using CashBridge.SharedKernel.Persistence;
 using CashBridge.Transactions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CashBridge.IntegrationTests.Transactions;
 
 /// <summary>Talks to the API as a bank or a device does: with a real token and through HTTP.</summary>
-public abstract class TransactionsApiTest(PostgresFixture postgres) : DeviceTest(postgres), IAsyncLifetime
+public abstract class TransactionsApiTest(PostgresFixture postgres) : CommandTest(postgres), IAsyncLifetime
 {
     private protected static readonly object Amount = new { minorUnits = 50_000, currency = "PLN" };
 
     private protected string BankToken { get; private set; } = "";
 
+    /// <summary>The bank that captures and releases the held funds.</summary>
+    private protected DemoBankServer BankServer { get; private set; } = null!;
+
     async ValueTask IAsyncLifetime.InitializeAsync()
     {
+        BankServer = await DemoBankServer.StartAsync(CancellationToken);
         await InitializeAsync();
         BankToken = await TokenAsync(Caller, TestIdentity.BankClientId, TestIdentity.BankSecret);
     }
+
+    async ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        await DisposeAsync();
+        await BankServer.DisposeAsync();
+        GC.SuppressFinalize(this);
+    }
+
+    protected override Dictionary<string, string?> Settings() => new(base.Settings())
+    {
+        [$"Providers:{TestIdentity.Bank.Value}:Adapter"] = "DemoBank",
+        [$"Providers:{TestIdentity.Bank.Value}:BaseAddress"] = BankServer.Address.ToString(),
+        [$"Providers:{TestIdentity.Bank.Value}:ApiKey"] = TestIdentity.NewSecret(),
+    };
 
     private protected static string RequestKey() => Guid.NewGuid().ToString();
 
@@ -58,6 +81,25 @@ public abstract class TransactionsApiTest(PostgresFixture postgres) : DeviceTest
         using var response = await Caller.SendAsync(request, CancellationToken);
 
         return new ApiAnswer(response.StatusCode, await JsonAsync(response), response.Headers.RetryAfter?.Delta);
+    }
+
+    /// <summary>Does all the background work that is due, without moving the clock.</summary>
+    private protected async Task SettleAsync()
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(20));
+        while (await QueryAsync(context => context.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (SELECT 1 FROM transactions.outbox_messages WHERE status = 'Pending')
+                OR EXISTS (SELECT 1 FROM devices.outbox_messages WHERE status = 'Pending')
+                OR EXISTS (SELECT 1 FROM sessions.outbox_messages WHERE status = 'Pending')
+                OR EXISTS (SELECT 1 FROM transactions.withdrawals WHERE next_provider_attempt_at <= {Api.Clock.GetUtcNow()}) AS "Value"
+            """).SingleAsync(limit.Token)))
+        {
+            await Server.Services.GetRequiredService<OutboxDispatcher<SessionsDbContext>>().DispatchBatchAsync(limit.Token);
+            await Server.Services.GetRequiredService<OutboxDispatcher<TransactionsDbContext>>().DispatchBatchAsync(limit.Token);
+            await Server.Services.GetRequiredService<OutboxDispatcher<DevicesDbContext>>().DispatchBatchAsync(limit.Token);
+            await Server.Services.GetRequiredService<ProviderOperations>().RunDueAsync(limit.Token);
+        }
     }
 
     private protected async Task<T> QueryAsync<T>(Func<TransactionsDbContext, Task<T>> query)
