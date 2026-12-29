@@ -1,12 +1,14 @@
 # One target per application: docker build --target api .
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS source
+# Base images are pinned by digest, so the same commit always starts from the same files.
+# Dependabot proposes the new digests, including the monthly .NET security updates.
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS source
 WORKDIR /source
 COPY . .
 
 # Chiseled image: no shell and no package manager, runs as a non-root user.
 # The "extra" variant keeps ICU and time zone data, so cultures work as they do in the IDE.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:d423e62cc92855b5bfcd0ddde7d03d11731d5e689ec82f7e93a1756302a400a8 AS runtime
 WORKDIR /app
 EXPOSE 8080
 

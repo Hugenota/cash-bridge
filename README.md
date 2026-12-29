@@ -37,6 +37,12 @@ dotnet user-secrets set "ConnectionStrings:CashBridge" "Host=localhost;Database=
 | Provider simulator | `dotnet run --project simulators/CashBridge.Simulators.Provider` | http://localhost:5300 |
 | Device simulator | `dotnet run --project simulators/CashBridge.Simulators.Device` | http://localhost:5400 |
 
+Every commit on `main` that passes the vulnerability scan is also published as four container images, tagged with the full commit SHA:
+
+```bash
+docker run --rm -p 127.0.0.1:5100:8080 ghcr.io/hugenota/cash-bridge/api:<commit SHA>
+```
+
 Each application exposes `/health/live` and `/health/ready`.
 
 ## Structure

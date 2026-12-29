@@ -10,6 +10,16 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    # These major versions follow the .NET release. The project stays on .NET 10 LTS.
+    ignore:
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -27,3 +37,21 @@ updates:
       interval: weekly
     commit-message:
       prefix: "build(deps)"
+    # A new PostgreSQL major version needs a data migration, so it is a separate task.
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build(deps)"
+    # The SDK and the runtime are updated together.
+    groups:
+      dotnet-images:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
