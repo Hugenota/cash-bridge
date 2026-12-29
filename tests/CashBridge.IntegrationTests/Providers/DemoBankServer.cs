@@ -134,7 +134,7 @@ internal sealed class DemoBankServer : IAsyncDisposable
             var type = json.RootElement.GetProperty("type").GetString();
             var target = json.RootElement.GetProperty(type == "credit" ? "accountId" : "holdId").GetString();
             var amount = type == "release" ? "null" : json.RootElement.GetProperty("amount").GetRawText();
-            var answer = $$"""{"operationId":"{{id}}","type":"{{type}}","status":"completed","code":null,"amount":{{amount}}}""";
+            var answer = $$"""{"operationId":"{{id}}","type":"{{type}}","{{(type == "credit" ? "accountId" : "holdId")}}":"{{target}}","status":"completed","code":null,"amount":{{amount}}}""";
             var moved = type == "release"
                 ? ""
                 : $" {json.RootElement.GetProperty("amount").GetProperty("minorUnits")} {json.RootElement.GetProperty("amount").GetProperty("currency")}";

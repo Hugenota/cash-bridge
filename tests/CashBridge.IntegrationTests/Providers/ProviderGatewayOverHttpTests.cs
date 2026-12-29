@@ -138,6 +138,21 @@ public sealed class ProviderGatewayOverHttpTests : IAsyncLifetime
         _bank.Movements.ShouldBe(["capture hold-1 50000 PLN"]);
     }
 
+    [Fact]
+    public async Task OperationId_reusedAndConflictAnswerLost_isUnknownAndNotSentAgain()
+    {
+        var operation = Guid.CreateVersion7();
+        await Gateway().CaptureAsync(operation, "hold-1", Amount, CancellationToken);
+        _bank.Requests.Clear();
+        _bank.FailNext(BankFault.DropAfterExecution);
+
+        var result = await Gateway().CaptureAsync(operation, "hold-1", new Money(49_999, Currency.PLN), CancellationToken);
+
+        result.ShouldBe(ProviderOperationResult.Unknown.Instance);
+        _bank.Requests.ShouldBe(["PUT /v1/operations", "GET /v1/operations"]);
+        _bank.Movements.Count.ShouldBe(1);
+    }
+
     [Theory]
     [InlineData("bank-a")]
     [InlineData("bank-a/")]
