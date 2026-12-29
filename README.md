@@ -6,11 +6,12 @@ It is a demonstration project: every bank, wallet, and device is simulated, and 
 
 ## Build and test
 
-Requires the .NET 10 SDK.
+Requires the .NET 10 SDK. Integration tests also need a running Docker engine, because they start PostgreSQL in a container.
 
 ```bash
 dotnet build
 dotnet test
+dotnet test --filter "Category!=Integration"   # without Docker
 ```
 
 ## Run
