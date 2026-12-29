@@ -5,16 +5,33 @@ using Microsoft.Extensions.Hosting;
 namespace CashBridge.SharedKernel.Persistence;
 
 /// <summary>
-/// Applies the migrations of one module before any worker or endpoint starts. EF Core takes a database lock, so
-/// instances starting together do not collide. Without a database the application stops with an error.
+/// Applies the migrations of one module before any worker or endpoint starts. Instances starting together wait for each
+/// other. The lock of EF Core is not enough for that: on PostgreSQL it ends with the transaction of every single migration.
+/// Without a database the application stops with an error.
 /// </summary>
 internal sealed class ModuleMigrator<TContext>(IServiceScopeFactory scopes) : IHostedLifecycleService
     where TContext : ModuleDbContext
 {
+    /// <summary>Any number, the same for all modules and versions.</summary>
+    private const long LockId = 4_210_937_551;
+
     public async Task StartingAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<TContext>().Database.MigrateAsync(cancellationToken);
+        var database = scope.ServiceProvider.GetRequiredService<TContext>().Database;
+        // The lock belongs to the connection, so the connection must stay open until the end.
+        await database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await database.ExecuteSqlAsync($"SELECT pg_advisory_lock({LockId})", cancellationToken);
+            await database.MigrateAsync(cancellationToken);
+            await database.ExecuteSqlAsync($"SELECT pg_advisory_unlock({LockId})", cancellationToken);
+        }
+        finally
+        {
+            // After a failure the application stops, and the lock ends together with the connection.
+            await database.CloseConnectionAsync();
+        }
     }
 
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;

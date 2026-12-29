@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using CashBridge.Devices.Contracts;
 using CashBridge.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -79,7 +78,7 @@ internal sealed partial class DispenseCommands(
     {
         var key = await context.Keys.AsNoTracking()
             .SingleOrDefaultAsync(k => k.DeviceId == device && k.EndedAt == null, cancellationToken);
-        if (key is null || !IsSigned(key, entryBytes, signature))
+        if (key is null || !key.Verifies(entryBytes, signature))
         {
             return CommandErrors.SignatureInvalid;
         }
@@ -125,14 +124,6 @@ internal sealed partial class DispenseCommands(
         }
 
         return refusal is null ? Result.Success : refusal;
-    }
-
-    private static bool IsSigned(DeviceKey key, byte[] entry, byte[] signature)
-    {
-        using var publicKey = ECDsa.Create();
-        publicKey.ImportSubjectPublicKeyInfo(key.PublicKey, out _);
-
-        return publicKey.VerifyData(entry, signature, HashAlgorithmName.SHA256);
     }
 
     private static InvalidOperationException DifferentOrder(DispenseOrder order) =>
