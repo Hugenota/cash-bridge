@@ -110,6 +110,8 @@ internal static class IdentityServices
                     .Configure(server => server.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain))
                     // Without keys in the configuration, which only Development allows, tokens end with the process.
                     .AddSigningKey(settings.SigningKey ?? new RsaSecurityKey(RSA.Create(2048)))
+                    .AddEventHandler(ClientAssertions.OnlyES256.Descriptor)
+                    .AddEventHandler(ClientAssertions.OnlyOnce.Descriptor)
                     .AddEncryptionKey(settings.EncryptionKey ?? new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(32)));
 
                 var host = options.UseAspNetCore()
@@ -142,7 +144,8 @@ internal static class IdentityServices
             .AddPolicy(AccessPolicies.Provider, policy => policy
                 .RequireScope(AccessScopes.PartnerTransactions).RequireClaim(ParticipantClaims.ParticipantId)
                 .RequireClaim(ParticipantType, nameof(Contracts.ParticipantType.Provider)))
-            .AddPolicy(AccessPolicies.Device, policy => policy.RequireScope(AccessScopes.DeviceOperate))
+            .AddPolicy(AccessPolicies.Device, policy => policy
+                .RequireScope(AccessScopes.DeviceOperate).RequireClaim(DeviceClaims.DeviceId))
             .AddPolicy(AccessPolicies.AdminRead, policy => policy
                 .RequireScope(AccessScopes.Admin).RequireClaim(Claims.Role, Enum.GetNames<StaffRole>()))
             .AddPolicy(AccessPolicies.AdminManage, policy => policy

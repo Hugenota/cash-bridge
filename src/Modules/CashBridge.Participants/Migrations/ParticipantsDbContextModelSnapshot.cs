@@ -57,6 +57,31 @@ namespace CashBridge.Participants.Migrations
                     b.ToTable("admin_actions", "participants");
                 });
 
+            modelBuilder.Entity("CashBridge.Participants.Identity.UsedClientAssertion", b =>
+                {
+                    b.Property<string>("ClientId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("client_id");
+
+                    b.Property<string>("Jti")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("jti");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.HasKey("ClientId", "Jti")
+                        .HasName("pk_used_client_assertions");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_used_client_assertions_expires_at");
+
+                    b.ToTable("used_client_assertions", "participants");
+                });
+
             modelBuilder.Entity("CashBridge.Participants.Participant", b =>
                 {
                     b.Property<Guid>("Id")

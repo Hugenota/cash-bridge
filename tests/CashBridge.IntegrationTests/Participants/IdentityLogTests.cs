@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -33,30 +32,6 @@ public sealed class IdentityLogTests(PostgresFixture postgres) : IdentityTest(po
         {
             var leak = log.Messages.FirstOrDefault(message => message.Contains(secret, StringComparison.Ordinal));
             leak.ShouldBeNull();
-        }
-    }
-
-    private sealed class RecordingLoggerProvider : ILoggerProvider, ILogger
-    {
-        public ConcurrentQueue<string> Messages { get; } = [];
-
-        public ILogger CreateLogger(string categoryName) => this;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull
-        {
-            Messages.Enqueue(state.ToString()!);
-
-            return null;
-        }
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            Messages.Enqueue($"{formatter(state, exception)} {exception}");
-
-        public void Dispose()
-        {
         }
     }
 }
