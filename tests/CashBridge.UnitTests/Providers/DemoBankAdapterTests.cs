@@ -78,6 +78,7 @@ public sealed class DemoBankAdapterTests : ProviderGatewayContractTests, IDispos
     [InlineData("""{"operationId":"{id}","type":"capture","status":"completed","amount":{"minorUnits":50000,"currency":"PLN"}}""")]
     [InlineData("""{"operationId":"{id}","type":"capture","holdId":"other","status":"completed","amount":{"minorUnits":50000,"currency":"PLN"}}""")]
     [InlineData("""{"operationId":"019b0000-0000-7000-8000-000000000000","type":"capture","holdId":"secret-hold","status":"completed","amount":{"minorUnits":50000,"currency":"PLN"}}""")]
+    [InlineData("""{"operationId":"{id}","type":"capture","holdId":"secret-hold","status":"completed","code":"hold_expired","amount":{"minorUnits":50000,"currency":"PLN"}}""")]
     public async Task ResultOutsideTheContract_received_isUnknown(string body)
     {
         var operationId = Guid.CreateVersion7();

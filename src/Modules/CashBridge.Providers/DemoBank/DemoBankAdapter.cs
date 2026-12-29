@@ -100,7 +100,7 @@ internal sealed partial class DemoBankAdapter(HttpClient http, ILogger<DemoBankA
         /// <summary>Returns null when there is no final result.</summary>
         public ProviderOperationResult? ToResult(ProviderOperation operation) => Status switch
         {
-            "completed" => new ProviderOperationResult.Confirmed(operation.Amount),
+            "completed" when Code is null => new ProviderOperationResult.Confirmed(operation.Amount),
             // Without the hold the funds are already free, which is all that a release is for.
             "rejected" when operation.Type == ProviderOperationType.Release
                 && Code is "hold_released" or "hold_expired" or "hold_not_found" => new ProviderOperationResult.Confirmed(null),

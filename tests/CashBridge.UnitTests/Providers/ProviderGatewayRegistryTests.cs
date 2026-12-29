@@ -42,6 +42,9 @@ public sealed class ProviderGatewayRegistryTests
     [InlineData("BaseAddress", "ftp://bank.test")]
     [InlineData("ApiKey", null)]
     [InlineData("ApiKey", " ")]
+    [InlineData("ApiKey", "test-key\n")]
+    [InlineData("ApiKey", "test key")]
+    [InlineData("ApiKey", "test-key\u0142")]
     public void InvalidSetting_registered_stopsTheStartAndNamesTheSetting(string setting, string? value)
     {
         var settings = Settings();
@@ -59,6 +62,17 @@ public sealed class ProviderGatewayRegistryTests
         var settings = new Dictionary<string, string?> { ["Providers:bank-a:Adapter"] = "DemoBank" };
 
         Should.Throw<InvalidOperationException>(() => Build(settings)).Message.ShouldContain("bank-a");
+    }
+
+    [Fact]
+    public void ProviderConfiguredTwice_registered_stopsTheStart()
+    {
+        var settings = Settings();
+        settings[$"Providers:{Bank.Value:N}:Adapter"] = "DemoBank";
+        settings[$"Providers:{Bank.Value:N}:BaseAddress"] = "http://other.test";
+        settings[$"Providers:{Bank.Value:N}:ApiKey"] = "test-key";
+
+        Should.Throw<InvalidOperationException>(() => Build(settings)).Message.ShouldContain(Bank.Value.ToString());
     }
 
     [Theory]

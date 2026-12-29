@@ -28,9 +28,10 @@ internal sealed class ProviderConnection
             // Without the final slash the last part of the path would be replaced by the path of a request.
             ? new Uri(address.AbsoluteUri.TrimEnd('/') + "/")
             : throw Invalid(section, nameof(BaseAddress), "must be an absolute https address (http only in Development)");
-        ApiKey = string.IsNullOrWhiteSpace(section[nameof(ApiKey)])
-            ? throw Invalid(section, nameof(ApiKey), "is missing")
-            : section[nameof(ApiKey)]!;
+        // The key travels in a header, which cannot carry any other character.
+        ApiKey = section[nameof(ApiKey)] is { Length: > 0 } key && key.All(character => character is > ' ' and <= '~')
+            ? key
+            : throw Invalid(section, nameof(ApiKey), "is missing or has a character other than visible ASCII");
     }
 
     public ParticipantId Provider { get; }
@@ -45,8 +46,18 @@ internal sealed class ProviderConnection
     public string HttpClientName => $"provider-{Provider.Value}";
 
     /// <summary>Throws on an invalid setting, so a mistake stops the start instead of the first withdrawal.</summary>
-    public static IReadOnlyList<ProviderConnection> ReadAll(IConfiguration configuration, bool allowHttp) =>
-        [.. configuration.GetSection(Section).GetChildren().Select(section => new ProviderConnection(section, allowHttp))];
+    public static IReadOnlyList<ProviderConnection> ReadAll(IConfiguration configuration, bool allowHttp)
+    {
+        List<ProviderConnection> connections =
+            [.. configuration.GetSection(Section).GetChildren().Select(section => new ProviderConnection(section, allowHttp))];
+
+        // The same identifier can be written with and without hyphens, so the configuration does not merge it.
+        var repeated = connections.GroupBy(connection => connection.Provider).FirstOrDefault(group => group.Count() > 1);
+
+        return repeated is null
+            ? connections
+            : throw new InvalidOperationException($"'{Section}' configures the participant {repeated.Key.Value} more than once.");
+    }
 
     private static InvalidOperationException Invalid(IConfigurationSection section, string setting, string problem) =>
         new($"'{section.Path}:{setting}' {problem}.");

@@ -23,6 +23,10 @@ public interface IProviderGateway
     Task<ProviderOperationResult> CreditAsync(
         Guid operationId, string destinationReference, Money amount, CancellationToken cancellationToken);
 
-    /// <summary>Asks what happened to an operation. Null means that the provider has no record of it.</summary>
+    /// <summary>
+    /// Asks what happened to an operation. Null means that the provider has no record of it. For information only: the
+    /// answer is not compared with any order, so it may describe a different one. To decide about funds, repeat the
+    /// capture, release or credit with the same identifier.
+    /// </summary>
     Task<ProviderOperationResult?> GetOperationAsync(Guid operationId, CancellationToken cancellationToken);
 }
