@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace CashBridge.IntegrationTests.ProviderSimulator;
@@ -20,6 +21,12 @@ internal sealed class CashBridgeStub : HttpMessageHandler
     public long Amount { get; set; } = 50_000;
 
     public string Currency { get; set; } = "PLN";
+
+    /// <summary>Changes the session before it is sent, to play an answer outside the agreement.</summary>
+    public Action<JsonObject> ChangeClaimed { get; set; } = _ => { };
+
+    /// <summary>When set, the consent is refused and the transaction is found in this state.</summary>
+    public string? RefuseConsentIn { get; set; }
 
     /// <summary>The next requests to an address that ends with the key fail after CashBridge handled them.</summary>
     public ConcurrentDictionary<string, int> LostAnswers { get; } = new();
@@ -84,6 +91,9 @@ internal sealed class CashBridgeStub : HttpMessageHandler
             case "claim":
                 Status = "AwaitingAuthorization";
                 return Json(Claimed());
+            case "authorize" when RefuseConsentIn is not null:
+                Status = RefuseConsentIn;
+                return Problem(409, "invalid_transition");
             case "authorize" when repeated && Status == "Authorized":
                 return Json(Transaction());
             case "authorize" when Status == "Expired":
@@ -99,15 +109,21 @@ internal sealed class CashBridgeStub : HttpMessageHandler
         }
     }
 
-    private object Claimed() => new
+    private JsonObject Claimed()
     {
-        transactionId = TransactionId,
-        operationType = "Withdrawal",
-        amount = new { minorUnits = Amount, currency = Currency },
-        operatorName = "Demo Operator",
-        deviceAddress = "1 Test Street",
-        expiresAt = "2026-01-01T12:02:00Z",
-    };
+        var session = JsonSerializer.SerializeToNode(new
+        {
+            transactionId = TransactionId,
+            operationType = "Withdrawal",
+            amount = new { minorUnits = Amount, currency = Currency },
+            operatorName = "Demo Operator",
+            deviceAddress = "1 Test Street",
+            expiresAt = "2026-01-01T12:02:00Z",
+        })!.AsObject();
+        ChangeClaimed(session);
+
+        return session;
+    }
 
     private object Transaction() =>
         new { transactionId = TransactionId, status = Status, amount = new { minorUnits = Amount, currency = Currency } };
