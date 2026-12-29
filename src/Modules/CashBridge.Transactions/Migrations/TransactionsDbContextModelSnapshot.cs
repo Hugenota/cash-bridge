@@ -136,11 +136,72 @@ namespace CashBridge.Transactions.Migrations
                     b.ToTable("outbox_messages", "transactions");
                 });
 
+            modelBuilder.Entity("CashBridge.Transactions.WithdrawalEvent", b =>
+                {
+                    b.Property<Guid>("WithdrawalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("withdrawal_id");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("actor");
+
+                    b.Property<string>("From")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("from_status");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("To")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("to_status");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "CashBridge.Transactions.WithdrawalEvent.Amount#Money", b1 =>
+                        {
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("amount_currency");
+
+                            b1.Property<long>("MinorUnits")
+                                .HasColumnType("bigint")
+                                .HasColumnName("amount_minor_units");
+                        });
+
+                    b.HasKey("WithdrawalId", "Sequence")
+                        .HasName("pk_transaction_events");
+
+                    b.ToTable("transaction_events", "transactions");
+                });
+
             modelBuilder.Entity("CashBridge.Transactions.WithdrawalTransaction", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<Guid?>("CommandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("command_id");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -154,9 +215,29 @@ namespace CashBridge.Transactions.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<int>("HistoryLength")
+                        .HasColumnType("integer")
+                        .HasColumnName("history_length");
+
+                    b.Property<string>("HoldReference")
+                        .HasColumnType("text")
+                        .HasColumnName("hold_reference");
+
+                    b.Property<DateTimeOffset?>("NextProviderAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_provider_attempt_at");
+
+                    b.Property<int>("ProviderAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("provider_attempts");
+
                     b.Property<Guid>("ProviderId")
                         .HasColumnType("uuid")
                         .HasColumnName("provider_id");
+
+                    b.Property<Guid?>("ProviderOperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provider_operation_id");
 
                     b.Property<Guid>("SessionId")
                         .HasColumnType("uuid")
@@ -166,6 +247,12 @@ namespace CashBridge.Transactions.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("status");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "CashBridge.Transactions.WithdrawalTransaction.Amount#Money", b1 =>
                         {
@@ -182,14 +269,46 @@ namespace CashBridge.Transactions.Migrations
                                 .HasColumnName("amount_minor_units");
                         });
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "DispensedAmount", "CashBridge.Transactions.WithdrawalTransaction.DispensedAmount#Money", b1 =>
+                        {
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("dispensed_amount_currency");
+
+                            b1.Property<long>("MinorUnits")
+                                .HasColumnType("bigint")
+                                .HasColumnName("dispensed_amount_minor_units");
+                        });
+
                     b.HasKey("Id")
                         .HasName("pk_withdrawals");
+
+                    b.HasIndex("NextProviderAttemptAt")
+                        .HasDatabaseName("ix_withdrawals_next_provider_attempt_at")
+                        .HasFilter("next_provider_attempt_at IS NOT NULL");
 
                     b.HasIndex("SessionId")
                         .IsUnique()
                         .HasDatabaseName("ix_withdrawals_session_id");
 
                     b.ToTable("withdrawals", "transactions");
+                });
+
+            modelBuilder.Entity("CashBridge.Transactions.WithdrawalEvent", b =>
+                {
+                    b.HasOne("CashBridge.Transactions.WithdrawalTransaction", null)
+                        .WithMany("History")
+                        .HasForeignKey("WithdrawalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_transaction_events_withdrawals_withdrawal_id");
+                });
+
+            modelBuilder.Entity("CashBridge.Transactions.WithdrawalTransaction", b =>
+                {
+                    b.Navigation("History");
                 });
 #pragma warning restore 612, 618
         }

@@ -12,6 +12,8 @@ public static class TransactionsModule
 {
     public static IServiceCollection AddTransactionsModule(this IServiceCollection services, IConfiguration configuration) =>
         services
+            .AddSingleton<ProviderOperations>()
+            .AddHostedService<ProviderOperationsWorker>()
             .AddModuleDatabase<TransactionsDbContext>(TransactionsDbContext.Schema)
             .AddIdempotency<TransactionsDbContext>()
             .AddIntegrationEventHandler<TransactionsDbContext, SessionClaimed, ClaimedSessions>();
