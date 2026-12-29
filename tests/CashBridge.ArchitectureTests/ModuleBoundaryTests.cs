@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using Mono.Cecil;
 using NetArchTest.Rules;
 
@@ -13,9 +15,7 @@ public sealed class ModuleBoundaryTests
     {
         var forbiddenTypes = Solution.ModuleNames
             .Where(other => other != module)
-            .SelectMany(other => Solution.LoadModule(other).GetTypes()
-                .Where(type => !IsContract(type, other))
-                .Select(type => type.FullName!))
+            .SelectMany(other => HiddenTypes(Solution.LoadModule(other), other))
             .ToArray();
         forbiddenTypes.ShouldNotBeEmpty();
 
@@ -42,6 +42,30 @@ public sealed class ModuleBoundaryTests
 
     [Theory]
     [MemberData(nameof(Modules))]
+    public void Module_declaresTypes_onlyInItsOwnNamespace(string module)
+    {
+        var misplacedTypes = Solution.LoadModule(module).GetTypes()
+            .Where(type => !IsInNamespace(type, module) && !IsCompilerGenerated(type))
+            .Select(type => type.FullName);
+
+        misplacedTypes.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void CompilerGeneratedTypes_sharedByName_areNotTreatedAsModuleTypes()
+    {
+        const string module = "CashBridge.ArchitectureTests";
+        var assembly = typeof(CompilerGeneratedSamples).Assembly;
+        assembly.GetTypes().ShouldContain(type => type.Namespace == null, "the samples no longer produce shared types");
+
+        var hiddenTypes = HiddenTypes(assembly, module).ToList();
+
+        hiddenTypes.ShouldContain(typeof(CompilerGeneratedSamples).FullName!);
+        hiddenTypes.ShouldAllBe(name => name.StartsWith($"{module}.", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modules))]
     public void Host_starts_registersModuleServicesAndEndpoints(string module)
     {
         using var host = ModuleDefinition.ReadModule(Path.Combine(AppContext.BaseDirectory, "CashBridge.Api.dll"));
@@ -53,9 +77,21 @@ public sealed class ModuleBoundaryTests
         calledMethods.ShouldBe([$"Add{ShortName(module)}Module", $"Map{ShortName(module)}Endpoints"], ignoreOrder: true);
     }
 
-    private static bool IsContract(Type type, string module) =>
-        type.Namespace is { } ns
-        && (ns == $"{module}.Contracts" || ns.StartsWith($"{module}.Contracts.", StringComparison.Ordinal));
+    // The namespace condition skips compiler-generated types that have the same name in every assembly.
+    private static IEnumerable<string> HiddenTypes(Assembly assembly, string module) =>
+        assembly.GetTypes()
+            .Where(type => IsInNamespace(type, module) && !IsContract(type, module))
+            .Select(type => type.FullName!);
+
+    private static bool IsContract(Type type, string module) => IsInNamespace(type, $"{module}.Contracts");
+
+    private static bool IsInNamespace(Type type, string parent) =>
+        type.Namespace is { } ns && (ns == parent || ns.StartsWith($"{parent}.", StringComparison.Ordinal));
+
+    // A type nested in a generated one, such as a static array layout, does not carry the attribute itself.
+    private static bool IsCompilerGenerated(Type type) =>
+        type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)
+        || (type.DeclaringType is { } declaringType && IsCompilerGenerated(declaringType));
 
     private static string ShortName(string module) => module["CashBridge.".Length..];
 }
