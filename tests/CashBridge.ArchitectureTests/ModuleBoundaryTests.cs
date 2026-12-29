@@ -1,3 +1,4 @@
+using System.CodeDom.Compiler;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Mono.Cecil;
@@ -42,14 +43,8 @@ public sealed class ModuleBoundaryTests
 
     [Theory]
     [MemberData(nameof(Modules))]
-    public void Module_declaresTypes_onlyInItsOwnNamespace(string module)
-    {
-        var misplacedTypes = Solution.LoadModule(module).GetTypes()
-            .Where(type => !IsInNamespace(type, module) && !IsCompilerGenerated(type))
-            .Select(type => type.FullName);
-
-        misplacedTypes.ShouldBeEmpty();
-    }
+    public void Module_declaresTypes_onlyInItsOwnNamespace(string module) =>
+        MisplacedTypes(Solution.LoadModule(module), module).ShouldBeEmpty();
 
     [Fact]
     public void CompilerGeneratedTypes_sharedByName_areNotTreatedAsModuleTypes()
@@ -62,6 +57,17 @@ public sealed class ModuleBoundaryTests
 
         hiddenTypes.ShouldContain(typeof(CompilerGeneratedSamples).FullName!);
         hiddenTypes.ShouldAllBe(name => name.StartsWith($"{module}.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SourceGeneratedTypes_outsideModuleNamespace_areNotReportedAsMisplaced()
+    {
+        var assembly = typeof(CompilerGeneratedSamples).Assembly;
+        const string generatedNamespace = "System.Text.RegularExpressions.Generated";
+        assembly.GetTypes().ShouldContain(type => type.Namespace == generatedNamespace, "the sample no longer produces such types");
+
+        MisplacedTypes(assembly, "CashBridge.ArchitectureTests")
+            .ShouldNotContain(name => name.StartsWith(generatedNamespace, StringComparison.Ordinal));
     }
 
     [Theory]
@@ -83,15 +89,21 @@ public sealed class ModuleBoundaryTests
             .Where(type => IsInNamespace(type, module) && !IsContract(type, module))
             .Select(type => type.FullName!);
 
+    private static IEnumerable<string> MisplacedTypes(Assembly assembly, string module) =>
+        assembly.GetTypes()
+            .Where(type => !IsInNamespace(type, module) && !IsGenerated(type))
+            .Select(type => type.FullName!);
+
     private static bool IsContract(Type type, string module) => IsInNamespace(type, $"{module}.Contracts");
 
     private static bool IsInNamespace(Type type, string parent) =>
         type.Namespace is { } ns && (ns == parent || ns.StartsWith($"{parent}.", StringComparison.Ordinal));
 
     // A type nested in a generated one, such as a static array layout, does not carry the attribute itself.
-    private static bool IsCompilerGenerated(Type type) =>
+    private static bool IsGenerated(Type type) =>
         type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)
-        || (type.DeclaringType is { } declaringType && IsCompilerGenerated(declaringType));
+        || type.IsDefined(typeof(GeneratedCodeAttribute), inherit: false)
+        || (type.DeclaringType is { } declaringType && IsGenerated(declaringType));
 
     private static string ShortName(string module) => module["CashBridge.".Length..];
 }
