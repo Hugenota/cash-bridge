@@ -30,7 +30,7 @@ public sealed class PlannedStatusTests : UiTestContext
     {
         UseLanguage(language);
 
-        var texts = Enum.GetValues<TransactionStatus>().Select(status => Badge(status).TextContent.Trim()).ToList();
+        var texts = Enum.GetValues<TransactionStatus>().Select(status => Badge(status).QuerySelector(".status-text")!.TextContent).ToList();
 
         texts.ShouldBeUnique();
         texts.ShouldAllBe(text => text.Length > 0 && !text.Contains("Status_"));

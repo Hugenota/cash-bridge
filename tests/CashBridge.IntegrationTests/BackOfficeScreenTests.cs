@@ -23,7 +23,7 @@ public sealed partial class BackOfficeScreenTests : IAsyncDisposable
         var (status, html) = await OpenAsync(path, "pl");
 
         status.ShouldBe(expected);
-        Regex.Count(html, "Wszystkie \u015brodki s\u0105 symulowane").ShouldBe(1);
+        Regex.Count(html, "\u015arodki s\u0105 symulowane").ShouldBe(1);
     }
 
     [Theory]
@@ -51,6 +51,6 @@ public sealed partial class BackOfficeScreenTests : IAsyncDisposable
         return (response.StatusCode, WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
     }
 
-    [GeneratedRegex("<span[^>]*rz-badge[^>]*>([^<]*)</span>")]
+    [GeneratedRegex("<span[^>]*status-text[^>]*>([^<]*)</span>")]
     private static partial Regex Badge();
 }
