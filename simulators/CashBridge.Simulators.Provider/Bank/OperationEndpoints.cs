@@ -7,12 +7,25 @@ namespace CashBridge.Simulators.Provider.Bank;
 /// <summary>The API for CashBridge. Refusals are results of an operation, so they come with status 200.</summary>
 internal static class OperationEndpoints
 {
-    public static void MapOperations(this IEndpointRouteBuilder endpoints, string apiKey)
+    private const string Path = "/v1/operations";
+
+    public static void MapOperations(this WebApplication app, string apiKey)
     {
+        // Not an endpoint filter, because filters run after the body has been read.
         var expectedKey = Hash(apiKey);
-        var operations = endpoints.MapGroup("/v1/operations/{id:guid}");
-        operations.AddEndpointFilter(async (context, next) =>
-            HasKey(context.HttpContext.Request, expectedKey) ? await next(context) : Results.Unauthorized());
+        app.Use((context, next) =>
+        {
+            if (!context.Request.Path.StartsWithSegments(Path) || HasKey(context.Request, expectedKey))
+            {
+                return next(context);
+            }
+
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+
+            return Task.CompletedTask;
+        });
+
+        var operations = app.MapGroup(Path + "/{id:guid}");
 
         operations.MapPut("", async (Guid id, OperationRequest? request, OperationProcessor processor, CancellationToken cancellationToken) =>
             request?.ToOrder() is not { } order
@@ -43,7 +56,7 @@ internal static class OperationEndpoints
         public OperationOrder? ToOrder()
         {
             var target = Type == "credit" ? AccountId : HoldId;
-            if (string.IsNullOrWhiteSpace(target) || target.Length > 100)
+            if (string.IsNullOrWhiteSpace(target) || target.Length > 100 || target.Any(char.IsControl))
             {
                 return null;
             }
@@ -51,7 +64,7 @@ internal static class OperationEndpoints
             return Type switch
             {
                 "release" => new OperationOrder(Type, target, null, null),
-                "capture" or "credit" when Amount is { MinorUnits: > 0, Currency.Length: 3 } =>
+                "capture" or "credit" when Amount is { MinorUnits: > 0, Currency.Length: 3 } && Amount.Currency.All(char.IsAsciiLetter) =>
                     new OperationOrder(Type, target, Amount.MinorUnits, Amount.Currency),
                 _ => null,
             };

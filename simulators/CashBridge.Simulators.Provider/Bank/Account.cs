@@ -34,6 +34,9 @@ internal sealed class Account
 
     public DateTimeOffset? PinLockedUntil { get; private set; }
 
+    /// <summary>Zero while the PIN is locked.</summary>
+    public int PinAttemptsLeft => PinLockedUntil is null ? PinAttempts - FailedPins : 0;
+
     public static Account Open(string name, long balance, string currency, string pin)
     {
         var account = new Account
@@ -57,10 +60,10 @@ internal sealed class Account
             return "pin_locked";
         }
 
+        PinLockedUntil = null;
         if (Hasher.VerifyHashedPassword(this, PinHash, pin) != PasswordVerificationResult.Failed)
         {
             FailedPins = 0;
-            PinLockedUntil = null;
 
             return null;
         }

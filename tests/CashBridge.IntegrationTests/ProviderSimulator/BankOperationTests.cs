@@ -222,6 +222,14 @@ public sealed class BankOperationTests(PostgresFixture postgres) : BankTest(post
         await ShouldHaveAsync(balance: 100_000, available: 50_000, holds: 1);
     }
 
+    [Fact]
+    public async Task WrongKey_usedWithUnreadableBody_isRefusedBeforeReadingIt()
+    {
+        using var response = await PutAsync(Guid.CreateVersion7(), "{", "wrong-key");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
     [Theory]
     [InlineData("""{"type":"refund","holdId":"{hold}"}""")]
     [InlineData("""{"type":"capture","holdId":"{hold}"}""")]
@@ -231,6 +239,8 @@ public sealed class BankOperationTests(PostgresFixture postgres) : BankTest(post
     [InlineData("""{"type":"capture","holdId":"{hold}","amount":{"minorUnits":1.5,"currency":"PLN"}}""")]
     [InlineData("""{"type":"capture","holdId":"{hold}","amount":{"minorUnits":1}}""")]
     [InlineData("""{"type":"release"}""")]
+    [InlineData("""{"type":"release","holdId":"\u0000"}""")]
+    [InlineData("""{"type":"capture","holdId":"{hold}","amount":{"minorUnits":1,"currency":"PL\u0000"}}""")]
     [InlineData("""{"type":"credit","amount":{"minorUnits":1,"currency":"PLN"}}""")]
     [InlineData("{")]
     [InlineData("null")]

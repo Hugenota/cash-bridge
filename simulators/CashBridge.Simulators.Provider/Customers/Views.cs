@@ -10,6 +10,7 @@ internal sealed record HoldView(Guid Id, long Amount, DateTimeOffset ExpiresAt);
 internal sealed record PaymentView(
     Guid Id,
     Guid AccountId,
+    Guid TransactionId,
     long Amount,
     string Currency,
     string OperatorName,
@@ -17,11 +18,13 @@ internal sealed record PaymentView(
     DateTimeOffset CreatedAt,
     DateTimeOffset ExpiresAt,
     PaymentStatus Status,
+    DeclineReason? DeclineReason,
     long? PaidAmount)
 {
     public static PaymentView From(Payment payment, DateTimeOffset now) => new(
         payment.Id,
         payment.AccountId,
+        payment.TransactionId,
         payment.Amount,
         payment.Currency,
         payment.OperatorName,
@@ -36,8 +39,13 @@ internal sealed record PaymentView(
                 _ => PaymentStatus.Returned,
             }
             : payment.Status,
+        payment.DeclineReason,
         payment.Hold?.CapturedAmount);
 }
 
-/// <summary>The payment after an action, and the reason when the action was refused.</summary>
-internal sealed record PaymentOutcome(PaymentView? Payment, string? ErrorCode);
+/// <summary>
+/// The payment after an action, and the reason when the action was refused. Both PIN values are given only with
+/// <c>wrong_pin</c> and <c>pin_locked</c>. The third wrong PIN returns <c>wrong_pin</c> with no attempts left and the end of the lock.
+/// </summary>
+internal sealed record PaymentOutcome(
+    PaymentView? Payment, string? ErrorCode, int? PinAttemptsLeft = null, DateTimeOffset? PinLockedUntil = null);

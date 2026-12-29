@@ -65,6 +65,7 @@ internal sealed class BankDbContext(DbContextOptions<BankDbContext> options) : D
             payment.Property(p => p.OperatorName).HasMaxLength(Payment.MaxOperatorName);
             payment.Property(p => p.DeviceAddress).HasMaxLength(Payment.MaxDeviceAddress);
             payment.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
+            payment.Property(p => p.DeclineReason).HasConversion<string>().HasMaxLength(20);
         });
     }
 }

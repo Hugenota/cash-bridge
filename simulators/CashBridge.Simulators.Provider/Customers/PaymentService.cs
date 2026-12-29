@@ -103,8 +103,13 @@ internal sealed class PaymentService(
     /// </summary>
     public async Task<PaymentOutcome> ApproveAsync(Guid paymentId, string pin, CancellationToken cancellationToken)
     {
-        var (payment, error) = await ChangeAsync(
+        var (account, payment, error) = await ChangeAsync(
             paymentId, (db, account, payment) => PlaceHoldAsync(db, account, payment, pin, cancellationToken), cancellationToken);
+
+        if (error is "wrong_pin" or "pin_locked")
+        {
+            return new PaymentOutcome(View(payment), error, account.PinAttemptsLeft, account.PinLockedUntil);
+        }
 
         if (error is "insufficient_funds" or "currency_mismatch")
         {
@@ -118,7 +123,7 @@ internal sealed class PaymentService(
 
     public async Task<PaymentOutcome> DeclineAsync(Guid paymentId, CancellationToken cancellationToken)
     {
-        var (payment, error) = await ChangeAsync(
+        var (_, payment, error) = await ChangeAsync(
             paymentId,
             (_, _, payment) =>
             {
@@ -127,7 +132,7 @@ internal sealed class PaymentService(
                     return Task.FromResult<string?>("payment_closed");
                 }
 
-                payment.Decline();
+                payment.Decline(DeclineReason.Customer);
 
                 return Task.FromResult<string?>(null);
             },
@@ -142,7 +147,10 @@ internal sealed class PaymentService(
         return new PaymentOutcome(View(payment), error);
     }
 
-    /// <summary>Repeats consents that CashBridge has not answered.</summary>
+    /// <summary>
+    /// Repeats consents that CashBridge has not answered, the least recently checked first. Otherwise a few transactions
+    /// that never get an answer would keep all the others waiting.
+    /// </summary>
     public async Task SettlePendingAsync(CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
@@ -150,9 +158,14 @@ internal sealed class PaymentService(
         var pending = await db.Payments.AsNoTracking()
             .Include(payment => payment.Hold)
             .Where(payment => payment.Status == PaymentStatus.Authorizing && payment.Hold!.ExpiresAt > now)
-            .OrderBy(payment => payment.Id)
+            .OrderBy(payment => payment.CheckedAt ?? payment.CreatedAt)
             .Take(20)
             .ToListAsync(cancellationToken);
+
+        var ids = pending.Select(payment => payment.Id).ToList();
+        await db.Payments
+            .Where(payment => ids.Contains(payment.Id))
+            .ExecuteUpdateAsync(update => update.SetProperty(payment => payment.CheckedAt, now), cancellationToken);
 
         foreach (var payment in pending)
         {
@@ -181,14 +194,14 @@ internal sealed class PaymentService(
 
         if (payment.Currency != account.Currency)
         {
-            payment.Decline();
+            payment.Decline(DeclineReason.CurrencyMismatch);
 
             return "currency_mismatch";
         }
 
         if (account.Balance - await db.SumActiveHoldsAsync(account.Id, now, cancellationToken) < payment.Amount)
         {
-            payment.Decline();
+            payment.Decline(DeclineReason.InsufficientFunds);
 
             return "insufficient_funds";
         }
@@ -212,7 +225,7 @@ internal sealed class PaymentService(
             return (await GetPaymentAsync(pending.Id, cancellationToken))!;
         }
 
-        var (payment, _) = await ChangeAsync(
+        var (_, payment, _) = await ChangeAsync(
             pending.Id,
             (_, _, payment) =>
             {
@@ -236,7 +249,7 @@ internal sealed class PaymentService(
     }
 
     /// <summary>Runs the change while the account is locked and saves it also after a refusal, because a wrong PIN must be counted.</summary>
-    private async Task<(Payment Payment, string? Error)> ChangeAsync(
+    private async Task<(Account Account, Payment Payment, string? Error)> ChangeAsync(
         Guid paymentId, Func<BankDbContext, Account, Payment, Task<string?>> change, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
@@ -249,7 +262,7 @@ internal sealed class PaymentService(
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return (payment, error);
+        return (account, payment, error);
     }
 
     private PaymentView View(Payment payment) => PaymentView.From(payment, clock.GetUtcNow());
