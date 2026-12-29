@@ -14,6 +14,6 @@ public sealed class BackOfficePageTests
 
         var html = await client.GetStringAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
 
-        html.ShouldContain("Simulated funds only");
+        html.ShouldContain("Funds are simulated");
     }
 }

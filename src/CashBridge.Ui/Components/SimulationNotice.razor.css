@@ -1,0 +1,12 @@
+/* Fixed colors, so the notice looks the same in the light and the dark theme. */
+.simulation-notice {
+  background: #fff3cd;
+  color: #664d03;
+  font-size: 0.875rem;
+  padding: 0.375rem 1rem;
+  text-align: center;
+}
+
+.simulation-notice p {
+  margin: 0;
+}

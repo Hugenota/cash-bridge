@@ -1,0 +1,28 @@
+@inject IStringLocalizer<UiTexts> Texts
+
+<SimulationNotice />
+
+<header class="ui-header">
+  <span class="ui-title">@Title</span>
+  <LanguageSwitch />
+  <RadzenAppearanceToggle AriaLabel="@Texts["DarkTheme"]" />
+</header>
+
+<main class="ui-main">
+  @ChildContent
+</main>
+
+<div id="blazor-error-ui" role="alert" data-nosnippet>
+  @Texts["UnhandledError"]
+  <a href="." class="reload">@Texts["Reload"]</a>
+  <button type="button" class="dismiss" aria-label="@Texts["Close"]">&times;</button>
+</div>
+
+@code {
+  /// <summary>The name of the application.</summary>
+  [Parameter, EditorRequired]
+  public string Title { get; set; } = string.Empty;
+
+  [Parameter]
+  public RenderFragment? ChildContent { get; set; }
+}

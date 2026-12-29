@@ -21,8 +21,11 @@
 
 
 #components-reconnect-modal {
-    background-color: white;
-    width: 20rem;
+    background-color: var(--rz-base-background-color);
+    color: var(--rz-text-color);
+    box-sizing: border-box;
+    width: 24rem;
+    max-width: calc(100vw - 2rem);
     margin: 20vh auto;
     padding: 2rem;
     border: 0;
@@ -38,6 +41,11 @@
     animation-fill-mode: both;
 }
 
+}
+
+/* The dialog itself takes the focus when it has no visible button. */
+#components-reconnect-modal:focus-visible {
+    outline: none;
 }
 
 #components-reconnect-modal::backdrop {
@@ -88,22 +96,6 @@
     text-align: center;
 }
 
-#components-reconnect-modal button {
-    border: 0;
-    background-color: #6b9ed2;
-    color: white;
-    padding: 4px 24px;
-    border-radius: 4px;
-}
-
-    #components-reconnect-modal button:hover {
-        background-color: #3b6ea2;
-    }
-
-    #components-reconnect-modal button:active {
-        background-color: #6b9ed2;
-    }
-
 .components-rejoining-animation {
     position: relative;
     width: 80px;
@@ -112,7 +104,7 @@
 
     .components-rejoining-animation div {
         position: absolute;
-        border: 3px solid #0087ff;
+        border: 3px solid var(--rz-primary);
         opacity: 1;
         border-radius: 50%;
         animation: components-rejoining-animation 1.5s cubic-bezier(0, 0.2, 0.8, 1) infinite;

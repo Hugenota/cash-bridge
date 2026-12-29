@@ -1,5 +1,7 @@
 @page "/"
+@inject IStringLocalizer<BackOfficeTexts> Texts
 
-<PageTitle>CashBridge BackOffice</PageTitle>
+<PageTitle>@Texts["Home_Title"] · CashBridge BackOffice</PageTitle>
 
-<h1>CashBridge BackOffice</h1>
+<h1>@Texts["Home_Title"]</h1>
+<p><a href="component-preview">@Texts["Preview_Title"]</a></p>

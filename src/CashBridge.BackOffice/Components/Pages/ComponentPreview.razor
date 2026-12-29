@@ -1,0 +1,74 @@
+@page "/component-preview"
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+<PageTitle>@Texts["Preview_Title"] · CashBridge BackOffice</PageTitle>
+
+<h1>@Texts["Preview_Title"]</h1>
+
+<h2>@Texts["Preview_Withdrawal"]</h2>
+<div class="samples">
+  @foreach (var status in WithdrawalStatuses)
+  {
+    <StatusBadge Status="status" />
+  }
+</div>
+
+<h2>@Texts["Preview_Deposit"]</h2>
+<div class="samples">
+  @foreach (var status in DepositStatuses)
+  {
+    <StatusBadge Status="status" />
+  }
+</div>
+
+<h2>@Texts["Preview_Amounts"]</h2>
+<ul>
+  <li><MoneyDisplay MinorUnits="50_000" Currency="PLN" /></li>
+  <li><MoneyDisplay MinorUnits="123_456_789" Currency="EUR" /></li>
+  <li><MoneyDisplay MinorUnits="-50" Currency="PLN" /></li>
+</ul>
+
+<h2>@Texts["Preview_Timeline"]</h2>
+<TransactionTimeline Entries="Events" />
+
+<h2>@Texts["Preview_EmptyTimeline"]</h2>
+<TransactionTimeline Entries="[]" />
+
+<h2>@Texts["Preview_Controls"]</h2>
+<div class="samples">
+  <RadzenButton Text="@Texts["Preview_Primary"]" />
+  <RadzenButton Text="@Texts["Preview_Secondary"]" Variant="Variant.Outlined" />
+  <RadzenButton Text="@Texts["Preview_Disabled"]" Disabled="true" />
+  <a href="component-preview">@Texts["Preview_Link"]</a>
+</div>
+
+@code {
+  private static readonly TransactionStatus[] WithdrawalStatuses =
+  [
+    TransactionStatus.AwaitingAuthorization, TransactionStatus.Authorized, TransactionStatus.Dispensing,
+    TransactionStatus.DispenseUnknown, TransactionStatus.Capturing, TransactionStatus.Completed,
+    TransactionStatus.Reversing, TransactionStatus.Reversed, TransactionStatus.Declined, TransactionStatus.Cancelled,
+    TransactionStatus.Expired, TransactionStatus.ReconciliationRequired, TransactionStatus.SettledManually,
+  ];
+
+  private static readonly TransactionStatus[] DepositStatuses =
+  [
+    TransactionStatus.AwaitingDestination, TransactionStatus.AwaitingCash, TransactionStatus.Accepting,
+    TransactionStatus.AcceptanceUnknown, TransactionStatus.Crediting, TransactionStatus.Completed,
+    TransactionStatus.Declined, TransactionStatus.Cancelled, TransactionStatus.Expired,
+    TransactionStatus.ReconciliationRequired, TransactionStatus.SettledManually,
+  ];
+
+  private static readonly DateTimeOffset Start = new(2026, 1, 2, 12, 0, 0, TimeSpan.Zero);
+
+  // A device lost its connection after dispensing and reported the result later.
+  private static readonly TransactionTimelineEntry[] Events =
+  [
+    new(TransactionStatus.AwaitingAuthorization, Start),
+    new(TransactionStatus.Authorized, Start.AddSeconds(14)),
+    new(TransactionStatus.Dispensing, Start.AddSeconds(15)),
+    new(TransactionStatus.DispenseUnknown, Start.AddSeconds(75)),
+    new(TransactionStatus.Capturing, Start.AddSeconds(190)),
+    new(TransactionStatus.Completed, Start.AddSeconds(191)),
+  ];
+}

@@ -59,7 +59,7 @@ Every commit on `main` that passes the vulnerability scan is also published as f
 docker run --rm -p 127.0.0.1:5100:8080 ghcr.io/hugenota/cash-bridge/api:<commit SHA>
 ```
 
-Each application exposes `/health/live` and `/health/ready`.
+Each application exposes `/health/live` and `/health/ready`. The BackOffice shows every shared component and transaction state at `/component-preview`.
 
 The API needs its database: it applies migrations at startup and stops with an error when the database is missing.
 
@@ -94,3 +94,5 @@ Then change the generated class from `public` to `internal`, because only `Contr
 ## Structure
 
 The API is a modular monolith. Each project in `src/Modules` keeps its types `internal` and exposes only its `Contracts` namespace and one registration class. Simulators and the BackOffice talk to the API over HTTP and never reference a module. `tests/CashBridge.ArchitectureTests` enforces these rules.
+
+`src/CashBridge.Ui` is the component library shared by all user interfaces: theme, layout, amounts, transaction states, and texts in English and Polish. It references no other project, so simulators stay independent of platform code. A new text needs an entry in both `.resx` files.

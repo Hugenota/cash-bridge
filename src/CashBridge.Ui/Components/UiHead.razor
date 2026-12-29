@@ -1,0 +1,11 @@
+@* Rendered in the head element of every application. The theme comes from the cookie, so the first response already
+   has the right colors and the page does not flash. *@
+<ThemeStyles Theme="@UiTheme.FromCookie(HttpContext.Request.Cookies[UiTheme.CookieName])" @rendermode="RenderMode.InteractiveServer" />
+<link rel="stylesheet" href="@Assets["_content/CashBridge.Ui/ui.css"]" />
+<ImportMap nonce="@ContentSecurityPolicy.GetNonce(HttpContext)" />
+<script src="@Assets["_content/Radzen.Blazor/Radzen.Blazor.min.js"]" defer></script>
+
+@code {
+  [CascadingParameter]
+  private HttpContext HttpContext { get; set; } = default!;
+}
