@@ -62,6 +62,22 @@ public sealed class CommandClaimTests(PostgresFixture postgres) : CommandTest(po
         (await EventsAsync(order)).Count.ShouldBe(1);
     }
 
+    /// <summary>A device that lost its journal must not hear that it may pay out.</summary>
+    [Theory]
+    [InlineData("attempt-1")]
+    [InlineData("another")]
+    public async Task Claim_repeatedAfterTheResult_isRefused(string key)
+    {
+        var order = await ClaimedOrderAsync();
+        (await ReportAsync(order)).EnsureSuccessStatusCode().Dispose();
+
+        using var repeated = await ClaimAsync(order.CommandId, key: key);
+
+        await ShouldBeRefusedAsync(repeated, HttpStatusCode.Conflict, "command_already_reported");
+        (await WithdrawAsync(order)).ShouldBe(WithdrawalAnswer.AlreadyClaimed);
+        (await EventsAsync(order)).Count.ShouldBe(2);
+    }
+
     [Fact]
     public async Task Command_claimedByManyAttemptsAtOnce_isTakenOverOnce()
     {

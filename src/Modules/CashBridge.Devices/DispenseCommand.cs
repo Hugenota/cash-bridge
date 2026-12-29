@@ -54,7 +54,13 @@ internal sealed class DispenseCommand : AggregateRoot
 
     public Error? Claim(string key, DateTimeOffset now)
     {
-        if (Status is CommandStatus.Claimed or CommandStatus.Reported)
+        // Also for the same key: a device that asks again now has lost its journal, and must not pay out a second time.
+        if (Status == CommandStatus.Reported)
+        {
+            return CommandErrors.AlreadyReported;
+        }
+
+        if (Status == CommandStatus.Claimed)
         {
             return ClaimKey == key ? null : CommandErrors.AlreadyClaimed;
         }
