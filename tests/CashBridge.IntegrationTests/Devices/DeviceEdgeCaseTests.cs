@@ -32,7 +32,7 @@ public sealed class DeviceEdgeCaseTests(PostgresFixture postgres) : DeviceTest(p
                 return response.IsSuccessStatusCode ? (await JsonAsync(response)).GetProperty("access_token").GetString() : null;
             }).ToList();
             using var changed = change == "replace"
-                ? await SendAsync(HttpMethod.Put, "/v1/device/key", new { publicKey = PublicPart(newKey) }, token)
+                ? await ReplaceKeyAsync(key, newKey, token)
                 : await AdminAsync(HttpMethod.Post, $"/admin/devices/{device}/{change}");
             changed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 

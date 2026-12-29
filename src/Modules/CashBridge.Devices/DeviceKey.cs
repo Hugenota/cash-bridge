@@ -49,5 +49,14 @@ internal sealed class DeviceKey
         }
     }
 
+    /// <summary>Checks an ES256 signature: r and s, 32 bytes each.</summary>
+    public bool Verifies(byte[] content, byte[] signature)
+    {
+        using var key = ECDsa.Create();
+        key.ImportSubjectPublicKeyInfo(PublicKey, out _);
+
+        return key.VerifyData(content, signature, HashAlgorithmName.SHA256);
+    }
+
     public static string IdOf(byte[] publicKey) => Convert.ToHexStringLower(SHA256.HashData(publicKey));
 }

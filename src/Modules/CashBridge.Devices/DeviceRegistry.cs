@@ -18,6 +18,9 @@ internal sealed class DeviceRegistry(
     public static readonly Error InvalidKey = new(
         "public_key_invalid", "Send a new P-256 public key as a base64 SubjectPublicKeyInfo. A key can be registered only once.");
 
+    public static readonly Error InvalidSignature =
+        new("signature_invalid", "Sign the bytes of the new public key with the current key of the device (ES256, base64).");
+
     private static readonly Error InvalidTransition = new("invalid_transition", "The device is in a state that does not allow this.");
     private static readonly Error InvalidCode =
         new("registration_code_invalid", "The registration code is wrong, used or expired. Ask an administrator for a new one.");
@@ -101,8 +104,11 @@ internal sealed class DeviceRegistry(
         return device.Id;
     }
 
-    /// <summary>The device signs with the new key from now on. Repeating the request changes nothing.</summary>
-    public async Task<Result> ReplaceKeyAsync(DeviceId id, string publicKey, CancellationToken cancellationToken)
+    /// <summary>
+    /// The device signs with the new key from now on. Repeating the request changes nothing. The signature of the current key
+    /// is needed, because otherwise a stolen token would be enough to become the device for good.
+    /// </summary>
+    public async Task<Result> ReplaceKeyAsync(DeviceId id, string publicKey, string signature, CancellationToken cancellationToken)
     {
         if (DeviceKey.Read(publicKey) is not { } bytes)
         {
@@ -121,6 +127,13 @@ internal sealed class DeviceRegistry(
         }
 
         var previous = device.KeyId;
+        var current = await context.Keys.AsNoTracking().SingleAsync(key => key.Id == previous, cancellationToken);
+        var signatureBytes = new byte[signature.Length];
+        if (!Convert.TryFromBase64String(signature, signatureBytes, out var length) || !current.Verifies(bytes, signatureBytes[..length]))
+        {
+            return InvalidSignature;
+        }
+
         if (await AddKeyAsync(device, bytes, cancellationToken) is not { } key)
         {
             return InvalidKey;
@@ -143,6 +156,12 @@ internal sealed class DeviceRegistry(
             return NotFound;
         }
 
+        if (change.EndsAccess)
+        {
+            // Whatever the state says: an interrupted registration leaves access that the device does not show.
+            await clients.RemoveAsync(id, cancellationToken);
+        }
+
         if (device.State == change.To)
         {
             return Result.Success;
@@ -155,7 +174,6 @@ internal sealed class DeviceRegistry(
 
         if (change.EndsAccess)
         {
-            await clients.RemoveAsync(id, cancellationToken);
             await EndKeyAsync(device.KeyId, cancellationToken);
         }
 

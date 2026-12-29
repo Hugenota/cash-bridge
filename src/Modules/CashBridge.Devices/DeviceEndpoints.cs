@@ -33,11 +33,12 @@ internal static class DeviceEndpoints
     private static async Task<IResult> ReplaceKeyAsync(
         NewKey request, ClaimsPrincipal user, DeviceRegistry registry, CancellationToken cancellationToken)
     {
-        var result = await registry.ReplaceKeyAsync(user.GetDeviceId(), request.PublicKey, cancellationToken);
+        var result = await registry.ReplaceKeyAsync(user.GetDeviceId(), request.PublicKey, request.Signature, cancellationToken);
 
         return result.IsSuccess
             ? TypedResults.NoContent()
-            : result.Error.ToProblem(result.Error == DeviceRegistry.InvalidKey ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict);
+            : result.Error.ToProblem(result.Error == DeviceRegistry.InvalidKey || result.Error == DeviceRegistry.InvalidSignature
+                ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict);
     }
 
     private static async Task<IResult> GetAsync(ClaimsPrincipal user, IDeviceDirectory devices, CancellationToken cancellationToken) =>
@@ -47,5 +48,5 @@ internal static class DeviceEndpoints
 
     private sealed record Registered(DeviceId DeviceId);
 
-    private sealed record NewKey(string PublicKey);
+    private sealed record NewKey(string PublicKey, string Signature);
 }
