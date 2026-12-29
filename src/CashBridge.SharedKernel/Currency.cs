@@ -1,6 +1,10 @@
+using System.Text.Json.Serialization;
+using CashBridge.SharedKernel.Json;
+
 namespace CashBridge.SharedKernel;
 
 /// <summary>An ISO 4217 currency supported by the platform. Every supported currency has two decimal places.</summary>
+[JsonConverter(typeof(CurrencyJsonConverter))]
 public sealed record Currency
 {
     public static readonly Currency PLN = new("PLN");
