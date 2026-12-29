@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CashBridge.SharedKernel\CashBridge.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\src\Modules\*\*.csproj" />
+  </ItemGroup>
+</Project>

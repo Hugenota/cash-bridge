@@ -1,2 +1,29 @@
 # cash-bridge
+
 CashBridge is an infrastructure platform that enables financial transactions between external banks and digital wallets, and physical devices such as ATMs, cash deposit machines, kiosks, and terminals.
+
+It is a demonstration project: every bank, wallet, and device is simulated, and no real money is involved.
+
+## Build and test
+
+Requires the .NET 10 SDK.
+
+```bash
+dotnet build
+dotnet test
+```
+
+## Run
+
+| Application | Command | Address |
+|---|---|---|
+| API | `dotnet run --project src/CashBridge.Api` | http://localhost:5100 |
+| BackOffice | `dotnet run --project src/CashBridge.BackOffice` | http://localhost:5200 |
+| Provider simulator | `dotnet run --project simulators/CashBridge.Simulators.Provider` | http://localhost:5300 |
+| Device simulator | `dotnet run --project simulators/CashBridge.Simulators.Device` | http://localhost:5400 |
+
+Each application exposes `/health/live` and `/health/ready`.
+
+## Structure
+
+The API is a modular monolith. Each project in `src/Modules` keeps its types `internal` and exposes only its `Contracts` namespace and one registration class. Simulators and the BackOffice talk to the API over HTTP and never reference a module. `tests/CashBridge.ArchitectureTests` enforces these rules.

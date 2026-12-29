@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\CashBridge.SharedKernel\CashBridge.SharedKernel.csproj" />
+    <ProjectReference Include="..\Modules\CashBridge.Participants\CashBridge.Participants.csproj" />
+    <ProjectReference Include="..\Modules\CashBridge.Devices\CashBridge.Devices.csproj" />
+    <ProjectReference Include="..\Modules\CashBridge.Sessions\CashBridge.Sessions.csproj" />
+    <ProjectReference Include="..\Modules\CashBridge.Transactions\CashBridge.Transactions.csproj" />
+    <ProjectReference Include="..\Modules\CashBridge.Providers\CashBridge.Providers.csproj" />
+    <ProjectReference Include="..\Modules\CashBridge.Ledger\CashBridge.Ledger.csproj" />
+    <ProjectReference Include="..\Modules\CashBridge.Settlement\CashBridge.Settlement.csproj" />
+    <ProjectReference Include="..\Modules\CashBridge.Reconciliation\CashBridge.Reconciliation.csproj" />
+    <ProjectReference Include="..\Modules\CashBridge.Notifications\CashBridge.Notifications.csproj" />
+  </ItemGroup>
+</Project>

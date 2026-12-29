@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Every host has a global Program class, so all but the API get an alias. -->
+    <ProjectReference Include="..\..\src\CashBridge.Api\CashBridge.Api.csproj" />
+    <ProjectReference Include="..\..\src\CashBridge.BackOffice\CashBridge.BackOffice.csproj" Aliases="BackOffice" />
+    <ProjectReference Include="..\..\simulators\CashBridge.Simulators.Provider\CashBridge.Simulators.Provider.csproj" Aliases="ProviderSimulator" />
+    <ProjectReference Include="..\..\simulators\CashBridge.Simulators.Device\CashBridge.Simulators.Device.csproj" Aliases="DeviceSimulator" />
+  </ItemGroup>
+</Project>

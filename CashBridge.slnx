@@ -1,0 +1,28 @@
+<Solution>
+  <Folder Name="/simulators/">
+    <Project Path="simulators/CashBridge.Simulators.Device/CashBridge.Simulators.Device.csproj" />
+    <Project Path="simulators/CashBridge.Simulators.Provider/CashBridge.Simulators.Provider.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/CashBridge.Api/CashBridge.Api.csproj" />
+    <Project Path="src/CashBridge.BackOffice/CashBridge.BackOffice.csproj" />
+    <Project Path="src/CashBridge.SharedKernel/CashBridge.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/CashBridge.Devices/CashBridge.Devices.csproj" />
+    <Project Path="src/Modules/CashBridge.Ledger/CashBridge.Ledger.csproj" />
+    <Project Path="src/Modules/CashBridge.Notifications/CashBridge.Notifications.csproj" />
+    <Project Path="src/Modules/CashBridge.Participants/CashBridge.Participants.csproj" />
+    <Project Path="src/Modules/CashBridge.Providers/CashBridge.Providers.csproj" />
+    <Project Path="src/Modules/CashBridge.Reconciliation/CashBridge.Reconciliation.csproj" />
+    <Project Path="src/Modules/CashBridge.Sessions/CashBridge.Sessions.csproj" />
+    <Project Path="src/Modules/CashBridge.Settlement/CashBridge.Settlement.csproj" />
+    <Project Path="src/Modules/CashBridge.Transactions/CashBridge.Transactions.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CashBridge.ArchitectureTests/CashBridge.ArchitectureTests.csproj" />
+    <Project Path="tests/CashBridge.E2ETests/CashBridge.E2ETests.csproj" />
+    <Project Path="tests/CashBridge.IntegrationTests/CashBridge.IntegrationTests.csproj" />
+    <Project Path="tests/CashBridge.UnitTests/CashBridge.UnitTests.csproj" />
+  </Folder>
+</Solution>
