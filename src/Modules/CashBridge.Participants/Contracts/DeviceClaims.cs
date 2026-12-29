@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using CashBridge.SharedKernel;
+using OpenIddict.Abstractions;
 
 namespace CashBridge.Participants.Contracts;
 
@@ -19,4 +20,8 @@ public static class DeviceClaims
             ? new DeviceId(id)
             : throw new InvalidOperationException("The caller is not a device. The endpoint needs the policy of a device.");
     }
+
+    /// <summary>Returns when the token of the request ends, for connections that stay open longer than one request.</summary>
+    public static DateTimeOffset GetTokenEnd(this ClaimsPrincipal user) =>
+        user.GetExpirationDate() ?? throw new InvalidOperationException("The caller has no token that ends.");
 }

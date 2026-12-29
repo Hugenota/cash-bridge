@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using CashBridge.Participants.Contracts;
 using Microsoft.AspNetCore;
@@ -19,6 +20,12 @@ namespace CashBridge.Participants.Identity;
 /// </summary>
 internal static class ConnectEndpoints
 {
+    /// <summary>
+    /// When the session that began with the password ends, in Unix seconds. The claim travels in the code and in every refresh
+    /// token, so neither refreshing nor another visit to the authorization endpoint makes the session longer.
+    /// </summary>
+    private const string SessionEnd = "session_end";
+
     private const string Scheme = OpenIddictServerAspNetCoreDefaults.AuthenticationScheme;
 
     public static void Map(IEndpointRouteBuilder endpoints)
@@ -29,7 +36,11 @@ internal static class ConnectEndpoints
     }
 
     private static async Task<IResult> IssueTokenAsync(
-        HttpContext http, ParticipantsDbContext context, UserManager<IdentityUser<Guid>> users, CancellationToken cancellationToken)
+        HttpContext http,
+        ParticipantsDbContext context,
+        UserManager<IdentityUser<Guid>> users,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         var request = http.GetOpenIddictServerRequest()!;
         if (request.IsClientCredentialsGrantType())
@@ -43,9 +54,17 @@ internal static class ConnectEndpoints
         var ticket = await http.AuthenticateAsync(Scheme);
         var user = await users.FindByIdAsync(ticket.Principal!.GetClaim(Claims.Subject)!);
 
-        return user is null
-            ? Refuse(Errors.InvalidGrant, "The user no longer exists.")
-            : Results.SignIn(await UserPrincipalAsync(users, user, ticket.Principal!), null, Scheme);
+        if (user is null)
+        {
+            return Refuse(Errors.InvalidGrant, "The user no longer exists.");
+        }
+
+        var principal = await UserPrincipalAsync(users, user, ticket.Principal!);
+        var left = DateTimeOffset.FromUnixTimeSeconds(long.Parse(principal.GetClaim(SessionEnd)!, CultureInfo.InvariantCulture)) - clock.GetUtcNow();
+
+        return left > TimeSpan.Zero
+            ? Results.SignIn(principal.SetRefreshTokenLifetime(left), null, Scheme)
+            : Refuse(Errors.InvalidGrant, "The session has ended.");
     }
 
     private static async Task<IResult> IssuePartnerTokenAsync(
@@ -90,7 +109,8 @@ internal static class ConnectEndpoints
     private static async Task<IResult> AuthorizeAsync(HttpContext http, UserManager<IdentityUser<Guid>> users)
     {
         var request = http.GetOpenIddictServerRequest()!;
-        var session = (await http.AuthenticateAsync(IdentityServices.LoginScheme)).Principal;
+        var login = await http.AuthenticateAsync(IdentityServices.LoginScheme);
+        var session = login.Principal;
         var user = session is null ? null : await users.FindByIdAsync(session.GetClaim(Claims.Subject)!);
 
         if (user is null || user.SecurityStamp != session!.GetClaim(LoginEndpoints.SecurityStamp))
@@ -107,7 +127,8 @@ internal static class ConnectEndpoints
         }
 
         var requested = new ClaimsPrincipal(NewIdentity());
-        requested.SetScopes(request.GetScopes());
+        requested.SetScopes(request.GetScopes())
+            .SetClaim(SessionEnd, login.Properties!.ExpiresUtc!.Value.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
 
         return Results.SignIn(await UserPrincipalAsync(users, user, requested), null, Scheme);
     }
@@ -129,9 +150,12 @@ internal static class ConnectEndpoints
             .SetClaim(Claims.Name, user.UserName)
             .SetClaims(Claims.Role, [.. await users.GetRolesAsync(user)])
             .SetResources(IdentityServices.Audience)
-            .SetDestinations(static claim => claim.Type is Claims.Name or Claims.Role
-                ? [Destinations.AccessToken, Destinations.IdentityToken]
-                : [Destinations.AccessToken]);
+            .SetDestinations(static claim => claim.Type switch
+            {
+                Claims.Name or Claims.Role => [Destinations.AccessToken, Destinations.IdentityToken],
+                SessionEnd => [],
+                _ => [Destinations.AccessToken],
+            });
 
         return new ClaimsPrincipal(identity);
     }

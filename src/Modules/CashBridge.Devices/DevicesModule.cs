@@ -1,6 +1,7 @@
 using CashBridge.Devices.Contracts;
 using CashBridge.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,11 @@ public static class DevicesModule
         services.AddModuleDatabase<DevicesDbContext>(DevicesDbContext.Schema);
         services.AddScoped<IDeviceDirectory, DeviceDirectory>();
         services.AddScoped<DeviceRegistry>();
+        services.AddScoped<DispenseCommands>();
+        services.AddScoped<IDispenseCommands>(provider => provider.GetRequiredService<DispenseCommands>());
+        services.AddSignalR();
+        services.AddSingleton<CommandBell>().AddHostedService(provider => provider.GetRequiredService<CommandBell>());
+        services.AddSingleton<DeviceConnections>().AddHostedService(provider => provider.GetRequiredService<DeviceConnections>());
         services.AddScoped<IAuthorizationHandler, ActiveDeviceRequirement.Handler>();
         services.AddAuthorizationBuilder().AddPolicy(DevicePolicies.ActiveDevice, policy => policy
             .RequireAuthenticatedUser().AddRequirements(new ActiveDeviceRequirement()));
@@ -26,6 +32,8 @@ public static class DevicesModule
     {
         AdminEndpoints.Map(endpoints);
         DeviceEndpoints.Map(endpoints);
+        CommandEndpoints.Map(endpoints);
+        endpoints.MapHub<DeviceHub>("/hubs/device").RequireAuthorization(DevicePolicies.ActiveDevice);
 
         return endpoints;
     }

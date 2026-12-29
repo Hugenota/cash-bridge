@@ -75,6 +75,7 @@ internal static class IdentityServices
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.LoginPath = LoginEndpoints.Path;
                 options.ReturnUrlParameter = LoginEndpoints.ReturnUrl;
+                // As long as a working day. Refresh tokens end at the same moment, see ConnectEndpoints.SessionEnd.
                 options.ExpireTimeSpan = TimeSpan.FromHours(8);
                 options.SlidingExpiration = false;
             });
@@ -104,14 +105,12 @@ internal static class IdentityServices
                     .RegisterScopes(AccessScopes.PartnerTransactions, AccessScopes.DeviceOperate, AccessScopes.Admin)
                     .SetAccessTokenLifetime(TimeSpan.FromMinutes(10))
                     .SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(1))
-                    // As long as a working day, counted from signing in. Every use reads the role again.
-                    .SetRefreshTokenLifetime(TimeSpan.FromHours(8))
-                    .DisableSlidingRefreshTokenExpiration()
                     .Configure(server => server.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain))
                     // Without keys in the configuration, which only Development allows, tokens end with the process.
                     .AddSigningKey(settings.SigningKey ?? new RsaSecurityKey(RSA.Create(2048)))
                     .AddEventHandler(ClientAssertions.OnlyES256.Descriptor)
-                    .AddEventHandler(ClientAssertions.OnlyOnce.Descriptor)
+                    .AddEventHandler(ClientAssertions.OnlyOnceAndWithCurrentKey.Descriptor)
+                    .AddEventHandler(ClientAssertions.SaveBeforeAnswer.Descriptor)
                     .AddEncryptionKey(settings.EncryptionKey ?? new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(32)));
 
                 var host = options.UseAspNetCore()
@@ -150,10 +149,13 @@ internal static class IdentityServices
                 .RequireScope(AccessScopes.Admin).RequireClaim(Claims.Role, Enum.GetNames<StaffRole>()))
             .AddPolicy(AccessPolicies.AdminManage, policy => policy
                 .RequireScope(AccessScopes.Admin).RequireClaim(Claims.Role, nameof(StaffRole.Admin)))
-            // An endpoint without a policy is a mistake, so nobody can call it. A path without an endpoint gives 404.
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder()
-                .RequireAssertion(context => context.Resource is HttpContext http && http.GetEndpoint() is null)
-                .Build());
+            .SetDefaultPolicy(Closed)
+            .SetFallbackPolicy(Closed);
+
+    /// <summary>An endpoint without the name of a policy is a mistake, so nobody can call it. A path without an endpoint gives 404.</summary>
+    private static AuthorizationPolicy Closed => new AuthorizationPolicyBuilder()
+        .RequireAssertion(context => context.Resource is HttpContext http && http.GetEndpoint() is null)
+        .Build();
 
     private static AuthorizationPolicyBuilder RequireScope(this AuthorizationPolicyBuilder policy, string scope) =>
         policy.RequireAuthenticatedUser().RequireAssertion(context => context.User.HasScope(scope));

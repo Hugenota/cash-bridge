@@ -11,6 +11,10 @@ internal sealed class DevicesDbContext(DbContextOptions<DevicesDbContext> option
 
     public DbSet<DeviceKey> Keys => Set<DeviceKey>();
 
+    public DbSet<DispenseCommand> Commands => Set<DispenseCommand>();
+
+    public DbSet<DispenseResult> Results => Set<DispenseResult>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -32,6 +36,29 @@ internal sealed class DevicesDbContext(DbContextOptions<DevicesDbContext> option
             key.ToTable("device_keys");
             key.Property(k => k.Id).HasMaxLength(64);
             key.HasOne<Device>().WithMany().HasForeignKey(k => k.DeviceId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DispenseCommand>(command =>
+        {
+            command.ToTable("dispense_commands");
+            command.Property(c => c.Id).ValueGeneratedNever();
+            command.Property(c => c.TransactionId);
+            command.Property(c => c.ClaimDeadline);
+            command.Property(c => c.CreatedAt);
+            command.Property(c => c.Status).HasConversion<string>();
+            command.Property(c => c.ClaimKey).HasMaxLength(DispenseCommand.MaxClaimKeyLength);
+            command.HasOne<Device>().WithMany().HasForeignKey(c => c.DeviceId).OnDelete(DeleteBehavior.Restrict);
+            command.HasIndex(c => new { c.DeviceId, c.ClaimDeadline }).HasFilter("status = 'Pending'");
+        });
+
+        modelBuilder.Entity<DispenseResult>(result =>
+        {
+            result.ToTable("dispense_results");
+            result.HasOne<DispenseCommand>().WithMany().HasForeignKey(r => r.CommandId).OnDelete(DeleteBehavior.Restrict);
+            result.HasOne<DeviceKey>().WithMany().HasForeignKey(r => r.KeyId).OnDelete(DeleteBehavior.Restrict);
+            // The rule of the aggregate once more: a command never has two binding results.
+            result.HasIndex(r => r.CommandId, "Binding").HasDatabaseName("ix_dispense_results_binding").IsUnique().HasFilter("is_binding");
+            result.HasIndex(r => r.CommandId);
         });
 
         modelBuilder.Entity<DeviceAction>(action =>

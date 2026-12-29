@@ -12,15 +12,23 @@ internal static class RequestLimits
 
     private const int RequestsPerMinute = 600;
     private const int LoginAttemptsPerMinute = 30;
+    private const int ReadinessChecksPerMinute = 60;
 
-    /// <summary>Attempts to log in or to register a device, counted by address. Must run before authentication, which already answers wrong secrets.</summary>
-    public static IApplicationBuilder UseLoginLimit(this IApplicationBuilder app) => app.UseRateLimiter(Options(context =>
-        HttpMethods.IsPost(context.Request.Method)
-        && (context.Request.Path.StartsWithSegments("/connect")
-            || context.Request.Path.StartsWithSegments("/login")
-            || context.Request.Path.StartsWithSegments("/v1/device/registration"))
-            ? PerMinute(Address(context), LoginAttemptsPerMinute)
-            : RateLimitPartition.GetNoLimiter("")));
+    /// <summary>
+    /// Requests that reach the database without a token, counted by address. Must run before authentication, which itself
+    /// answers everything under /connect and /.well-known.
+    /// </summary>
+    public static IApplicationBuilder UseAnonymousLimit(this IApplicationBuilder app) => app.UseRateLimiter(Options(context =>
+    {
+        var (path, address) = (context.Request.Path, Address(context));
+
+        return path.StartsWithSegments("/health/ready") ? PerMinute($"ready {address}", ReadinessChecksPerMinute)
+            : HttpMethods.IsPost(context.Request.Method)
+                && (path.StartsWithSegments("/connect") || path.StartsWithSegments("/login") || path.StartsWithSegments("/v1/device/registration"))
+                ? PerMinute($"login {address}", LoginAttemptsPerMinute)
+            : path.StartsWithSegments("/connect") || path.StartsWithSegments("/.well-known") ? PerMinute(address, RequestsPerMinute)
+            : RateLimitPartition.GetNoLimiter("");
+    }));
 
     /// <summary>All requests, counted by API client, user or device. Must run after authentication.</summary>
     public static IApplicationBuilder UseRequestLimit(this IApplicationBuilder app) => app.UseRateLimiter(Options(context =>
