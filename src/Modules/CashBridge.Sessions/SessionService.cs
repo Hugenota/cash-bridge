@@ -69,13 +69,6 @@ internal sealed class SessionService(SessionsDbContext context, TimeProvider clo
         }
 
         var now = clock.GetUtcNow();
-        var minute = FailedClaims.MinuteOf(now);
-        if (await context.Set<FailedClaims>().AnyAsync(
-            c => c.ProviderId == providerId && c.Minute == minute && c.Count >= FailedClaims.LimitPerMinute, cancellationToken))
-        {
-            return TooManyFailures;
-        }
-
         var tokenHash = QrToken.Hash(token);
         var claim = new SessionClaim
         {
@@ -110,7 +103,10 @@ internal sealed class SessionService(SessionsDbContext context, TimeProvider clo
             }
         }
 
-        return await CountFailureAsync(providerId, minute, cancellationToken) > FailedClaims.LimitPerMinute ? TooManyFailures : NotFound;
+        // Only unknown tokens are limited. Otherwise one customer with forged codes could cut off a whole bank.
+        var failures = await CountFailureAsync(providerId, FailedClaims.MinuteOf(now), cancellationToken);
+
+        return failures > FailedClaims.LimitPerMinute ? TooManyFailures : NotFound;
     }
 
     public async Task<SessionState?> FindAsync(DeviceId deviceId, SessionId sessionId, CancellationToken cancellationToken)
