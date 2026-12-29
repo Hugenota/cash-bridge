@@ -163,6 +163,135 @@ namespace CashBridge.Devices.Migrations
                     b.ToTable("device_keys", "devices");
                 });
 
+            modelBuilder.Entity("CashBridge.Devices.DispenseCommand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ClaimDeadline")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("claim_deadline");
+
+                    b.Property<string>("ClaimKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("claim_key");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<long?>("DispensedMinorUnits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("dispensed_minor_units");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transaction_id");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Amount", "CashBridge.Devices.DispenseCommand.Amount#Money", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("amount_currency");
+
+                            b1.Property<long>("MinorUnits")
+                                .HasColumnType("bigint")
+                                .HasColumnName("amount_minor_units");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_dispense_commands");
+
+                    b.HasIndex("DeviceId", "ClaimDeadline")
+                        .HasDatabaseName("ix_dispense_commands_device_id_claim_deadline")
+                        .HasFilter("status = 'Pending'");
+
+                    b.ToTable("dispense_commands", "devices");
+                });
+
+            modelBuilder.Entity("CashBridge.Devices.DispenseResult", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("command_id");
+
+                    b.Property<byte[]>("Entry")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("entry");
+
+                    b.Property<bool>("IsBinding")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_binding");
+
+                    b.Property<string>("KeyId")
+                        .IsRequired()
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key_id");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<byte[]>("Signature")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("signature");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Dispensed", "CashBridge.Devices.DispenseResult.Dispensed#Money", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("dispensed_currency");
+
+                            b1.Property<long>("MinorUnits")
+                                .HasColumnType("bigint")
+                                .HasColumnName("dispensed_minor_units");
+                        });
+
+                    b.HasKey("Id")
+                        .HasName("pk_dispense_results");
+
+                    b.HasIndex("CommandId")
+                        .HasDatabaseName("ix_dispense_results_command_id");
+
+                    b.HasIndex("KeyId")
+                        .HasDatabaseName("ix_dispense_results_key_id");
+
+                    b.HasIndex(new[] { "CommandId" }, "Binding")
+                        .IsUnique()
+                        .HasDatabaseName("ix_dispense_results_binding")
+                        .HasFilter("is_binding");
+
+                    b.ToTable("dispense_results", "devices");
+                });
+
             modelBuilder.Entity("CashBridge.SharedKernel.Persistence.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -252,6 +381,33 @@ namespace CashBridge.Devices.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_device_keys_devices_device_id");
+                });
+
+            modelBuilder.Entity("CashBridge.Devices.DispenseCommand", b =>
+                {
+                    b.HasOne("CashBridge.Devices.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_dispense_commands_devices_device_id");
+                });
+
+            modelBuilder.Entity("CashBridge.Devices.DispenseResult", b =>
+                {
+                    b.HasOne("CashBridge.Devices.DispenseCommand", null)
+                        .WithMany()
+                        .HasForeignKey("CommandId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_dispense_results_dispense_commands_command_id");
+
+                    b.HasOne("CashBridge.Devices.DeviceKey", null)
+                        .WithMany()
+                        .HasForeignKey("KeyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_dispense_results_device_keys_key_id");
                 });
 #pragma warning restore 612, 618
         }
