@@ -217,6 +217,36 @@ public sealed class AtmRecoveryTests(PostgresFixture postgres) : AtmTest(postgre
         (await EventsAsync(order)).ShouldBe(["claimed", "reported 38000"]);
     }
 
+    /// <summary>A service person only sets the new code and starts the device again.</summary>
+    [Fact]
+    public async Task Key_revoked_isReplacedWithTheCodeFromTheSettings()
+    {
+        await StartAsync(withCode: true);
+        await StopAsync();
+        await AdminDoesAsync(DeviceId, "revoke-key");
+
+        await StartAsync(withCode: true);
+
+        View.Screen.ShouldBe(AtmScreen.ChooseAmount);
+    }
+
+    [Fact]
+    public async Task RegistrationCode_refused_isNotTriedForEver()
+    {
+        await StartAsync(withCode: true);
+        await StopAsync();
+        File.Delete(Path.Combine(DataDirectory, "device.key"));
+        await AdminDoesAsync(DeviceId, "retire");
+
+        // The code of a retired device. Every attempt would count against the limit of the address.
+        await StartAsync(code: "00000000000000000000000000000000");
+        await StepAsync();
+        await StepAsync();
+
+        View.Reason.ShouldBe(OutOfServiceReason.NotRegistered);
+        Logs.Messages.Count(message => message.StartsWith("The registration was refused", StringComparison.Ordinal)).ShouldBe(1);
+    }
+
     [Theory]
     [InlineData("WaitingForScan", nameof(AtmScreen.ChooseAmount))]
     [InlineData("WaitingForConsent", nameof(AtmScreen.WaitForConsent))]

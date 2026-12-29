@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using CashBridge.Simulators.Device.Cash;
 using CashBridge.Simulators.Device.Journal;
@@ -22,6 +24,7 @@ internal sealed partial class AtmEngine(
 {
     private const string SessionSetting = "session";
     private const string AbandonedSetting = "abandoned-session";
+    private const string UsedCodeSetting = "used-registration-code";
     private static readonly TimeSpan ResultTime = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan UnknownResultTime = TimeSpan.FromSeconds(60);
     /// <summary>Longer than the platform lets a command wait. Without a command until then, there will be none.</summary>
@@ -32,6 +35,7 @@ internal sealed partial class AtmEngine(
     private readonly SemaphoreSlim _wake = new(0, 1);
 
     private bool _started;
+    private bool _isCodeRefused;
     private OwnState? _own;
     private DateTimeOffset _ownCheckedAt;
     private Session? _session;
@@ -226,6 +230,8 @@ internal sealed partial class AtmEngine(
         return isExplained;
     }
 
+    private static string Hash(string code) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(code)));
+
     private static AtmView Empty(DeviceOptions options, AtmScreen screen) => new(screen)
     {
         Currency = options.Currency,
@@ -262,7 +268,14 @@ internal sealed partial class AtmEngine(
             return;
         }
 
-        if (identities.Current is null && (options.RegistrationCode is null || await TryRegisterAsync(options.RegistrationCode, cancellationToken) is not null))
+        if (options.RegistrationCode is { } code && !_isCodeRefused && (identities.Current is null || journal.ReadSetting(UsedCodeSetting) != Hash(code)))
+        {
+            var refusal = await TryRegisterAsync(code, cancellationToken);
+            // A key that the server knows is replaced in the next step. Nothing else gets better by repeating.
+            _isCodeRefused = refusal is not (null or Refusals.KeyInvalid);
+        }
+
+        if (identities.Current is null)
         {
             return;
         }
@@ -316,6 +329,7 @@ internal sealed partial class AtmEngine(
         if (answer.Value is { } registered)
         {
             identities.Accept(registered.DeviceId);
+            journal.SaveSetting(UsedCodeSetting, Hash(code));
             LogRegistered(registered.DeviceId);
         }
         else

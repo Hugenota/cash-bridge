@@ -72,10 +72,10 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
     }
 
     /// <summary>Starts the process of the device, with a registration code when it is new.</summary>
-    private protected async Task StartAsync(bool withCode = false, bool withWorkers = false, FakeTimeProvider? clock = null)
+    private protected async Task StartAsync(bool withCode = false, bool withWorkers = false, FakeTimeProvider? clock = null, string code = "")
     {
         DeviceClock = clock ?? DeviceClock;
-        var code = withCode ? await CreateCodeAsync(DeviceId) : "";
+        code = withCode ? await CreateCodeAsync(DeviceId) : code;
         _device = new WebApplicationFactory<DeviceSimulator::Program>().WithWebHostBuilder(host =>
         {
             host.UseSetting("CashBridge:BaseAddress", Caller.BaseAddress!.ToString());

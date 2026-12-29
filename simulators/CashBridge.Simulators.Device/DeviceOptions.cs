@@ -5,7 +5,7 @@ namespace CashBridge.Simulators.Device;
 /// <summary>The settings of the device, all read at the start, so a wrong one stops it and names itself.</summary>
 /// <param name="CashBridge">The address of the API.</param>
 /// <param name="DataDirectory">Where the journal, the private key and the simulated cassettes live. It must outlive the process.</param>
-/// <param name="RegistrationCode">Used only while the device has no key.</param>
+/// <param name="RegistrationCode">Used once. A new code in a registered device replaces its key.</param>
 /// <param name="ListensToHub">Without the hub the device works the same, because it also asks on its own.</param>
 /// <param name="Currency">The only currency of the notes.</param>
 /// <param name="Cassettes">The notes after loading.</param>
