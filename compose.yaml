@@ -50,6 +50,9 @@ services:
       Identity__Users__admin__Password: ${ADMIN_PASSWORD:?copy the new settings from .env.example to .env}
       # The demo bank. The key of the section is its participant identifier.
       Participants__019b6a00-0000-7000-8000-00000000000a__ClientSecret: ${DEMO_BANK_CLIENT_SECRET:?copy the new settings from .env.example to .env}
+      Providers__019b6a00-0000-7000-8000-00000000000a__Adapter: DemoBank
+      Providers__019b6a00-0000-7000-8000-00000000000a__BaseAddress: http://provider-simulator:8080
+      Providers__019b6a00-0000-7000-8000-00000000000a__ApiKey: ${DEMO_BANK_API_KEY:?copy the new settings from .env.example to .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,6 +78,15 @@ services:
       target: provider-simulator
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Bank: Host=postgres;Database=provider_simulator;Username=provider_simulator;Password=${APP_DB_PASSWORD}
+      Bank__ApiKey: ${DEMO_BANK_API_KEY:?copy the new settings from .env.example to .env}
+      CashBridge__BaseAddress: http://api:8080
+      CashBridge__QrPrefix: http://localhost:5100/s#
+      CashBridge__ClientId: demo-bank
+      CashBridge__ClientSecret: ${DEMO_BANK_CLIENT_SECRET:?copy the new settings from .env.example to .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "127.0.0.1:5300:8080"
     restart: unless-stopped

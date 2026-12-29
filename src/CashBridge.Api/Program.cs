@@ -25,7 +25,7 @@ builder.Services.AddParticipantsModule(builder.Configuration, builder.Environmen
 builder.Services.AddDevicesModule(builder.Configuration);
 builder.Services.AddSessionsModule(builder.Configuration);
 builder.Services.AddTransactionsModule(builder.Configuration);
-builder.Services.AddProvidersModule(builder.Configuration);
+builder.Services.AddProvidersModule(builder.Configuration, builder.Environment);
 builder.Services.AddLedgerModule(builder.Configuration);
 builder.Services.AddSettlementModule(builder.Configuration);
 builder.Services.AddReconciliationModule(builder.Configuration);
