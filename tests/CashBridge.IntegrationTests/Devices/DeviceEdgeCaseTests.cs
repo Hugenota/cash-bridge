@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 
 namespace CashBridge.IntegrationTests.Devices;
 
@@ -31,7 +32,7 @@ public sealed class DeviceEdgeCaseTests(PostgresFixture postgres) : DeviceTest(p
                 return response.IsSuccessStatusCode ? (await JsonAsync(response)).GetProperty("access_token").GetString() : null;
             }).ToList();
             using var changed = change == "replace"
-                ? await SendAsync(HttpMethod.Put, "/v1/device/key", new { publicKey = PublicPart(newKey) }, token)
+                ? await ReplaceKeyAsync(key, newKey, token)
                 : await AdminAsync(HttpMethod.Post, $"/admin/devices/{device}/{change}");
             changed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
@@ -44,6 +45,27 @@ public sealed class DeviceEdgeCaseTests(PostgresFixture postgres) : DeviceTest(p
             Api.Clock.Advance(TimeSpan.FromMinutes(1));
             await Task.Delay(1, CancellationToken);
         }
+    }
+
+    /// <summary>The proof is verified with the old key, and only then the change ends. The test holds the change open to be sure of that.</summary>
+    [Fact]
+    public async Task KeyChangedAfterTheProofWasVerified_request_isRefused()
+    {
+        using var key = NewKey();
+        var device = await RegisteredDeviceAsync(key);
+        await using var database = await Postgres.OpenConnectionAsync(CancellationToken);
+        await using var change = await database.BeginTransactionAsync(CancellationToken);
+        await using var command = new NpgsqlCommand(
+            "UPDATE participants.oauth_clients SET concurrency_token = 'changed' WHERE client_id = $1", database, change);
+        command.Parameters.AddWithValue(device.ToString());
+        (await command.ExecuteNonQueryAsync(CancellationToken)).ShouldBe(1);
+
+        var request = RequestTokenAsync(Assertion(device, new ECDsaSecurityKey(key)));
+        (await Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(1), CancellationToken))).ShouldNotBe(request);
+        await change.CommitAsync(CancellationToken);
+
+        using var response = await request;
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]

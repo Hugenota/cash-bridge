@@ -117,6 +117,18 @@ public abstract class DeviceTest(PostgresFixture postgres) : IdentityTest(postgr
 
     protected static string PublicPart(AsymmetricAlgorithm key) => Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
 
+    /// <summary>The device proves with its current key that the change is its own wish.</summary>
+    protected Task<HttpResponseMessage> ReplaceKeyAsync(ECDsa currentKey, AsymmetricAlgorithm newKey, string token) =>
+        SendAsync(
+            HttpMethod.Put,
+            "/v1/device/key",
+            new
+            {
+                publicKey = PublicPart(newKey),
+                signature = Convert.ToBase64String(currentKey.SignData(newKey.ExportSubjectPublicKeyInfo(), HashAlgorithmName.SHA256)),
+            },
+            token);
+
     protected Task<HttpResponseMessage> RegisterAsync(string code, AsymmetricAlgorithm key) => RegisterAsync(code, PublicPart(key));
 
     protected Task<HttpResponseMessage> RegisterAsync(string code, string publicKey) =>
