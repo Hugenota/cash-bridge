@@ -29,7 +29,7 @@ internal sealed class DeviceRegistry(
             return new Error("address_invalid", $"The address must have 1 to {Device.MaxAddressLength} characters and no control characters.");
         }
 
-        if (device.Currencies.Count == 0 || device.Currencies.Distinct().Count() != device.Currencies.Count)
+        if (device.Currencies.Count == 0 || device.Currencies.Contains(null!) || device.Currencies.Distinct().Count() != device.Currencies.Count)
         {
             return new Error("currencies_invalid", "Give at least one currency, and each of them once.");
         }
@@ -178,6 +178,8 @@ internal sealed class DeviceRegistry(
     private async Task<DeviceKey?> AddKeyAsync(Device device, byte[] publicKey, CancellationToken cancellationToken)
     {
         var key = new DeviceKey { Id = DeviceKey.IdOf(publicKey), DeviceId = device.Id, PublicKey = publicKey, AddedAt = clock.GetUtcNow() };
+        // Another device may be registering the same key right now. The second one must see the first before it gets access.
+        await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key.Id}, 0))", cancellationToken);
         if (await context.Keys.AnyAsync(k => k.Id == key.Id, cancellationToken))
         {
             return null;
