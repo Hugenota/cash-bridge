@@ -56,7 +56,11 @@ The demo bank opens two accounts, PLN and EUR, with the PIN 1234. The accounts a
 Every commit on `main` that passes the vulnerability scan is also published as four container images, tagged with the full commit SHA:
 
 ```bash
-docker run --rm -p 127.0.0.1:5100:8080 ghcr.io/hugenota/cash-bridge/api:<commit SHA>
+docker compose up -d --wait        # PostgreSQL
+docker run --rm --network cashbridge_default -p 127.0.0.1:5100:8080 \
+  -e ASPNETCORE_ENVIRONMENT=Development \
+  -e "ConnectionStrings__CashBridge=Host=postgres;Database=cashbridge;Username=cashbridge;Password=<APP_DB_PASSWORD>" \
+  ghcr.io/hugenota/cash-bridge/api:<commit SHA>
 ```
 
 Each application exposes `/health/live` and `/health/ready`. The BackOffice shows every shared component and transaction state at `/component-preview`.
