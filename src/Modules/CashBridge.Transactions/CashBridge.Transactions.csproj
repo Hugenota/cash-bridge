@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="..\CashBridge.Participants\CashBridge.Participants.csproj" />
     <ProjectReference Include="..\CashBridge.Providers\CashBridge.Providers.csproj" />
     <ProjectReference Include="..\CashBridge.Sessions\CashBridge.Sessions.csproj" />
   </ItemGroup>

@@ -19,5 +19,10 @@ public static class TransactionsModule
             .AddIdempotency<TransactionsDbContext>()
             .AddIntegrationEventHandler<TransactionsDbContext, SessionClaimed, ClaimedSessions>();
 
-    public static IEndpointRouteBuilder MapTransactionsEndpoints(this IEndpointRouteBuilder endpoints) => endpoints;
+    public static IEndpointRouteBuilder MapTransactionsEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        PartnerEndpoints.Map(endpoints);
+
+        return endpoints;
+    }
 }

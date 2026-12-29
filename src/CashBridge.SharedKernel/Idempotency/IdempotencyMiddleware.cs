@@ -1,6 +1,7 @@
 using System.Data;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.RateLimiting;
 using CashBridge.SharedKernel.Http;
 using CashBridge.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Http;
@@ -10,14 +11,20 @@ using Microsoft.Extensions.DependencyInjection;
 namespace CashBridge.SharedKernel.Idempotency;
 
 /// <summary>Marks an endpoint that needs an idempotency key and names the module context that it writes to.</summary>
-internal sealed record IdempotencyMetadata(Type ContextType);
+internal sealed record IdempotencyMetadata(Type ContextType, bool CallsOtherModules);
 
 /// <summary>
 /// Runs an endpoint and stores its answer in one database transaction. It is a middleware and not an endpoint filter,
 /// because a filter runs after the request body has been read and before the response is written.
 /// </summary>
-internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider clock)
+internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider clock) : IDisposable
 {
+    /// <summary>
+    /// The connection pool has 100 connections by default. If all of them belonged to requests that wait for a second
+    /// one, the whole API would stop.
+    /// </summary>
+    private const int MaxRequestsWithTwoConnections = 40;
+
     private const string HeaderName = "Idempotency-Key";
     private const int MinKeyLength = 16;
     private const int MaxKeyLength = 200;
@@ -34,6 +41,18 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider c
 
     private static readonly Error InProgress =
         new("idempotency_request_in_progress", "The first request with this idempotency key is still running. Try again.");
+
+    private static readonly Error TooManyRequests =
+        new("too_many_requests", "Too many operations are running. Try again.");
+
+    private readonly ConcurrencyLimiter _twoConnections = new(new ConcurrencyLimiterOptions
+    {
+        PermitLimit = MaxRequestsWithTwoConnections,
+        QueueLimit = 100,
+        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+    });
+
+    public void Dispose() => _twoConnections.Dispose();
 
     public async Task InvokeAsync(HttpContext http)
     {
@@ -62,6 +81,23 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider c
         }
 
         var context = (ModuleDbContext)http.RequestServices.GetRequiredService(metadata.ContextType);
+        if (!metadata.CallsOtherModules)
+        {
+            await ExecuteOnceAsync(http, context, clientId, key);
+
+            return;
+        }
+
+        // Waiting here is harmless, because the request holds no connection yet.
+        using var permit = await _twoConnections.AcquireAsync(1, http.RequestAborted);
+        if (!permit.IsAcquired)
+        {
+            http.Response.Headers.RetryAfter = "1";
+            await TooManyRequests.ToProblem(StatusCodes.Status429TooManyRequests).ExecuteAsync(http);
+
+            return;
+        }
+
         await ExecuteOnceAsync(http, context, clientId, key);
     }
 
