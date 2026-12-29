@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="DarkTheme" xml:space="preserve">
+    <value>Dark theme</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Reconnect_Failed" xml:space="preserve">
+    <value>Could not reconnect. Try again or reload the page.</value>
+  </data>
+  <data name="Reconnect_Paused" xml:space="preserve">
+    <value>The session has been paused by the server.</value>
+  </data>
+  <data name="Reconnect_Rejoining" xml:space="preserve">
+    <value>Reconnecting to the server…</value>
+  </data>
+  <data name="Reconnect_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="Reconnect_ResumeFailed" xml:space="preserve">
+    <value>Could not resume the session. Try again or reload the page.</value>
+  </data>
+  <data name="Reconnect_Retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Reconnect_RetryIn" xml:space="preserve">
+    <value>Connection failed. Seconds to the next attempt:</value>
+  </data>
+  <data name="Reload" xml:space="preserve">
+    <value>Reload</value>
+  </data>
+  <data name="SimulationNotice" xml:space="preserve">
+    <value>Demo environment. Simulated funds only.</value>
+  </data>
+  <data name="Status_AcceptanceUnknown" xml:space="preserve">
+    <value>Acceptance result unknown</value>
+  </data>
+  <data name="Status_Accepting" xml:space="preserve">
+    <value>Accepting cash</value>
+  </data>
+  <data name="Status_Authorized" xml:space="preserve">
+    <value>Authorized</value>
+  </data>
+  <data name="Status_AwaitingAuthorization" xml:space="preserve">
+    <value>Awaiting authorization</value>
+  </data>
+  <data name="Status_AwaitingCash" xml:space="preserve">
+    <value>Awaiting cash</value>
+  </data>
+  <data name="Status_AwaitingDestination" xml:space="preserve">
+    <value>Awaiting destination account</value>
+  </data>
+  <data name="Status_Cancelled" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
+  <data name="Status_Capturing" xml:space="preserve">
+    <value>Capturing funds</value>
+  </data>
+  <data name="Status_Completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="Status_Crediting" xml:space="preserve">
+    <value>Crediting account</value>
+  </data>
+  <data name="Status_Declined" xml:space="preserve">
+    <value>Declined</value>
+  </data>
+  <data name="Status_DispenseUnknown" xml:space="preserve">
+    <value>Dispense result unknown</value>
+  </data>
+  <data name="Status_Dispensing" xml:space="preserve">
+    <value>Dispensing cash</value>
+  </data>
+  <data name="Status_Expired" xml:space="preserve">
+    <value>Expired</value>
+  </data>
+  <data name="Status_ReconciliationRequired" xml:space="preserve">
+    <value>Reconciliation required</value>
+  </data>
+  <data name="Status_Reversed" xml:space="preserve">
+    <value>Funds released</value>
+  </data>
+  <data name="Status_Reversing" xml:space="preserve">
+    <value>Releasing funds</value>
+  </data>
+  <data name="Status_SettledManually" xml:space="preserve">
+    <value>Settled manually</value>
+  </data>
+  <data name="Timeline_Empty" xml:space="preserve">
+    <value>No events yet.</value>
+  </data>
+  <data name="UnhandledError" xml:space="preserve">
+    <value>An unexpected error has occurred.</value>
+  </data>
+</root>

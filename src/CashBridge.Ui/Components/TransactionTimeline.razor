@@ -1,0 +1,32 @@
+@inject IStringLocalizer<UiTexts> Texts
+
+@if (Entries.Count == 0)
+{
+  <p>@Texts["Timeline_Empty"]</p>
+}
+else
+{
+  <RadzenTimeline LinePosition="LinePosition.Start">
+    <Items>
+      @foreach (var entry in Entries)
+      {
+        <RadzenTimelineItem Current="ReferenceEquals(entry, Entries[^1])">
+          <StatusBadge Status="entry.Status" />
+          <div>
+            <time datetime="@entry.OccurredAt.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)">@FormatTime(entry.OccurredAt)</time>
+          </div>
+        </RadzenTimelineItem>
+      }
+    </Items>
+  </RadzenTimeline>
+}
+
+@code {
+  /// <summary>State changes from the oldest to the newest.</summary>
+  [Parameter, EditorRequired]
+  public IReadOnlyList<TransactionTimelineEntry> Entries { get; set; } = [];
+
+  // The server does not know the time zone of the browser, so the zone is always shown.
+  private static string FormatTime(DateTimeOffset time) =>
+    time.UtcDateTime.ToString("d MMM yyyy, HH:mm:ss 'UTC'", CultureInfo.CurrentCulture);
+}

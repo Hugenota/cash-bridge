@@ -1,0 +1,19 @@
+@inject ThemeService ThemeService
+@inject IServiceProvider Services
+
+<RadzenTheme Theme="@Theme" Wcag="true" />
+
+@code {
+  [Parameter, EditorRequired]
+  public string Theme { get; set; } = string.Empty;
+
+  protected override void OnInitialized()
+  {
+    // Without this, Radzen removes the contrast styles on the first theme change, behind the back of Blazor. The next
+    // render then fails and ends the session.
+    ThemeService.SetTheme(new ThemeOptions { Theme = Theme, Wcag = true, TriggerChange = false });
+
+    // Starts to store theme changes in the cookie as soon as it is created.
+    Services.GetRequiredService<CookieThemeService>();
+  }
+}

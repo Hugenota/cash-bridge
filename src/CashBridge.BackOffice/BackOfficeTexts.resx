@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Error_RequestId" xml:space="preserve">
+    <value>Request ID:</value>
+  </data>
+  <data name="Error_Text" xml:space="preserve">
+    <value>Your request could not be processed. Try again later.</value>
+  </data>
+  <data name="Error_Title" xml:space="preserve">
+    <value>Something went wrong</value>
+  </data>
+  <data name="NotFound_Text" xml:space="preserve">
+    <value>The page you are looking for does not exist.</value>
+  </data>
+  <data name="NotFound_Title" xml:space="preserve">
+    <value>Page not found</value>
+  </data>
+  <data name="Preview_Amounts" xml:space="preserve">
+    <value>Amounts</value>
+  </data>
+  <data name="Preview_Deposit" xml:space="preserve">
+    <value>Deposit states</value>
+  </data>
+  <data name="Preview_EmptyTimeline" xml:space="preserve">
+    <value>Timeline without events</value>
+  </data>
+  <data name="Preview_Timeline" xml:space="preserve">
+    <value>Transaction timeline</value>
+  </data>
+  <data name="Preview_Title" xml:space="preserve">
+    <value>Component preview</value>
+  </data>
+  <data name="Preview_Withdrawal" xml:space="preserve">
+    <value>Withdrawal states</value>
+  </data>
+</root>

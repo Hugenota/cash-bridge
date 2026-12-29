@@ -1,0 +1,16 @@
+/* Applies the Radzen theme to plain HTML elements. */
+body {
+  background: var(--rz-body-background-color);
+  color: var(--rz-text-color);
+  font-family: var(--rz-text-font-family);
+  margin: 0;
+}
+
+a {
+  color: var(--rz-link-color);
+}
+
+/* Blazor moves the focus to the heading after navigation, for screen readers. */
+h1:focus {
+  outline: none;
+}

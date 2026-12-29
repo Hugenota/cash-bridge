@@ -37,8 +37,10 @@ dotnet user-secrets set "ConnectionStrings:CashBridge" "Host=localhost;Database=
 | Provider simulator | `dotnet run --project simulators/CashBridge.Simulators.Provider` | http://localhost:5300 |
 | Device simulator | `dotnet run --project simulators/CashBridge.Simulators.Device` | http://localhost:5400 |
 
-Each application exposes `/health/live` and `/health/ready`.
+Each application exposes `/health/live` and `/health/ready`. The BackOffice shows every shared component and transaction state at `/component-preview`.
 
 ## Structure
 
 The API is a modular monolith. Each project in `src/Modules` keeps its types `internal` and exposes only its `Contracts` namespace and one registration class. Simulators and the BackOffice talk to the API over HTTP and never reference a module. `tests/CashBridge.ArchitectureTests` enforces these rules.
+
+`src/CashBridge.Ui` is the component library shared by all user interfaces: theme, layout, amounts, transaction states, and texts in English and Polish. It references no other project, so simulators stay independent of platform code. A new text needs an entry in both `.resx` files.

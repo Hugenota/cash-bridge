@@ -1,0 +1,20 @@
+<span class="money">@Formatted</span>
+
+@code {
+  [Parameter, EditorRequired]
+  public long MinorUnits { get; set; }
+
+  /// <summary>The ISO 4217 code. Every supported currency has two decimal places.</summary>
+  [Parameter, EditorRequired]
+  public string Currency { get; set; } = string.Empty;
+
+  // The no-break space keeps the amount and the currency in one line.
+  private string Formatted => (MinorUnits / 100m).ToString("N2", CultureInfo.CurrentCulture) + "\u00a0" + Symbol;
+
+  private string Symbol => Currency switch
+  {
+    "PLN" => "z\u0142",
+    "EUR" => "\u20ac",
+    _ => Currency,
+  };
+}
