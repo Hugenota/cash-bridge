@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
+using CashBridge.SharedKernel.Json;
 
 namespace CashBridge.SharedKernel;
 
@@ -6,6 +8,7 @@ namespace CashBridge.SharedKernel;
 /// An amount in minor units (for example grosz or cent) of one currency. Mixing currencies and exceeding the range
 /// are programming errors, so they throw instead of returning a <see cref="Result"/>.
 /// </summary>
+[JsonConverter(typeof(MoneyJsonConverter))]
 public readonly record struct Money
 {
     // Null only in default(Money), which the language always allows for a struct.
@@ -22,7 +25,9 @@ public readonly record struct Money
     public Currency Currency
     {
         get => _currency ?? throw new InvalidOperationException("This money has no currency, because it was never assigned.");
-        init
+
+        // Not public: "money with { Currency = ... }" would change the currency without converting the amount.
+        private init
         {
             ArgumentNullException.ThrowIfNull(value);
             _currency = value;

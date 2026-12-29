@@ -66,6 +66,10 @@ public sealed class MoneyTests
         Should.Throw<ArgumentNullException>(() => new Money(100, null!));
 
     [Fact]
+    public void ExistingMoney_currencyReplaced_isImpossible() =>
+        typeof(Money).GetProperty(nameof(Money.Currency))!.SetMethod!.IsPublic.ShouldBeFalse();
+
+    [Fact]
     public void DefaultMoney_currencyRead_throws() =>
         Should.Throw<InvalidOperationException>(() => default(Money).Currency);
 

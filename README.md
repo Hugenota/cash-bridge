@@ -28,6 +28,9 @@ For development, start only PostgreSQL and the Aspire Dashboard (http://localhos
 ```bash
 docker compose up -d --wait
 dotnet user-secrets set "ConnectionStrings:CashBridge" "Host=localhost;Database=cashbridge;Username=cashbridge;Password=<APP_DB_PASSWORD>" --project src/CashBridge.Api
+dotnet user-secrets set "Participants:019b6a00-0000-7000-8000-00000000000a:ClientSecret" "<DEMO_BANK_CLIENT_SECRET>" --project src/CashBridge.Api
+dotnet user-secrets set "Identity:BackOffice:ClientSecret" "<BACKOFFICE_CLIENT_SECRET>" --project src/CashBridge.Api
+dotnet user-secrets set "Identity:Users:admin:Password" "<ADMIN_PASSWORD>" --project src/CashBridge.Api
 ```
 
 The provider simulator needs its own database and the credentials shared with the API:
@@ -52,7 +55,39 @@ The provider simulator is also the application of the bank's customer. Open it o
 | Provider simulator | `dotnet run --project simulators/CashBridge.Simulators.Provider` | http://localhost:5300 |
 | Device simulator | `dotnet run --project simulators/CashBridge.Simulators.Device` | http://localhost:5400 |
 
+The device simulator is an ATM. An administrator adds it with `POST /admin/devices` and gets a one-time code from `POST /admin/devices/{id}/registration-code`. Start the simulator with that code in `Device:RegistrationCode` (or `DEVICE_REGISTRATION_CODE` in `.env`). A new code replaces a revoked key. The simulator creates its private key and keeps it, together with its journal, outside the repository. In Development it can be operated without a screen under `/service`.
+
 Each application exposes `/health/live` and `/health/ready`. The BackOffice shows every shared component and transaction state at `/component-preview`.
+
+The API needs its database: it applies migrations at startup and stops with an error when the database is missing.
+
+## Identity
+
+The API is its own OAuth 2.0 and OpenID Connect server. Partners use client credentials, and employees sign in to the BackOffice with the authorization code flow and PKCE.
+
+The configuration is the complete list of participants, clients, and employees. There are no default secrets, so the API does not start without them. Changing a secret, a password, or a role and restarting the API also ends the tokens issued before.
+
+```bash
+curl -s http://localhost:5100/connect/token -d grant_type=client_credentials -d scope=partner.transactions -d client_id=demo-bank -d client_secret=<DEMO_BANK_CLIENT_SECRET>
+```
+
+Outside Development the API also needs its own keys. Without them it does not start:
+
+| Setting | How to create it |
+|---|---|
+| `Identity__SigningKey` | `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 \| openssl pkcs8 -topk8 -nocrypt -outform DER \| base64 -w0` |
+| `Identity__EncryptionKey` | `openssl rand -base64 32` |
+
+## Database migrations
+
+Every module has its own schema and its own migrations. After changing the model of a module, create a migration:
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <Name> --project src/Modules/CashBridge.Transactions --startup-project src/CashBridge.Api --context TransactionsDbContext
+```
+
+Then change the generated class from `public` to `internal`, because only `Contracts` may be public. The architecture tests check it.
 
 ## Structure
 

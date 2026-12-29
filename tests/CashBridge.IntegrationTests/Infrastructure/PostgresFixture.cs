@@ -9,7 +9,8 @@ public sealed class PostgresFixture : IAsyncLifetime
 {
     public const string Image = "postgres:18";
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(Image).Build();
+    // The pool of the shared database can hold 100 connections, and the bank tests open databases of their own next to it.
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(Image).WithCommand("-c", "max_connections=300").Build();
 
     public string ConnectionString => _container.GetConnectionString();
 
