@@ -1,5 +1,6 @@
 using System.Globalization;
 using CashBridge.SharedKernel.Http;
+using Npgsql;
 
 namespace CashBridge.Api;
 
@@ -27,14 +28,22 @@ internal static class ApiErrors
     public static IApplicationBuilder UseApiErrors(this IApplicationBuilder app) => app
         .UseExceptionHandler(new ExceptionHandlerOptions
         {
-            StatusCodeSelector = exception => exception is BadHttpRequestException refused
-                ? refused.StatusCode
-                : StatusCodes.Status500InternalServerError,
+            StatusCodeSelector = exception => StatusOfMistake(exception) ?? StatusCodes.Status500InternalServerError,
 
             // A mistake of a client is not an error of the platform.
-            SuppressDiagnosticsCallback = context => context.Exception is BadHttpRequestException,
+            SuppressDiagnosticsCallback = context => StatusOfMistake(context.Exception) is not null,
         })
         .UseStatusCodePages();
+
+    /// <summary>Returns null when the platform is to blame, not the client.</summary>
+    private static int? StatusOfMistake(Exception? exception) => exception switch
+    {
+        null => null,
+        BadHttpRequestException refused => refused.StatusCode,
+        // The database cannot keep the character U+0000, so no correct client sends it.
+        PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire } => StatusCodes.Status400BadRequest,
+        _ => StatusOfMistake(exception.InnerException),
+    };
 
     private static string CodeFor(int? status) => status switch
     {

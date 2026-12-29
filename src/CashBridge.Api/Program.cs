@@ -35,6 +35,7 @@ var app = builder.Build();
 
 app.UseApiErrors();
 app.UseLoginLimit();
+app.UseReadableForms();
 app.UseAuthentication();
 app.UseRequestLimit();
 app.UseAuthorization();

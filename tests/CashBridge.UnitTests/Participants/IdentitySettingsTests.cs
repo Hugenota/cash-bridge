@@ -41,6 +41,10 @@ public sealed class IdentitySettingsTests
     [InlineData("Identity:Users:admin:Role", "7")]
     [InlineData("Identity:Users:admin:Role", "Boss")]
     [InlineData("Participants:" + Bank + ":Name", " ")]
+    // The database keeps at most 100 characters.
+    [InlineData("Participants:" + Bank + ":Name", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")]
+    [InlineData("Participants:" + Bank + ":ClientId", "")]
+    [InlineData("Participants:" + Bank + ":ClientId", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")]
     [InlineData("Participants:" + Bank + ":Type", "Bank")]
     [InlineData("Participants:" + Bank + ":ClientSecret", null)]
     [InlineData("Participants:" + Bank + ":ClientSecret", "change-me-bank-secret")]

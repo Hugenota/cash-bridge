@@ -13,10 +13,12 @@ internal static class RequestLimits
     private const int RequestsPerMinute = 600;
     private const int LoginAttemptsPerMinute = 30;
 
-    /// <summary>Attempts to log in, counted by address. Must run before authentication, which already answers wrong secrets.</summary>
+    /// <summary>Attempts to log in or to register a device, counted by address. Must run before authentication, which already answers wrong secrets.</summary>
     public static IApplicationBuilder UseLoginLimit(this IApplicationBuilder app) => app.UseRateLimiter(Options(context =>
         HttpMethods.IsPost(context.Request.Method)
-        && (context.Request.Path.StartsWithSegments("/connect") || context.Request.Path.StartsWithSegments("/login"))
+        && (context.Request.Path.StartsWithSegments("/connect")
+            || context.Request.Path.StartsWithSegments("/login")
+            || context.Request.Path.StartsWithSegments("/v1/device/registration"))
             ? PerMinute(Address(context), LoginAttemptsPerMinute)
             : RateLimitPartition.GetNoLimiter("")));
 

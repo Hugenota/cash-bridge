@@ -12,7 +12,8 @@ public sealed class AccessControlTests(PostgresFixture postgres) : IdentityTest(
 {
     /// <summary>Every new public endpoint must be added here on purpose.</summary>
     private static readonly string[] PublicEndpoints =
-        ["/health/live", "/health/ready", "/connect/token", "/connect/authorize", "/connect/logout", "/login"];
+        ["/health/live", "/health/ready", "/connect/token", "/connect/authorize", "/connect/logout", "/login",
+        "/v1/device/registration"];
 
     [Fact]
     public async Task EveryEndpoint_calledWithoutToken_isRefusedUnlessPublicOnPurpose()
@@ -37,8 +38,12 @@ public sealed class AccessControlTests(PostgresFixture postgres) : IdentityTest(
     public async Task EveryEndpointOfAnotherKindOfClient_calledByPartner_isForbidden()
     {
         var token = await TokenAsync(Client, TestIdentity.BankClientId, TestIdentity.BankSecret);
-        var foreign = Endpoints().Where(e => e.Path.StartsWith("/admin", StringComparison.Ordinal) || e.Path.StartsWith("/device", StringComparison.Ordinal)).ToList();
-        foreign.ShouldNotBeEmpty();
+        var foreign = Endpoints()
+            .Where(e => e.Path.StartsWith("/admin", StringComparison.Ordinal) || e.Path.StartsWith("/v1/device", StringComparison.Ordinal))
+            .Where(e => !PublicEndpoints.Contains(e.Path))
+            .ToList();
+        foreign.ShouldContain(e => e.Path.StartsWith("/admin", StringComparison.Ordinal));
+        foreign.ShouldContain(e => e.Path.StartsWith("/v1/device", StringComparison.Ordinal));
 
         foreach (var (method, path, _) in foreign)
         {

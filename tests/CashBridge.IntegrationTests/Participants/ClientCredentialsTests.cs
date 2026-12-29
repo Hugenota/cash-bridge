@@ -233,4 +233,17 @@ public sealed class ClientCredentialsTests(PostgresFixture postgres) : IdentityT
 
         return rows;
     }
+
+    [Fact]
+    public async Task ClientIdWithNullCharacter_sentInTheHeader_isMistakeOfTheClient()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/connect/token");
+        request.Headers.Authorization = new("Basic", Convert.ToBase64String("demo%00bank:secret"u8));
+        request.Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["grant_type"] = "client_credentials" });
+
+        using var response = await Client.SendAsync(request, CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await JsonAsync(response)).GetProperty("code").GetString().ShouldBe("invalid_request");
+    }
 }
