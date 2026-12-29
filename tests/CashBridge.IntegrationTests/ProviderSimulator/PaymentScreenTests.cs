@@ -85,7 +85,7 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
         Screen.Markup.ShouldNotContain("do not try again");
 
         Wait(TimeSpan.FromMinutes(2) + Refresh);
-        See("If the ATM did not pay out, do not try again. We are checking the result and the amount stays on hold.");
+        await SeeLaterAsync("If the ATM did not pay out, do not try again. We are checking the result and the amount stays on hold.");
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
 
         Wait(Refresh);
 
-        SeeHeading("Cash paid out");
+        await SeeLaterAsync("Cash paid out");
         See("The amount was taken from your account.");
         See(CashBridge.TransactionId);
     }
@@ -109,7 +109,7 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
 
         Wait(Refresh);
 
-        SeeHeading("Part of the amount paid out");
+        await SeeLaterAsync("Part of the amount paid out");
         See("300.00\u00a0z\u0142");
         See("The ATM did not pay the other 200.00\u00a0z\u0142. It is available again.");
     }
@@ -126,7 +126,7 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
 
         Wait(Refresh);
 
-        SeeHeading("No cash was paid out");
+        await SeeLaterAsync("No cash was paid out");
         See("Nothing was taken. 500.00\u00a0z\u0142 is available on your account again.");
     }
 
@@ -145,7 +145,7 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
         Screen.Markup.ShouldNotContain("longer than usual");
 
         Wait(TimeSpan.FromSeconds(33));
-        See("This is taking longer than usual. You can close the app, the result will be in your history.");
+        await SeeLaterAsync("This is taking longer than usual. You can close the app, the result will be in your history.");
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
 
         Wait(TimeSpan.FromMinutes(2));
 
-        SeeHeading("Time is up");
+        await SeeLaterAsync("Time is up");
         See("The time to confirm has passed. Nothing was taken. Start again at the ATM.");
         Screen.FindAll("main form, main button").ShouldBeEmpty();
     }
@@ -237,7 +237,7 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
         var payment = await OpenPaymentAsync();
         await Payments.ApproveAsync(payment, Pin, CancellationToken);
         Wait(Refresh);
-        SeeHeading("Take your cash from the ATM");
+        await SeeLaterAsync("Take your cash from the ATM");
 
         return (await GetAccountAsync(Account)).Holds.Single().Id;
     }

@@ -46,8 +46,8 @@ public sealed class AccountScreenTests(PostgresFixture postgres) : BankScreenTes
         See("2:00");
 
         Wait(TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(3));
-        See("Expired");
-        Screen.FindAll(".pending").ShouldBeEmpty();
+        await SeeLaterAsync("Expired");
+        await PassTimeUntilAsync(() => Screen.FindAll(".pending").Count == 0, "no pending consent");
     }
 
     [Theory]

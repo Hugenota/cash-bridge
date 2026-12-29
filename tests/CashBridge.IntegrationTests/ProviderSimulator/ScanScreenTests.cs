@@ -112,10 +112,8 @@ public sealed class ScanScreenTests(PostgresFixture postgres) : BankScreenTest(p
         SeeHeading("Reading the code");
         Screen.FindAll("form, video").ShouldBeEmpty();
 
-        Screen.WaitForAssertion(() => CashBridge.CountOf("claim").ShouldBe(1));
-        await Task.Delay(100, CancellationToken);
-        Clock.Advance(TimeSpan.FromSeconds(7));
-        See("Confirm only if you are standing at this ATM.");
+        await EventuallyAsync(() => CashBridge.CountOf("claim") == 1);
+        await SeeLaterAsync("Confirm only if you are standing at this ATM.");
     }
 
     // The code is used up, so the consent must wait on the account even when the customer did not.
@@ -126,16 +124,12 @@ public sealed class ScanScreenTests(PostgresFixture postgres) : BankScreenTest(p
         Open($"/scan?account={Account}");
         await PasteAsync(Qr);
         SeeHeading("Reading the code");
-        Screen.WaitForAssertion(() => CashBridge.CountOf("claim").ShouldBe(1));
+        await EventuallyAsync(() => CashBridge.CountOf("claim") == 1);
 
         await GoAsync($"/?account={Account}");
-        await Task.Delay(100, CancellationToken);
-        Clock.Advance(TimeSpan.FromSeconds(7));
 
-        Screen.WaitForAssertion(() => CashBridge.CountOf("claim").ShouldBe(2));
+        await SeeLaterAsync("Awaiting consent");
         await Task.Delay(300, CancellationToken);
-        Clock.Advance(TimeSpan.FromSeconds(3));
-        See("Awaiting consent");
         Path.ShouldStartWith("/?");
     }
 

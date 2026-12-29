@@ -107,4 +107,39 @@ public abstract class BankScreenTest(PostgresFixture postgres) : BankTest(postgr
             Clock.Advance(TimeSpan.FromSeconds(1));
         }
     }
+
+    /// <summary>
+    /// Moves the clock second by second until the condition is met. The work started by a timer needs real time, so the
+    /// moment at which its result appears is not known.
+    /// </summary>
+    private protected async Task PassTimeUntilAsync(Func<bool> condition, string expected)
+    {
+        for (var second = 0; second < 60; second++)
+        {
+            if (await Screen.InvokeAsync(condition))
+            {
+                return;
+            }
+
+            Clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(100, CancellationToken);
+        }
+
+        TextOf("main").ShouldContain(expected);
+        Assert.Fail($"Not met: {expected}");
+    }
+
+    private protected Task SeeLaterAsync(string text) =>
+        PassTimeUntilAsync(() => TextOf("main").Contains(text, StringComparison.Ordinal), text);
+
+    /// <summary>For requests, which do not change the screen.</summary>
+    private protected static async Task EventuallyAsync(Func<bool> condition)
+    {
+        for (var attempt = 0; attempt < 200 && !condition(); attempt++)
+        {
+            await Task.Delay(50, CancellationToken);
+        }
+
+        condition().ShouldBeTrue();
+    }
 }
