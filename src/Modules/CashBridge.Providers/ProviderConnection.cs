@@ -25,7 +25,8 @@ internal sealed class ProviderConnection
             ? Enum.Parse<ProviderAdapter>(section[nameof(Adapter)]!)
             : throw Invalid(section, nameof(Adapter), $"must be one of: {string.Join(", ", Enum.GetNames<ProviderAdapter>())}");
         BaseAddress = Uri.TryCreate(section[nameof(BaseAddress)], UriKind.Absolute, out var address) && (address.Scheme == Uri.UriSchemeHttps || (allowHttp && address.Scheme == Uri.UriSchemeHttp))
-            ? address
+            // Without the final slash the last part of the path would be replaced by the path of a request.
+            ? new Uri(address.AbsoluteUri.TrimEnd('/') + "/")
             : throw Invalid(section, nameof(BaseAddress), "must be an absolute https address (http only in Development)");
         ApiKey = string.IsNullOrWhiteSpace(section[nameof(ApiKey)])
             ? throw Invalid(section, nameof(ApiKey), "is missing")

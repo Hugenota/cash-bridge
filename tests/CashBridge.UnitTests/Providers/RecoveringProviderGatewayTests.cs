@@ -10,7 +10,7 @@ public sealed class RecoveringProviderGatewayTests
 {
     private static readonly Money Amount = new(50_000, Currency.PLN);
 
-    private readonly CountingGateway _adapter = new();
+    private readonly CountingAdapter _adapter = new();
 
     private RecoveringProviderGateway Gateway => new(_adapter, NullLogger<RecoveringProviderGateway>.Instance);
 
@@ -43,25 +43,21 @@ public sealed class RecoveringProviderGatewayTests
         _adapter.Calls.ShouldBe(0);
     }
 
-    private sealed class CountingGateway : IProviderGateway
+    private sealed class CountingAdapter : IProviderAdapter
     {
         public int Calls { get; private set; }
 
         public ProviderCapabilities Capabilities { get; } = new(CanCredit: false);
 
-        public Task<ProviderOperationResult> CaptureAsync(Guid operationId, string holdReference, Money amount, CancellationToken cancellationToken) => Count();
+        public Task<ProviderAnswer> SendAsync(ProviderOperation operation, CancellationToken cancellationToken) => Count();
 
-        public Task<ProviderOperationResult> ReleaseAsync(Guid operationId, string holdReference, CancellationToken cancellationToken) => Count();
+        public Task<ProviderAnswer> FindAsync(Guid operationId, CancellationToken cancellationToken) => Count();
 
-        public Task<ProviderOperationResult> CreditAsync(Guid operationId, string destinationReference, Money amount, CancellationToken cancellationToken) => Count();
-
-        public async Task<ProviderOperationResult?> GetOperationAsync(Guid operationId, CancellationToken cancellationToken) => await Count();
-
-        private Task<ProviderOperationResult> Count()
+        private Task<ProviderAnswer> Count()
         {
             Calls++;
 
-            return Task.FromResult<ProviderOperationResult>(ProviderOperationResult.Unknown.Instance);
+            return Task.FromResult<ProviderAnswer>(new ProviderAnswer.Unclear());
         }
     }
 }

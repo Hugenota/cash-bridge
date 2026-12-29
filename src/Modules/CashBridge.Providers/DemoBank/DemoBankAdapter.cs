@@ -10,57 +10,42 @@ using Polly;
 namespace CashBridge.Providers.DemoBank;
 
 /// <summary>
-/// Translates the port to the protocol of the demo bank: <c>PUT</c> and <c>GET /v1/operations/{operationId}</c>.
-/// Only a complete and consistent answer decides about funds. Anything else is unknown.
+/// Translates orders to the protocol of the demo bank: <c>PUT</c> and <c>GET /v1/operations/{operationId}</c>.
+/// Only a complete answer counts. Anything else is unclear.
 /// </summary>
-internal sealed partial class DemoBankAdapter(HttpClient http, ILogger<DemoBankAdapter> logger) : IProviderGateway
+internal sealed partial class DemoBankAdapter(HttpClient http, ILogger<DemoBankAdapter> logger) : IProviderAdapter
 {
-    private const string Capture = "capture";
-    private const string Release = "release";
-    private const string Credit = "credit";
-
     public ProviderCapabilities Capabilities { get; } = new(CanCredit: true);
 
-    public Task<ProviderOperationResult> CaptureAsync(
-        Guid operationId, string holdReference, Money amount, CancellationToken cancellationToken) =>
-        PutAsync(operationId, new OperationRequest(Capture, holdReference, null, AmountDto.From(amount)), cancellationToken);
+    public Task<ProviderAnswer> SendAsync(ProviderOperation operation, CancellationToken cancellationToken) =>
+        ExchangeAsync(HttpMethod.Put, operation.Id, OperationRequest.From(operation), cancellationToken);
 
-    public Task<ProviderOperationResult> ReleaseAsync(
-        Guid operationId, string holdReference, CancellationToken cancellationToken) =>
-        PutAsync(operationId, new OperationRequest(Release, holdReference, null, null), cancellationToken);
+    public Task<ProviderAnswer> FindAsync(Guid operationId, CancellationToken cancellationToken) =>
+        ExchangeAsync(HttpMethod.Get, operationId, null, cancellationToken);
 
-    public Task<ProviderOperationResult> CreditAsync(
-        Guid operationId, string destinationReference, Money amount, CancellationToken cancellationToken) =>
-        PutAsync(operationId, new OperationRequest(Credit, null, destinationReference, AmountDto.From(amount)), cancellationToken);
-
-    public Task<ProviderOperationResult?> GetOperationAsync(Guid operationId, CancellationToken cancellationToken) =>
-        SendAsync(HttpMethod.Get, operationId, null, cancellationToken);
-
-    private async Task<ProviderOperationResult> PutAsync(
-        Guid operationId, OperationRequest operation, CancellationToken cancellationToken) =>
-        await SendAsync(HttpMethod.Put, operationId, operation, cancellationToken) ?? ProviderOperationResult.Unknown.Instance;
-
-    private async Task<ProviderOperationResult?> SendAsync(
-        HttpMethod method, Guid operationId, OperationRequest? operation, CancellationToken cancellationToken)
+    private async Task<ProviderAnswer> ExchangeAsync(
+        HttpMethod method, Guid operationId, OperationRequest? body, CancellationToken cancellationToken)
     {
         try
         {
             using var request = new HttpRequestMessage(method, $"v1/operations/{operationId}");
-            request.Content = operation is null ? null : JsonContent.Create(operation);
+            request.Content = body is null ? null : JsonContent.Create(body);
             using var response = await http.SendAsync(request, cancellationToken);
 
             if (method == HttpMethod.Get && response.StatusCode == HttpStatusCode.NotFound)
             {
-                return null;
+                return new ProviderAnswer.NoRecord();
             }
 
             if (response.StatusCode == HttpStatusCode.OK)
             {
-                var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-                var answer = JsonSerializer.Deserialize<OperationResponse>(body, JsonSerializerOptions.Web);
-                if (Interpret(operationId, answer) is { } result)
+                var content = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+                var answer = JsonSerializer.Deserialize<OperationResponse>(content, JsonSerializerOptions.Web);
+                if (answer?.OperationId == operationId
+                    && answer.ToOperation() is { } operation
+                    && answer.ToResult(operation) is { } result)
                 {
-                    return result;
+                    return new ProviderAnswer.Recorded(operation, result);
                 }
             }
 
@@ -71,28 +56,7 @@ internal sealed partial class DemoBankAdapter(HttpClient http, ILogger<DemoBankA
             LogMissingAnswer(exception, method, operationId);
         }
 
-        return ProviderOperationResult.Unknown.Instance;
-    }
-
-    /// <summary>Returns null when the answer does not follow the protocol.</summary>
-    private static ProviderOperationResult? Interpret(Guid operationId, OperationResponse? answer)
-    {
-        if (answer is null || answer.OperationId != operationId || answer.Type is not (Capture or Release or Credit))
-        {
-            return null;
-        }
-
-        return answer.Status switch
-        {
-            "completed" when answer.Type == Release => new ProviderOperationResult.Confirmed(null),
-            "completed" when answer.Amount?.ToMoney() is { } amount => new ProviderOperationResult.Confirmed(amount),
-            // Without the hold the funds are already free, which is all that a release is for.
-            "rejected" when answer.Type == Release && answer.Code is "hold_released" or "hold_expired" or "hold_not_found" =>
-                new ProviderOperationResult.Confirmed(null),
-            "rejected" when answer.Code is not null && RejectionCode.IsMatch(answer.Code) =>
-                new ProviderOperationResult.Rejected(answer.Code),
-            _ => null,
-        };
+        return new ProviderAnswer.Unclear();
     }
 
     // Cancellation by the caller is not an answer about the operation, so it stays an exception.
@@ -109,13 +73,45 @@ internal sealed partial class DemoBankAdapter(HttpClient http, ILogger<DemoBankA
     [LoggerMessage(LogLevel.Warning, "No readable answer to {Method} for provider operation {OperationId}")]
     private partial void LogMissingAnswer(Exception exception, HttpMethod method, Guid operationId);
 
-    private sealed record OperationRequest(string Type, string? HoldId, string? AccountId, AmountDto? Amount);
+    private sealed record OperationRequest(string Type, string? HoldId, string? AccountId, AmountDto? Amount)
+    {
+        public static OperationRequest From(ProviderOperation operation) => operation.Type switch
+        {
+            ProviderOperationType.Capture => new("capture", operation.Reference, null, AmountDto.From(operation.Amount)),
+            ProviderOperationType.Release => new("release", operation.Reference, null, null),
+            ProviderOperationType.Credit => new("credit", null, operation.Reference, AmountDto.From(operation.Amount)),
+            _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+        };
+    }
 
-    private sealed record OperationResponse(Guid OperationId, string? Type, string? Status, string? Code, AmountDto? Amount);
+    /// <summary>The bank repeats the whole order next to its result.</summary>
+    private sealed record OperationResponse(
+        Guid OperationId, string? Type, string? HoldId, string? AccountId, AmountDto? Amount, string? Status, string? Code)
+    {
+        /// <summary>Returns null when a part of the order is missing.</summary>
+        public ProviderOperation? ToOperation() => (Type, HoldId, AccountId, Amount?.ToMoney()) switch
+        {
+            ("capture", { } hold, null, { } amount) => new(OperationId, ProviderOperationType.Capture, hold, amount),
+            ("release", { } hold, null, null) when Amount is null => new(OperationId, ProviderOperationType.Release, hold, null),
+            ("credit", null, { } account, { } amount) => new(OperationId, ProviderOperationType.Credit, account, amount),
+            _ => null,
+        };
+
+        /// <summary>Returns null when there is no final result.</summary>
+        public ProviderOperationResult? ToResult(ProviderOperation operation) => Status switch
+        {
+            "completed" => new ProviderOperationResult.Confirmed(operation.Amount),
+            // Without the hold the funds are already free, which is all that a release is for.
+            "rejected" when operation.Type == ProviderOperationType.Release
+                && Code is "hold_released" or "hold_expired" or "hold_not_found" => new ProviderOperationResult.Confirmed(null),
+            "rejected" when Code is not null && RejectionCode.IsMatch(Code) => new ProviderOperationResult.Rejected(Code),
+            _ => null,
+        };
+    }
 
     private sealed record AmountDto(long MinorUnits, string? Currency)
     {
-        public static AmountDto From(Money amount) => new(amount.MinorUnits, amount.Currency.Code);
+        public static AmountDto? From(Money? amount) => amount is { } money ? new(money.MinorUnits, money.Currency.Code) : null;
 
         public Money? ToMoney() =>
             CashBridge.SharedKernel.Currency.FromCode(Currency) is { IsSuccess: true, Value: var currency }

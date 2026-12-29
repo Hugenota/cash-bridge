@@ -20,7 +20,7 @@ internal sealed class ProviderGatewayRegistry(
 
         // A new kind of provider is one more line here and its adapter.
         var http = httpClients.CreateClient(connection.HttpClientName);
-        IProviderGateway adapter = connection.Adapter switch
+        IProviderAdapter adapter = connection.Adapter switch
         {
             ProviderAdapter.DemoBank => new DemoBankAdapter(http, loggers.CreateLogger<DemoBankAdapter>()),
             _ => throw new InvalidOperationException($"There is no adapter {connection.Adapter}."),

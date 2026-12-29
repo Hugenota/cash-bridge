@@ -127,15 +127,31 @@ public abstract class ProviderGatewayContractTests
         Stub.Performed.Count.ShouldBe(1);
     }
 
-    [Fact]
-    public async Task OperationId_reusedWithAnotherAmount_isNeverConfirmed()
+    [Theory]
+    [InlineData(OperationType.Capture, "hold-1", 1)]
+    [InlineData(OperationType.Capture, "hold-2", 50_000)]
+    [InlineData(OperationType.Release, "hold-1", 0)]
+    [InlineData(OperationType.Credit, "hold-1", 50_000)]
+    public async Task OperationId_reusedForAnotherOrder_isUnknownWhetherTheFirstWasPerformedOrRefused(
+        OperationType type, string reference, long minorUnits)
     {
-        var operationId = Guid.CreateVersion7();
-        await Gateway.CaptureAsync(operationId, "hold-1", Amount, CancellationToken);
+        foreach (var refusal in new[] { null, "account_blocked" })
+        {
+            var operationId = Guid.CreateVersion7();
+            Stub.RefuseWith(refusal);
+            await Gateway.CaptureAsync(operationId, "hold-1", Amount, CancellationToken);
+            Stub.Calls.Clear();
 
-        var result = await Gateway.CaptureAsync(operationId, "hold-1", new Money(1, Currency.PLN), CancellationToken);
+            var result = type switch
+            {
+                OperationType.Capture => await Gateway.CaptureAsync(operationId, reference, new Money(minorUnits, Currency.PLN), CancellationToken),
+                OperationType.Release => await Gateway.ReleaseAsync(operationId, reference, CancellationToken),
+                _ => await Gateway.CreditAsync(operationId, reference, new Money(minorUnits, Currency.PLN), CancellationToken),
+            };
 
-        result.ShouldBe(ProviderOperationResult.Unknown.Instance);
+            result.ShouldBe(ProviderOperationResult.Unknown.Instance);
+            Stub.Calls.Count(call => call == StubCall.Send).ShouldBe(1);
+        }
     }
 
     [Fact]

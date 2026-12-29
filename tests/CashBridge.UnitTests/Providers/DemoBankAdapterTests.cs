@@ -67,15 +67,17 @@ public sealed class DemoBankAdapterTests : ProviderGatewayContractTests, IDispos
     [Theory]
     [InlineData("null")]
     [InlineData("{}")]
-    [InlineData("""{"operationId":"{id}","type":"capture","status":"pending","amount":{"minorUnits":50000,"currency":"PLN"}}""")]
-    [InlineData("""{"operationId":"{id}","type":"capture","status":"completed"}""")]
-    [InlineData("""{"operationId":"{id}","type":"capture","status":"completed","amount":{"minorUnits":50000,"currency":"USD"}}""")]
-    [InlineData("""{"operationId":"{id}","type":"capture","status":"completed","amount":{"minorUnits":49999,"currency":"PLN"}}""")]
-    [InlineData("""{"operationId":"{id}","type":"release","status":"completed"}""")]
-    [InlineData("""{"operationId":"{id}","type":"refund","status":"completed","amount":{"minorUnits":50000,"currency":"PLN"}}""")]
-    [InlineData("""{"operationId":"{id}","type":"capture","status":"rejected"}""")]
-    [InlineData("""{"operationId":"{id}","type":"capture","status":"rejected","code":"Not a code"}""")]
-    [InlineData("""{"operationId":"019b0000-0000-7000-8000-000000000000","type":"capture","status":"completed","amount":{"minorUnits":50000,"currency":"PLN"}}""")]
+    [InlineData("""{"operationId":"{id}","type":"capture","holdId":"secret-hold","status":"pending","amount":{"minorUnits":50000,"currency":"PLN"}}""")]
+    [InlineData("""{"operationId":"{id}","type":"capture","holdId":"secret-hold","status":"completed"}""")]
+    [InlineData("""{"operationId":"{id}","type":"capture","holdId":"secret-hold","status":"completed","amount":{"minorUnits":50000,"currency":"USD"}}""")]
+    [InlineData("""{"operationId":"{id}","type":"capture","holdId":"secret-hold","status":"completed","amount":{"minorUnits":49999,"currency":"PLN"}}""")]
+    [InlineData("""{"operationId":"{id}","type":"release","holdId":"secret-hold","status":"completed"}""")]
+    [InlineData("""{"operationId":"{id}","type":"refund","holdId":"secret-hold","status":"completed","amount":{"minorUnits":50000,"currency":"PLN"}}""")]
+    [InlineData("""{"operationId":"{id}","type":"capture","holdId":"secret-hold","status":"rejected"}""")]
+    [InlineData("""{"operationId":"{id}","type":"capture","holdId":"secret-hold","status":"rejected","code":"Not a code"}""")]
+    [InlineData("""{"operationId":"{id}","type":"capture","status":"completed","amount":{"minorUnits":50000,"currency":"PLN"}}""")]
+    [InlineData("""{"operationId":"{id}","type":"capture","holdId":"other","status":"completed","amount":{"minorUnits":50000,"currency":"PLN"}}""")]
+    [InlineData("""{"operationId":"019b0000-0000-7000-8000-000000000000","type":"capture","holdId":"secret-hold","status":"completed","amount":{"minorUnits":50000,"currency":"PLN"}}""")]
     public async Task ResultOutsideTheContract_received_isUnknown(string body)
     {
         var operationId = Guid.CreateVersion7();
@@ -173,6 +175,8 @@ public sealed class DemoBankAdapterTests : ProviderGatewayContractTests, IDispos
 #pragma warning restore CA1308
                 status = refusalCode is null ? "completed" : "rejected",
                 code = refusalCode,
+                holdId = operation.Type == OperationType.Credit ? null : operation.Reference,
+                accountId = operation.Type == OperationType.Credit ? operation.Reference : null,
                 amount = operation.Amount is { } amount
                     ? new { minorUnits = amount.MinorUnits, currency = amount.Currency.Code }
                     : null,

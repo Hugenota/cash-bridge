@@ -48,7 +48,7 @@ public abstract class ProviderStub : HttpMessageHandler
     public IReadOnlyList<StubOperation> Performed =>
         [.. _operations.Values.Where(entry => entry.RefusalCode is null).Select(entry => entry.Operation)];
 
-    public void RefuseWith(string code) => _refusalCode = code;
+    public void RefuseWith(string? code) => _refusalCode = code;
 
     public void LoseHolds() => _holdsLost = true;
 

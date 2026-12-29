@@ -8,71 +8,68 @@ namespace CashBridge.Providers;
 /// Rules shared by all providers. An unclear operation is sent again only after the provider said that it has no record of it.
 /// There is one such attempt and no delay: longer retries belong to the caller, whose schedule survives a restart.
 /// </summary>
-internal sealed partial class RecoveringProviderGateway(IProviderGateway adapter, ILogger<RecoveringProviderGateway> logger)
+internal sealed partial class RecoveringProviderGateway(IProviderAdapter adapter, ILogger<RecoveringProviderGateway> logger)
     : IProviderGateway
 {
     public ProviderCapabilities Capabilities => adapter.Capabilities;
 
     public Task<ProviderOperationResult> CaptureAsync(
-        Guid operationId, string holdReference, Money amount, CancellationToken cancellationToken)
-    {
-        RequirePositive(amount);
-
-        return SendAsync(
-            operationId, holdReference, amount, () => adapter.CaptureAsync(operationId, holdReference, amount, cancellationToken), cancellationToken);
-    }
+        Guid operationId, string holdReference, Money amount, CancellationToken cancellationToken) =>
+        SendAsync(new ProviderOperation(operationId, ProviderOperationType.Capture, holdReference, amount), cancellationToken);
 
     public Task<ProviderOperationResult> ReleaseAsync(
         Guid operationId, string holdReference, CancellationToken cancellationToken) =>
-        SendAsync(
-            operationId, holdReference, null, () => adapter.ReleaseAsync(operationId, holdReference, cancellationToken), cancellationToken);
+        SendAsync(new ProviderOperation(operationId, ProviderOperationType.Release, holdReference, null), cancellationToken);
 
     public async Task<ProviderOperationResult> CreditAsync(
-        Guid operationId, string destinationReference, Money amount, CancellationToken cancellationToken)
-    {
-        RequirePositive(amount);
-        if (!Capabilities.CanCredit)
+        Guid operationId, string destinationReference, Money amount, CancellationToken cancellationToken) =>
+        Capabilities.CanCredit
+            ? await SendAsync(new ProviderOperation(operationId, ProviderOperationType.Credit, destinationReference, amount), cancellationToken)
+            : new ProviderOperationResult.Rejected("operation_not_supported");
+
+    public async Task<ProviderOperationResult?> GetOperationAsync(Guid operationId, CancellationToken cancellationToken) =>
+        await adapter.FindAsync(operationId, cancellationToken) switch
         {
-            return new ProviderOperationResult.Rejected("operation_not_supported");
+            ProviderAnswer.Recorded recorded => recorded.Result,
+            ProviderAnswer.NoRecord => null,
+            _ => ProviderOperationResult.Unknown.Instance,
+        };
+
+    private async Task<ProviderOperationResult> SendAsync(ProviderOperation operation, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(operation.Id, Guid.Empty);
+        ArgumentException.ThrowIfNullOrWhiteSpace(operation.Reference);
+        if (operation.Amount is { } amount)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount.MinorUnits);
         }
 
-        return await SendAsync(
-            operationId, destinationReference, amount, () => adapter.CreditAsync(operationId, destinationReference, amount, cancellationToken), cancellationToken);
-    }
-
-    public Task<ProviderOperationResult?> GetOperationAsync(Guid operationId, CancellationToken cancellationToken) =>
-        adapter.GetOperationAsync(operationId, cancellationToken);
-
-    private async Task<ProviderOperationResult> SendAsync(
-        Guid operationId,
-        string reference,
-        Money? amount,
-        Func<Task<ProviderOperationResult>> send,
-        CancellationToken cancellationToken)
-    {
-        ArgumentOutOfRangeException.ThrowIfEqual(operationId, Guid.Empty);
-        ArgumentException.ThrowIfNullOrWhiteSpace(reference);
-
-        var result = await send();
-        if (result is ProviderOperationResult.Unknown)
+        var answer = await adapter.SendAsync(operation, cancellationToken);
+        if (answer is not ProviderAnswer.Recorded)
         {
-            result = await adapter.GetOperationAsync(operationId, cancellationToken) ?? await send();
+            answer = await adapter.FindAsync(operation.Id, cancellationToken);
+            if (answer is ProviderAnswer.NoRecord)
+            {
+                answer = await adapter.SendAsync(operation, cancellationToken);
+            }
         }
 
-        // The query knows only the identifier, so it could confirm a different operation saved under the same one.
-        if (result is ProviderOperationResult.Confirmed confirmed && confirmed.Amount != amount)
+        if (answer is not ProviderAnswer.Recorded recorded)
         {
-            LogAmountMismatch(operationId, amount, confirmed.Amount);
+            return ProviderOperationResult.Unknown.Instance;
+        }
+
+        // A result recorded for another order says nothing about this one, whether it is a confirmation or a refusal.
+        if (recorded.Operation != operation)
+        {
+            LogMismatch(operation.Id);
 
             return ProviderOperationResult.Unknown.Instance;
         }
 
-        return result;
+        return recorded.Result;
     }
 
-    private static void RequirePositive(Money amount) =>
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount.MinorUnits, nameof(amount));
-
-    [LoggerMessage(LogLevel.Error, "Provider confirmed operation {OperationId} with amount {Confirmed} instead of {Requested}")]
-    private partial void LogAmountMismatch(Guid operationId, Money? requested, Money? confirmed);
+    [LoggerMessage(LogLevel.Error, "Provider recorded another order under operation {OperationId}")]
+    private partial void LogMismatch(Guid operationId);
 }
