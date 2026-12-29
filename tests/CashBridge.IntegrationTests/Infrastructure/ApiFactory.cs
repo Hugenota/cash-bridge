@@ -18,6 +18,11 @@ public sealed class ApiFactory(string connectionString) : WebApplicationFactory<
     {
         builder.UseSetting("ConnectionStrings:CashBridge", connectionString);
         builder.UseSetting("Sessions:QrPrefix", QrPrefix);
+        foreach (var (name, value) in TestIdentity.Settings)
+        {
+            builder.UseSetting(name, value);
+        }
+
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<TimeProvider>();

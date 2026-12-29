@@ -46,6 +46,10 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__CashBridge: Host=postgres;Database=cashbridge;Username=cashbridge;Password=${APP_DB_PASSWORD}
+      Identity__BackOffice__ClientSecret: ${BACKOFFICE_CLIENT_SECRET:?copy the new settings from .env.example to .env}
+      Identity__Users__admin__Password: ${ADMIN_PASSWORD:?copy the new settings from .env.example to .env}
+      # The demo bank. The key of the section is its participant identifier.
+      Participants__019b6a00-0000-7000-8000-00000000000a__ClientSecret: ${DEMO_BANK_CLIENT_SECRET:?copy the new settings from .env.example to .env}
     depends_on:
       postgres:
         condition: service_healthy
