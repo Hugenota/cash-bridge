@@ -96,8 +96,8 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider c
 
         var body = await RunEndpointAsync(http);
 
-        // A server error or a refusal because of a limit is not final. Without a commit, the client can repeat the request.
-        if (http.Response.StatusCode is < StatusCodes.Status500InternalServerError and not StatusCodes.Status429TooManyRequests)
+        // Without a commit, the client can repeat the request with the same key.
+        if (IsFinal(http.Response))
         {
             // The endpoint has already saved what it wanted to keep.
             context.ChangeTracker.Clear();
@@ -119,6 +119,14 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider c
 
         await http.Response.Body.WriteAsync(body, http.RequestAborted);
     }
+
+    /// <summary>
+    /// A server error, a limit, and every refusal with a <c>Retry-After</c> header are temporary. Storing them would
+    /// repeat an outdated refusal for seven days.
+    /// </summary>
+    private static bool IsFinal(HttpResponse response) =>
+        response.StatusCode is < StatusCodes.Status500InternalServerError and not StatusCodes.Status429TooManyRequests
+        && response.Headers.RetryAfter.Count == 0;
 
     /// <summary>Runs the endpoint and keeps its answer back until the transaction is committed.</summary>
     private async Task<byte[]> RunEndpointAsync(HttpContext http)

@@ -171,6 +171,15 @@ public sealed class IdempotencyTests(PostgresFixture postgres) : ApiTest(postgre
     }
 
     [Fact]
+    public async Task Refusal_withRetryAfter_isNotStored()
+    {
+        (await PayAsync(path: "/busy")).Status.ShouldBe(HttpStatusCode.Conflict);
+
+        (await CountPaymentsAsync()).ShouldBe(0);
+        (await CountKeysAsync()).ShouldBe(0);
+    }
+
+    [Fact]
     public async Task ConnectionLost_duringFirstRequest_keyIsUsableAgain()
     {
         // The database sees the same thing when the whole process is killed: the connection disappears.
@@ -354,6 +363,13 @@ public sealed class IdempotencyTests(PostgresFixture postgres) : ApiTest(postgre
             await SaveAsync(request, context);
 
             return TypedResults.StatusCode(status);
+        }).RequireIdempotency<PaymentsContext>();
+        app.MapPost("/busy", async (PaymentRequest request, PaymentsContext context, HttpResponse response) =>
+        {
+            await SaveAsync(request, context);
+            response.Headers.RetryAfter = "1";
+
+            return TypedResults.StatusCode(StatusCodes.Status409Conflict);
         }).RequireIdempotency<PaymentsContext>();
         app.MapPost("/unsaved", (PaymentRequest request, PaymentsContext context) =>
         {
