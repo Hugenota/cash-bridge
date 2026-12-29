@@ -2,7 +2,6 @@ using CashBridge.IntegrationTests.Infrastructure;
 using CashBridge.Sessions.Contracts;
 using CashBridge.SharedKernel;
 using CashBridge.Transactions;
-using CashBridge.Transactions.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -134,23 +133,6 @@ public sealed class DeviceSessionsTests(PostgresFixture postgres) : WithdrawalTe
         var session = await PlayAsync("claim, authorize, start");
 
         (await CancelAsync(session)).Error.Code.ShouldBe("invalid_transition");
-    }
-
-    [Fact]
-    public async Task ParallelCancelAndAuthorize_haveOneWinner()
-    {
-        for (var round = 0; round < 10; round++)
-        {
-            var session = (await OpenAsync(DeviceId.New())).Value;
-            var withdrawal = (await ClaimAsync(session)).Value;
-            var authorized = false;
-
-            var cancel = CancelAsync(session.SessionId, withdrawal.DeviceId);
-            await Task.WhenAll(cancel, ChangeAsync(withdrawal.Id, w => authorized = w.Authorize("hold-1", Amount, "bank", Now).IsSuccess));
-
-            (await cancel).IsSuccess.ShouldBe(!authorized);
-            (await LoadAsync(withdrawal.Id)).Status.ShouldBe(authorized ? WithdrawalStatus.Authorized : WithdrawalStatus.Cancelled);
-        }
     }
 
     private static string TokenOf(OpenedSession session) => session.QrContent[ApiFactory.QrPrefix.Length..];

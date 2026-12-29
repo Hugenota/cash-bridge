@@ -183,14 +183,18 @@ public sealed class PartnerApiTests(PostgresFixture postgres) : TransactionsApiT
 
             var answers = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => StepAsync(id, i % 2 == 0 ? "authorize" : "cancel")));
 
-            var winner = answers.Where(answer => answer.Status == HttpStatusCode.OK).ShouldHaveSingleItem();
+            var accepted = answers.Where(answer => answer.Status == HttpStatusCode.OK)
+                .Select(answer => answer.Body.GetProperty("status").GetString()).ToList();
             answers.Where(answer => answer.Status != HttpStatusCode.OK).ShouldAllBe(answer => CodeOf(answer) == "invalid_transition");
-            var saved = await StatusAsync(id);
-            winner.Body.GetProperty("status").GetString().ShouldBe(saved);
-            (await HistoryAsync(id)).Count.ShouldBe(1);
+
+            // A consent may still be cancelled, because no device has taken the command over.
+            var authorized = accepted.Contains("Authorized");
+            accepted.ShouldBe(authorized ? ["Authorized", "Reversing"] : ["Cancelled"], ignoreOrder: true);
+            await SettleAsync();
+            (await StatusAsync(id)).ShouldBe(authorized ? "Reversed" : "Cancelled");
             (await QueryAsync(context => context.Set<OutboxMessage>()
                 .CountAsync(message => EF.Functions.JsonContains(message.Payload, $$"""{"transactionId":"{{id}}"}"""), CancellationToken)))
-                .ShouldBe(saved == "Authorized" ? 1 : 0);
+                .ShouldBe(authorized ? 1 : 0);
         }
     }
 

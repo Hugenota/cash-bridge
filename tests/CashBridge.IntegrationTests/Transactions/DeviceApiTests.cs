@@ -115,21 +115,6 @@ public sealed class DeviceApiTests(PostgresFixture postgres) : TransactionsApiTe
     }
 
     [Fact]
-    public async Task Cancel_afterTheConsent_isRefused()
-    {
-        var (_, token) = await DeviceAsync();
-        var opened = await OpenAsync(token);
-        var id = IdOf((await ClaimAsync(TokenOf(opened))).Body);
-        await StepAsync(id, "authorize");
-
-        var refused = await CancelAsync(SessionOf(opened), token);
-
-        refused.Status.ShouldBe(HttpStatusCode.Conflict);
-        CodeOf(refused).ShouldBe("invalid_transition");
-        (await StatusAsync(id)).ShouldBe("Authorized");
-    }
-
-    [Fact]
     public async Task ForeignSession_usedByAnotherDevice_looksExactlyLikeAMissingOne()
     {
         var (_, token) = await DeviceAsync();

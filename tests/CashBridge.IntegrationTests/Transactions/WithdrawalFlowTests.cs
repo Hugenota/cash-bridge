@@ -136,6 +136,27 @@ public sealed class WithdrawalFlowTests(PostgresFixture postgres) : Transactions
     }
 
     [Fact]
+    public async Task ParallelConsentAndCancelAtTheDevice_neverLeaveAHoldOrACommand()
+    {
+        for (var round = 0; round < 10; round++)
+        {
+            var (id, session) = await ClaimedAsync();
+            BankServer.Movements.Clear();
+
+            var consent = StepAsync(id, "authorize");
+            var cancel = CancelAsync("device", id, session);
+            await Task.WhenAll(consent, cancel);
+            await SettleAsync();
+
+            var authorized = (await consent).Status == HttpStatusCode.OK;
+            (await cancel).Status.ShouldBe(HttpStatusCode.OK);
+            (await StatusAsync(id)).ShouldBe(authorized ? "Reversed" : "Cancelled");
+            BankServer.Movements.ShouldBe(authorized ? ["release hold-1"] : []);
+            (await PendingAsync()).ShouldBeEmpty();
+        }
+    }
+
+    [Fact]
     public async Task ProcessStopped_afterTheCommandWasTakenBack_stillReleasesTheFunds()
     {
         var (id, _) = await AuthorizedAsync();
@@ -189,11 +210,18 @@ public sealed class WithdrawalFlowTests(PostgresFixture postgres) : Transactions
 
     private async Task<(Guid Transaction, Guid Session)> AuthorizedAsync()
     {
+        var claimed = await ClaimedAsync();
+        (await StepAsync(claimed.Transaction, "authorize")).Status.ShouldBe(HttpStatusCode.OK);
+
+        return claimed;
+    }
+
+    private async Task<(Guid Transaction, Guid Session)> ClaimedAsync()
+    {
         var opened = await SendJsonAsync(
             HttpMethod.Post, "/v1/device/sessions", new { operationType = "Withdrawal", amount = Amount }, Token, RequestKey());
         opened.Status.ShouldBe(HttpStatusCode.OK);
         var id = IdOf((await ClaimAsync(opened.Body.GetProperty("qrContent").GetString()![ApiFactory.QrPrefix.Length..])).Body);
-        (await StepAsync(id, "authorize")).Status.ShouldBe(HttpStatusCode.OK);
 
         return (id, opened.Body.GetProperty("sessionId").GetGuid());
     }
