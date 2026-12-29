@@ -5,6 +5,7 @@ using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ProviderSimulator::CashBridge.Simulators.Provider.Bank;
+using ProviderSimulator::CashBridge.Simulators.Provider.Customers;
 
 namespace CashBridge.IntegrationTests.ProviderSimulator;
 
@@ -220,6 +221,26 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
         await SeeLaterAsync("Time is up");
         See("The time to confirm has passed. Nothing was taken. Start again at the ATM.");
         Screen.FindAll("main form, main button").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Screen_leftWhileConfirming_doesNotPullCustomerBack()
+    {
+        var payment = await OpenPaymentAsync("?step=pin");
+        See("Enter your PIN");
+        await using (var db = await OpenDbAsync())
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken);
+            await db.LockAccountAsync(Account, CancellationToken);
+            _ = EnterPinAsync(Pin);
+            await GoAsync($"/?account={Account}");
+        }
+
+        await EventuallyAsync(() => CashBridge.Status == "Authorized");
+        await EventuallyAsync(() =>
+            Payments.GetPaymentAsync(payment, CancellationToken).GetAwaiter().GetResult()!.Status == PaymentStatus.Approved);
+        await Task.Delay(300, CancellationToken);
+        Path.ShouldBe($"/?account={Account}");
     }
 
     [Fact]

@@ -45,7 +45,7 @@ public sealed class ScanScreenTests(PostgresFixture postgres) : BankScreenTest(p
 
         See(expected);
         Screen.FindComponents<ScanCamera>().ShouldBeEmpty();
-        Screen.Find("input[name=code]").ShouldNotBeNull();
+        Screen.Find("#code").ShouldNotBeNull();
     }
 
     // The bank accepts only the configured address, and the application neither opens nor repeats a foreign one.
@@ -60,8 +60,8 @@ public sealed class ScanScreenTests(PostgresFixture postgres) : BankScreenTest(p
 
         See("This is not an ATM withdrawal code. Check that you copied all of it.");
         Screen.Find("[role=alert]").TextContent.ShouldNotContain("example.com");
-        Screen.Find("input[name=code]").GetAttribute("value").ShouldBe(code);
-        Screen.Find("input[name=code]").GetAttribute("aria-invalid").ShouldBe("true");
+        Screen.Find("#code").GetAttribute("value").ShouldBe(code);
+        Screen.Find("#code").GetAttribute("aria-invalid").ShouldBe("true");
         CashBridge.Requests.ShouldBeEmpty();
     }
 
@@ -131,6 +131,23 @@ public sealed class ScanScreenTests(PostgresFixture postgres) : BankScreenTest(p
         await SeeLaterAsync("Awaiting consent");
         await Task.Delay(300, CancellationToken);
         Path.ShouldStartWith("/?");
+    }
+
+    // The same screen stays open, so the account must follow the address and not the first visit.
+    [Fact]
+    public async Task ScreenOfAnotherAccount_openedFromTheHistory_paysFromThatAccount()
+    {
+        var other = await OpenAccountAsync(70_000);
+        Open($"/scan?account={other}");
+        Screen.WaitForElement("#code");
+
+        await GoAsync($"/scan?account={Account}");
+        Screen.WaitForAssertion(() => Screen.Find("header a.back-link").GetAttribute("href").ShouldBe($"/?account={Account}"));
+        await PasteAsync(Qr);
+
+        See("Confirm only if you are standing at this ATM.");
+        (await Payments.GetHistoryAsync(other, CancellationToken)).ShouldBeEmpty();
+        (await Payments.GetHistoryAsync(Account, CancellationToken)).Count.ShouldBe(1);
     }
 
     private void Answer(string code, TimeSpan? retryAfter = null)

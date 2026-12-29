@@ -43,7 +43,7 @@
 </ButtonLink>
 
 <h2>@Texts["Account_Recent"]</h2>
-<WithdrawalList AccountId="_account.Id" Max="5" />
+<WithdrawalList @key="_account.Id" AccountId="_account.Id" Max="5" />
 <Ticker Period="TimeSpan.FromSeconds(3)" OnTick="LoadAsync" />
 
 @code {
@@ -53,16 +53,23 @@
 
   /// <summary>Kept in the address, so the choice survives a reload and a change of language.</summary>
   [SupplyParameterFromQuery]
-  private Guid? Account { get; set; }
+  private string? Account { get; set; }
 
   protected override Task OnParametersSetAsync() => LoadAsync();
 
   private async Task LoadAsync()
   {
-    _accounts = await Payments.GetAccountsAsync(CancellationToken.None);
-    var account = _accounts.Choose(Account);
+    var chosen = Account;
+    var accounts = await Payments.GetAccountsAsync(CancellationToken.None);
+    var account = accounts.Choose(chosen);
     var history = await Payments.GetHistoryAsync(account.Id, CancellationToken.None);
-    _account = account;
+    if (chosen != Account)
+    {
+      // Another account was chosen in the meantime, and its own reading shows it.
+      return;
+    }
+
+    (_accounts, _account) = (accounts, account);
     _pending = history.FirstOrDefault(payment => payment.GetStage(Clock.GetUtcNow()) == PaymentStage.AwaitingConsent);
   }
 

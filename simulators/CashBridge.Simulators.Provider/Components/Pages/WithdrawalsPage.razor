@@ -8,14 +8,14 @@
 @if (_account is not null)
 {
   <ScreenBack Href="@($"/?account={_account.Id}")" />
-  <WithdrawalList AccountId="_account.Id" />
+  <WithdrawalList @key="_account.Id" AccountId="_account.Id" />
 }
 
 @code {
   private AccountView? _account;
 
   [SupplyParameterFromQuery]
-  private Guid? Account { get; set; }
+  private string? Account { get; set; }
 
   protected override async Task OnParametersSetAsync() =>
     _account = (await Payments.GetAccountsAsync(CancellationToken.None)).Choose(Account);

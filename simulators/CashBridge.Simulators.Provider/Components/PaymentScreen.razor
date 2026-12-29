@@ -1,0 +1,287 @@
+@implements IDisposable
+@inject IStringLocalizer<BankTexts> Texts
+@inject NavigationManager Navigation
+@inject PaymentService Payments
+@inject TimeProvider Clock
+
+<PageTitle>@Texts["Payment_Title"] · Demo Bank</PageTitle>
+
+@if (_payment is null)
+{
+  return;
+}
+
+<ScreenBack Href="@(IsPinStep ? ConsentPath : AccountPath)" />
+
+@if (IsPinStep)
+{
+  <h1>@Texts["Pin_Title"] <MoneyDisplay MinorUnits="_payment.Amount" Currency="@_payment.Currency" /></h1>
+  <p class="secondary">@_payment.DeviceAddress<br />@_payment.OperatorName</p>
+
+  @if (_pinLockedUntil is { } unlocked)
+  {
+    <FieldError>
+      <Phrase Text="@Texts["Pin_Locked"]"><Countdown Until="unlocked" OnFinished="() => _pinLockedUntil = null" /></Phrase>
+    </FieldError>
+    <div class="actions">
+      <RadzenButton Text="@Texts["Payment_Decline"]" Variant="Variant.Outlined" Click="DeclineAsync" Disabled="_busy" />
+    </div>
+  }
+  else
+  {
+    <form class="screen-form" @onsubmit="ApproveAsync">
+      <div class="pin">
+        <PinField @key="_pinAttempt" @bind-Value="_pin" />
+        @if (_pinAttemptsLeft is { } left)
+        {
+          <FieldError>@(left == 1 ? Texts["Pin_WrongLast"] : Texts["Pin_Wrong", left])</FieldError>
+        }
+        <p class="secondary">@Texts["Pin_Demo"]</p>
+      </div>
+      <div class="actions">
+        <div class="secondary time-left">@Texts["Payment_TimeLeft"] <Countdown Until="_payment.ExpiresAt" OnFinished="LoadAsync" /></div>
+        <RadzenButton ButtonType="ButtonType.Submit" Text="@Texts["Pin_Confirm"]" Disabled="!CanConfirm" />
+        <RadzenButton Text="@Texts["Payment_Decline"]" Variant="Variant.Outlined" Click="DeclineAsync" Disabled="_busy" />
+      </div>
+    </form>
+  }
+}
+else if (_stage == PaymentStage.AwaitingConsent)
+{
+  <h1>
+    <span class="secondary label">@Texts["Payment_Amount"]</span>
+    <MoneyDisplay MinorUnits="_payment.Amount" Currency="@_payment.Currency" />
+  </h1>
+  <RadzenCard class="details">
+    <dl>
+      <dt>@Texts["Payment_Device"]</dt>
+      <dd>@_payment.DeviceAddress</dd>
+      <dt>@Texts["Payment_Operator"]</dt>
+      <dd>@_payment.OperatorName</dd>
+      <dt>@Texts["Payment_Account"]</dt>
+      <dd>@_accountName</dd>
+    </dl>
+  </RadzenCard>
+  <Notice Icon="warning"><strong>@Texts["Payment_WarningTitle"]</strong> @Texts["Payment_WarningText"]</Notice>
+  <div class="actions">
+    <div class="secondary time-left">@Texts["Payment_TimeLeft"] <Countdown Until="_payment.ExpiresAt" OnFinished="LoadAsync" /></div>
+    <ButtonLink Href="@($"{ConsentPath}?step=pin")">@Texts["Payment_ToPin"]</ButtonLink>
+    <RadzenButton Text="@Texts["Payment_Decline"]" Variant="Variant.Outlined" Click="DeclineAsync" Disabled="_busy" />
+  </div>
+}
+
+@* Always present, so that screen readers announce what appears in it. *@
+<div role="status">
+  @if (_wasClosed)
+  {
+    <Notice Icon="info">@Texts["Payment_Closed"]</Notice>
+  }
+  @switch (_stage)
+  {
+    case PaymentStage.InProgress when _payment.Status == PaymentStatus.Authorizing:
+      <ResultBlock Icon="schedule" Tone="ResultTone.Info" Heading="@Texts["Result_Confirming"]">
+        <strong class="amount"><MoneyDisplay MinorUnits="_payment.Amount" Currency="@_payment.Currency" /></strong>
+        <p>@Texts["Result_ConfirmingText"]</p>
+        @if (TakesLong)
+        {
+          <p>@Texts["Result_ConfirmingLong"]</p>
+        }
+      </ResultBlock>
+      break;
+    case PaymentStage.InProgress:
+      <ResultBlock Icon="payments" Tone="ResultTone.Info" Heading="@Texts["Result_TakeCash"]">
+        <strong class="amount"><MoneyDisplay MinorUnits="_payment.Amount" Currency="@_payment.Currency" /></strong>
+        <p>@Texts["Result_TakeCashText"]</p>
+        @if (TakesLong)
+        {
+          <p>@Texts["Result_TakeCashLong"]</p>
+        }
+      </ResultBlock>
+      break;
+    case PaymentStage.PaidOut:
+      <ResultBlock Icon="check_circle" Tone="ResultTone.Success" Heading="@Texts["Result_PaidOut"]">
+        <strong class="amount"><MoneyDisplay MinorUnits="_payment.Amount" Currency="@_payment.Currency" /></strong>
+        <p>@Texts["Result_PaidOutText"]</p>
+      </ResultBlock>
+      break;
+    case PaymentStage.PartlyPaidOut:
+      <ResultBlock Icon="info" Tone="ResultTone.Info" Heading="@Texts["Result_PartlyPaidOut"]">
+        <strong class="amount"><MoneyDisplay MinorUnits="_payment.PaidAmount!.Value" Currency="@_payment.Currency" /></strong>
+        <p>
+          <Phrase Text="@Texts["Result_PartlyPaidOutText"]">
+            <MoneyDisplay MinorUnits="_payment.Amount - _payment.PaidAmount!.Value" Currency="@_payment.Currency" />
+          </Phrase>
+        </p>
+      </ResultBlock>
+      break;
+    case PaymentStage.Released:
+      <ResultBlock Icon="do_not_disturb_on" Tone="ResultTone.Closed" Heading="@Texts["Result_Released"]">
+        <p>
+          <Phrase Text="@Texts["Result_ReleasedText"]">
+            <MoneyDisplay MinorUnits="_payment.Amount" Currency="@_payment.Currency" />
+          </Phrase>
+        </p>
+      </ResultBlock>
+      break;
+    case PaymentStage.Declined:
+      <ResultBlock Icon="block" Tone="ResultTone.Refused" Heading="@Texts[$"Result_{_payment.DeclineReason?.ToString() ?? "Declined"}"]">
+        <p>@Texts[$"Result_{_payment.DeclineReason?.ToString() ?? "Declined"}Text"]</p>
+      </ResultBlock>
+      break;
+    case PaymentStage.DeclinedByCustomer:
+      <ResultBlock Icon="do_not_disturb_on" Tone="ResultTone.Closed" Heading="@Texts["Result_DeclinedByCustomer"]">
+        <p>@Texts["Result_DeclinedText"]</p>
+      </ResultBlock>
+      break;
+    case PaymentStage.Expired:
+      <ResultBlock Icon="do_not_disturb_on" Tone="ResultTone.Closed" Heading="@Texts["Result_Expired"]">
+        <p>@Texts["Result_ExpiredText"]</p>
+      </ResultBlock>
+      break;
+  }
+  @if (_stage is PaymentStage.PaidOut or PaymentStage.PartlyPaidOut or PaymentStage.Released || TakesLong)
+  {
+    var number = _payment.TransactionId.ToString();
+    <p class="secondary number">@Texts["Payment_Number"] <span><strong>@number[..ShortNumberLength]</strong>@number[ShortNumberLength..]</span></p>
+  }
+</div>
+
+@if (_stage != PaymentStage.AwaitingConsent)
+{
+  <div class="actions">
+    <ButtonLink Href="@AccountPath" Variant="@(_stage == PaymentStage.InProgress ? Variant.Outlined : Variant.Filled)">
+      @Texts["Payment_BackToAccount"]
+    </ButtonLink>
+  </div>
+}
+
+<Ticker Period="TimeSpan.FromSeconds(2)" OnTick="LoadAsync" />
+
+@code {
+  private const int PinLength = 4;
+
+  /// <summary>The ATM shows only this part of the transaction number.</summary>
+  private const int ShortNumberLength = 13;
+
+  private PaymentView? _payment;
+  private PaymentStage _stage;
+  private DateTimeOffset _statusSince;
+  private string? _accountName;
+  private bool _busy;
+  private bool _left;
+  private bool _wasClosed;
+  private string _pin = string.Empty;
+  private int _pinAttempt;
+  private int? _pinAttemptsLeft;
+  private DateTimeOffset? _pinLockedUntil;
+
+  [Parameter, EditorRequired]
+  public Guid PaymentId { get; set; }
+
+  /// <summary>"pin" opens the second step of the consent.</summary>
+  [Parameter]
+  public string? Step { get; set; }
+
+  private bool IsPinStep => Step == "pin" && _stage == PaymentStage.AwaitingConsent;
+
+  private bool CanConfirm => _pin.Length == PinLength && !_busy;
+
+  private string ConsentPath => $"/payments/{PaymentId}";
+
+  private string AccountPath => $"/?account={_payment!.AccountId}";
+
+  protected override async Task OnInitializedAsync()
+  {
+    await LoadAsync();
+    if (_payment is null)
+    {
+      Navigation.NotFound();
+
+      return;
+    }
+
+    _accountName = (await Payments.GetAccountsAsync(CancellationToken.None)).Single(account => account.Id == _payment.AccountId).Name;
+  }
+
+  public void Dispose() => _left = true;
+
+  private async Task LoadAsync()
+  {
+    if (await Payments.GetPaymentAsync(PaymentId, CancellationToken.None) is { } payment)
+    {
+      Show(payment);
+    }
+  }
+
+  private void Show(PaymentView payment)
+  {
+    var now = Clock.GetUtcNow();
+    if (payment.Status != _payment?.Status)
+    {
+      _statusSince = now;
+    }
+
+    (_payment, _stage) = (payment, payment.GetStage(now));
+  }
+
+  /// <summary>
+  /// Waiting for CashBridge or for the ATM lasts longer than usual, so the customer needs advice and the number.
+  /// The bank does not say when the state began. After a reload the end of the time for consent still proves that the
+  /// customer has waited long enough.
+  /// </summary>
+  private bool TakesLong
+  {
+    get
+    {
+      var limit = _payment!.Status == PaymentStatus.Authorizing ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(2);
+      var now = Clock.GetUtcNow();
+
+      return _stage == PaymentStage.InProgress && (now - _statusSince >= limit || now - _payment.ExpiresAt >= limit);
+    }
+  }
+
+  private async Task ApproveAsync()
+  {
+    if (!CanConfirm)
+    {
+      return;
+    }
+
+    var outcome = await RunAsync(() => Payments.ApproveAsync(PaymentId, _pin, CancellationToken.None));
+    _pin = string.Empty;
+    _pinAttempt++;
+    _pinAttemptsLeft = outcome.PinAttemptsLeft is > 0 ? outcome.PinAttemptsLeft : null;
+    _pinLockedUntil = outcome.PinLockedUntil;
+    if (_stage != PaymentStage.AwaitingConsent && !_left)
+    {
+      // The PIN step is over, so it must not stay in the history of the browser.
+      Navigation.NavigateTo(ConsentPath, replace: true);
+    }
+  }
+
+  private async Task DeclineAsync()
+  {
+    var outcome = await RunAsync(() => Payments.DeclineAsync(PaymentId, CancellationToken.None));
+    if (outcome.ErrorCode is null && !_left)
+    {
+      Navigation.NavigateTo(AccountPath, replace: true);
+    }
+  }
+
+  private async Task<PaymentOutcome> RunAsync(Func<Task<PaymentOutcome>> action)
+  {
+    _busy = true;
+    try
+    {
+      var outcome = await action();
+      Show(outcome.Payment!);
+      _wasClosed = outcome.ErrorCode == "payment_closed";
+
+      return outcome;
+    }
+    finally
+    {
+      _busy = false;
+    }
+  }
+}

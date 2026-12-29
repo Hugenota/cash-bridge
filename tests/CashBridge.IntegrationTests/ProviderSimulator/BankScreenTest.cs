@@ -41,6 +41,7 @@ public abstract class BankScreenTest(PostgresFixture postgres) : BankTest(postgr
         _browser.Services.AddCashBridgeUi();
         _browser.Services.AddSingleton(Payments);
         _browser.JSInterop.Mode = JSRuntimeMode.Loose;
+        _browser.Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);
     }
 
@@ -87,7 +88,7 @@ public abstract class BankScreenTest(PostgresFixture postgres) : BankTest(postgr
 
     private protected async Task PasteAsync(string code)
     {
-        await Screen.WaitForElement("input[name=code]").ChangeAsync(code);
+        await Screen.WaitForElement("#code").ChangeAsync(code);
         // Not awaited, because reading can wait for CashBridge.
         _ = Screen.Find("form").SubmitAsync();
     }
