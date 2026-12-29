@@ -24,3 +24,6 @@ dotnet_diagnostic.CA1716.severity = none
 [tests/**/*.cs]
 # Test names follow State_event_expectedResult.
 dotnet_diagnostic.CA1707.severity = none
+
+[**/Migrations/*.cs]
+generated_code = true

@@ -30,6 +30,19 @@ docker compose up -d --wait
 dotnet user-secrets set "ConnectionStrings:CashBridge" "Host=localhost;Database=cashbridge;Username=cashbridge;Password=<APP_DB_PASSWORD>" --project src/CashBridge.Api
 ```
 
+The provider simulator needs its own database and the credentials shared with the API:
+
+```bash
+dotnet user-secrets set "Providers:019b6a00-0000-7000-8000-00000000000a:Adapter" "DemoBank" --project src/CashBridge.Api
+dotnet user-secrets set "Providers:019b6a00-0000-7000-8000-00000000000a:BaseAddress" "http://localhost:5300" --project src/CashBridge.Api
+dotnet user-secrets set "Providers:019b6a00-0000-7000-8000-00000000000a:ApiKey" "<DEMO_BANK_API_KEY>" --project src/CashBridge.Api
+dotnet user-secrets set "ConnectionStrings:Bank" "Host=localhost;Database=provider_simulator;Username=provider_simulator;Password=<APP_DB_PASSWORD>" --project simulators/CashBridge.Simulators.Provider
+dotnet user-secrets set "Bank:ApiKey" "<DEMO_BANK_API_KEY>" --project simulators/CashBridge.Simulators.Provider
+dotnet user-secrets set "CashBridge:ClientSecret" "<DEMO_BANK_CLIENT_SECRET>" --project simulators/CashBridge.Simulators.Provider
+```
+
+The demo bank opens two accounts, PLN and EUR, with the PIN 1234. The accounts are fictional.
+
 | Application | Command | Address |
 |---|---|---|
 | API | `dotnet run --project src/CashBridge.Api` | http://localhost:5100 |
