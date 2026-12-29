@@ -1,9 +1,12 @@
 @* A link that looks like a button. It works without a connection to the server, for example on an error page. *@
-<a href="@Href" class="rz-button rz-button-md rz-variant-filled rz-primary rz-shade-default">@ChildContent</a>
+<a href="@Href" class="rz-button rz-button-md rz-variant-@Variant.ToString().ToLowerInvariant() rz-primary rz-shade-default">@ChildContent</a>
 
 @code {
   [Parameter, EditorRequired]
   public string Href { get; set; } = string.Empty;
+
+  [Parameter]
+  public Variant Variant { get; set; } = Variant.Filled;
 
   [Parameter, EditorRequired]
   public RenderFragment? ChildContent { get; set; }

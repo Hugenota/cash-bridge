@@ -46,6 +46,18 @@ public sealed class StatusBadgeTests : UiTestContext
         badge.QuerySelector("[aria-hidden=true]")!.TextContent.ShouldBe(icon);
     }
 
+    // The customer reads "Paid out", and the operator "Completed". The meaning and the look stay the same.
+    [Fact]
+    public void OwnText_given_replacesOnlyTheText()
+    {
+        var badge = Render<StatusBadge>(parameters => parameters
+            .Add(status => status.Status, TransactionStatus.Completed)
+            .Add(status => status.Text, "Paid out")).Find(".rz-badge");
+
+        badge.QuerySelector(".status-text")!.TextContent.ShouldBe("Paid out");
+        badge.ClassList.ShouldContain("rz-badge-success");
+    }
+
     private IElement Badge(TransactionStatus status) =>
         Render<StatusBadge>(parameters => parameters.Add(badge => badge.Status, status)).Find(".rz-badge");
 }

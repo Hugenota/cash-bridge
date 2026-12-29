@@ -1,0 +1,9 @@
+@inject IStringLocalizer<UiTexts> Texts
+
+@* The arrow in the header. Put it in the HeaderStart of UiLayout. *@
+<a href="@Href" class="back-link" aria-label="@Texts["Back"]"><RadzenIcon Icon="arrow_back" aria-hidden="true" /></a>
+
+@code {
+  [Parameter, EditorRequired]
+  public string Href { get; set; } = string.Empty;
+}

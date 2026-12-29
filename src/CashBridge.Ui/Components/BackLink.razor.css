@@ -1,0 +1,10 @@
+.back-link {
+  align-items: center;
+  color: inherit;
+  display: inline-flex;
+  height: 2.75rem;
+  justify-content: center;
+  margin-inline-start: -0.625rem;
+  text-decoration: none;
+  width: 2.75rem;
+}
