@@ -174,7 +174,13 @@ public sealed class BackOfficeLoginTests(PostgresFixture postgres) : IdentityTes
         await using var host = Host();
         using var browser = Browser(host);
         var session = new BackOfficeSession(browser);
-        await Task.WhenAll(Enumerable.Range(0, 5).Select(async _ => (await session.LogInAsync("olga", "wrong")).Dispose()));
+        // Each attempt has its own cookies. In a shared jar they replace each other's form token, and a refused form is not an attempt.
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(async _ =>
+        {
+            using var attacker = Browser(host);
+            using var refused = await new BackOfficeSession(attacker).LogInAsync("olga", "wrong");
+            refused.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }));
 
         using var locked = await session.LogInAsync("olga", StaffPassword);
         using var otherBrowser = Browser(host);
