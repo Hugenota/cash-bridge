@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 
 namespace CashBridge.IntegrationTests.Devices;
@@ -34,19 +35,27 @@ public sealed class DeviceHubTests(PostgresFixture postgres) : CommandTest(postg
         using var negotiate = await SendAsync(HttpMethod.Post, "/hubs/device/negotiate?negotiateVersion=1", null, Token);
         var id = (await JsonAsync(negotiate)).GetProperty("connectionToken").GetString();
         var address = $"/hubs/device?id={id}";
-        using (var handshake = new HttpRequestMessage(HttpMethod.Post, address) { Content = new StringContent("{\"protocol\":\"json\",\"version\":1}\u001e") })
+        await SendTextAsync("{\"protocol\":\"json\",\"version\":1}\u001e");
+        (await SendAsync(HttpMethod.Get, address, null, Token)).Dispose();
+        (await SendAsync(HttpMethod.Get, address, null, Token)).Dispose();
+        await SendTextAsync(HubProbe);
+        using (var refusal = await SendAsync(HttpMethod.Get, address, null, Token))
         {
-            handshake.Headers.Authorization = new("Bearer", Token);
-            (await Caller.SendAsync(handshake, CancellationToken)).EnsureSuccessStatusCode();
+            (await refusal.Content.ReadAsStringAsync(CancellationToken)).ShouldContain("\"invocationId\":\"probe\"");
         }
 
-        (await SendAsync(HttpMethod.Get, address, null, Token)).Dispose();
-        (await SendAsync(HttpMethod.Get, address, null, Token)).Dispose();
         var order = await OrderAsync();
         using var message = await SendAsync(HttpMethod.Get, address, null, Token);
 
         (await message.Content.ReadAsStringAsync(CancellationToken))
             .ShouldBe($$"""{"type":1,"target":"CommandAvailable","arguments":["{{order.CommandId}}"]}""" + "\u001e");
+
+        async Task SendTextAsync(string text)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, address) { Content = new StringContent(text) };
+            request.Headers.Authorization = new("Bearer", Token);
+            (await Caller.SendAsync(request, CancellationToken)).EnsureSuccessStatusCode().Dispose();
+        }
     }
 
     [Theory]
@@ -132,6 +141,8 @@ public sealed class DeviceHubTests(PostgresFixture postgres) : CommandTest(postg
             .Build();
         var bell = new Bell(connection);
         await connection.StartAsync(CancellationToken);
+        // See HubProbe.
+        await Should.ThrowAsync<HubException>(() => connection.InvokeAsync("Probe", CancellationToken));
 
         return bell;
     }

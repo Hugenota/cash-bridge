@@ -18,8 +18,7 @@ public sealed class DeviceWebSocketTests(PostgresFixture postgres) : CommandTest
     {
         await using var server = Listening();
         using var socket = await ConnectAsync(server, Token);
-        await SendAsync(socket, "{\"protocol\":\"json\",\"version\":1}");
-        (await ReceiveAsync(socket)).ShouldBe("{}" + End);
+        await GreetAsync(socket);
 
         var order = NewOrder();
         await using var scope = server.Services.CreateAsyncScope();
@@ -35,8 +34,7 @@ public sealed class DeviceWebSocketTests(PostgresFixture postgres) : CommandTest
     {
         await using var server = Listening();
         using var socket = await ConnectAsync(server, Token);
-        await SendAsync(socket, "{\"protocol\":\"json\",\"version\":1}");
-        (await ReceiveAsync(socket)).ShouldBe("{}" + End);
+        await GreetAsync(socket);
         await AdminDoesAsync(Device, how);
 
         Api.Clock.Advance(TimeSpan.FromSeconds(10));
@@ -75,8 +73,7 @@ public sealed class DeviceWebSocketTests(PostgresFixture postgres) : CommandTest
     {
         await using var server = Listening();
         using var socket = await ConnectAsync(server, Token);
-        await SendAsync(socket, "{\"protocol\":\"json\",\"version\":1}");
-        (await ReceiveAsync(socket)).ShouldBe("{}" + End);
+        await GreetAsync(socket);
 
         foreach (var method in new[] { "OnConnectedAsync", "CommandAvailable", "Dispose" })
         {
@@ -108,6 +105,15 @@ public sealed class DeviceWebSocketTests(PostgresFixture postgres) : CommandTest
         await socket.ConnectAsync(Address(server), CancellationToken);
 
         return socket;
+    }
+
+    /// <summary>Returns when the device is in its group, see <see cref="CommandTest.HubProbe"/>.</summary>
+    private static async Task GreetAsync(ClientWebSocket socket)
+    {
+        await SendAsync(socket, "{\"protocol\":\"json\",\"version\":1}");
+        (await ReceiveAsync(socket)).ShouldBe("{}" + End);
+        await SendAsync(socket, HubProbe.TrimEnd(End));
+        (await NextMessageAsync(socket)).ShouldContain("\"invocationId\":\"probe\"");
     }
 
     private static Task SendAsync(ClientWebSocket socket, string message) =>

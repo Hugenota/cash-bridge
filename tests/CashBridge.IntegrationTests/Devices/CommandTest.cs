@@ -13,6 +13,12 @@ namespace CashBridge.IntegrationTests.Devices;
 /// <summary>Adds one registered device that is ready to receive commands.</summary>
 public abstract class CommandTest(PostgresFixture postgres) : DeviceTest(postgres), IAsyncLifetime
 {
+    /// <summary>
+    /// A call of a method that the hub does not have. SignalR greets the client before the hub adds the device to its group,
+    /// but reads messages only afterwards. So the refusal of this call proves that the bell will be heard.
+    /// </summary>
+    protected const string HubProbe = """{"type":1,"invocationId":"probe","target":"Probe","arguments":[]}""" + "\u001e";
+
     protected ECDsa Key { get; } = NewKey();
 
     protected Guid Device { get; private set; }
