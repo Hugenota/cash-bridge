@@ -43,6 +43,19 @@ public sealed class PlannedStatusTests : UiTestContext
         StatusesWith("rz-badge-success").ShouldBe([TransactionStatus.Completed]);
     }
 
+    // The name of the icon is text, so without the attribute a screen reader would say "help Unknown result".
+    [Fact]
+    public void EveryStatus_displayed_hidesIconFromScreenReaders()
+    {
+        foreach (var status in Enum.GetValues<TransactionStatus>())
+        {
+            var icon = Badge(status).QuerySelector(".rzi");
+
+            icon.ShouldNotBeNull();
+            icon.GetAttribute("aria-hidden").ShouldBe("true");
+        }
+    }
+
     private IEnumerable<TransactionStatus> StatusesWith(string cssClass) =>
         Enum.GetValues<TransactionStatus>().Where(status => Badge(status).ClassList.Contains(cssClass));
 
