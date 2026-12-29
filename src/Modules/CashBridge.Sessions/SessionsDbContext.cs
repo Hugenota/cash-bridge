@@ -22,6 +22,7 @@ internal sealed class SessionsDbContext(DbContextOptions<SessionsDbContext> opti
             session.ComplexProperty(s => s.Claim);
             session.HasIndex(s => s.TokenHash).IsUnique();
             session.HasIndex(s => s.DeviceId).IsUnique().HasFilter("status = 'Open'");
+            session.HasIndex(s => new { s.DeviceId, s.CreatedAt }).HasFilter("status = 'Claimed'");
         });
 
         modelBuilder.Entity<FailedClaims>(claims =>

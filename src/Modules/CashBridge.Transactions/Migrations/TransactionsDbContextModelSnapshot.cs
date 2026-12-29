@@ -285,6 +285,10 @@ namespace CashBridge.Transactions.Migrations
                     b.HasKey("Id")
                         .HasName("pk_withdrawals");
 
+                    b.HasIndex("DeviceId")
+                        .HasDatabaseName("ix_withdrawals_device_id")
+                        .HasFilter("status IN ('AwaitingAuthorization', 'Authorized', 'Dispensing')");
+
                     b.HasIndex("NextProviderAttemptAt")
                         .HasDatabaseName("ix_withdrawals_next_provider_attempt_at")
                         .HasFilter("next_provider_attempt_at IS NOT NULL");

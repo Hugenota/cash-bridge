@@ -113,6 +113,35 @@ internal sealed class SessionService(SessionsDbContext context, TimeProvider clo
         return await CountFailureAsync(providerId, minute, cancellationToken) > FailedClaims.LimitPerMinute ? TooManyFailures : NotFound;
     }
 
+    public async Task<SessionState?> FindAsync(DeviceId deviceId, SessionId sessionId, CancellationToken cancellationToken)
+    {
+        var session = await context.Sessions.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == sessionId && s.DeviceId == deviceId, cancellationToken);
+
+        return session is null
+            ? null
+            : new SessionState(
+                session.Id,
+                session.Status is SessionStatus.Open && session.ExpiresAt > clock.GetUtcNow(),
+                session.ExpiresAt,
+                session.Claim is null ? null : session.ToClaimed());
+    }
+
+    public async Task<SessionClaimed?> FindLastClaimAsync(DeviceId deviceId, CancellationToken cancellationToken)
+    {
+        var session = await context.Sessions.AsNoTracking()
+            .Where(s => s.DeviceId == deviceId && s.Status == SessionStatus.Claimed)
+            .OrderByDescending(s => s.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return session?.ToClaimed();
+    }
+
+    public Task CloseAsync(DeviceId deviceId, SessionId sessionId, CancellationToken cancellationToken) =>
+        context.Sessions
+            .Where(s => s.Id == sessionId && s.DeviceId == deviceId && s.Status == SessionStatus.Open)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.Status, SessionStatus.Closed), cancellationToken);
+
     private static Result<SessionClaimed> ExplainRefusal(QrSession session, SessionClaim attempt)
     {
         if (session.Claim is not { } winner)

@@ -39,6 +39,8 @@ internal sealed class TransactionsDbContext(DbContextOptions<TransactionsDbConte
             withdrawal.Property(w => w.Id).ValueGeneratedNever();
             withdrawal.Property(w => w.Status).HasConversion<string>();
             withdrawal.HasIndex(w => w.SessionId).IsUnique();
+            withdrawal.HasIndex(w => w.DeviceId)
+                .HasFilter("status IN ('AwaitingAuthorization', 'Authorized', 'Dispensing')");
             withdrawal.HasIndex(w => w.NextProviderAttemptAt).HasFilter("next_provider_attempt_at IS NOT NULL");
             withdrawal.HasMany(w => w.History).WithOne().HasForeignKey(e => e.WithdrawalId).OnDelete(DeleteBehavior.Restrict);
 

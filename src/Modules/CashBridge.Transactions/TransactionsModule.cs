@@ -12,6 +12,7 @@ public static class TransactionsModule
 {
     public static IServiceCollection AddTransactionsModule(this IServiceCollection services, IConfiguration configuration) =>
         services
+            .AddScoped<DeviceSessions>()
             .AddSingleton<ProviderOperations>()
             .AddHostedService<ProviderOperationsWorker>()
             .AddModuleDatabase<TransactionsDbContext>(TransactionsDbContext.Schema)
