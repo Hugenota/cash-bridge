@@ -16,7 +16,9 @@ internal static class ReadableForms
             {
                 unreadable |= (await request.ReadFormAsync(context.RequestAborted)).Any(HasNull);
             }
-            catch (InvalidDataException)
+            // Too many or too long fields, an unknown encoding, or a multipart form that ends too early.
+            catch (Exception exception) when (
+                exception is InvalidDataException or NotSupportedException or IOException and not BadHttpRequestException)
             {
                 unreadable = true;
             }

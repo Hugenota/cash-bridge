@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using CashBridge.Participants.Contracts;
 using CashBridge.SharedKernel;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -31,6 +32,7 @@ internal sealed class DeviceClients(
         if (await clients.FindByClientIdAsync(descriptor.ClientId, cancellationToken) is { } client)
         {
             await clients.UpdateAsync(client, descriptor, cancellationToken);
+            // The update has waited for tokens that were being issued, so they are here too, see ClientAssertions.
             await tokens.RevokeByApplicationIdAsync((await clients.GetIdAsync(client, cancellationToken))!, cancellationToken);
         }
         else
@@ -43,10 +45,16 @@ internal sealed class DeviceClients(
 
     public async Task RemoveAsync(DeviceId id, CancellationToken cancellationToken)
     {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        // Tokens that are being issued now are saved first and deleted with the others, see ClientAssertions.
+        await context.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM participants.oauth_clients WHERE client_id = {id.Value.ToString()} FOR UPDATE", cancellationToken);
         if (await clients.FindByClientIdAsync(id.Value.ToString(), cancellationToken) is { } client)
         {
             // Also deletes the tokens of the client.
             await clients.DeleteAsync(client, cancellationToken);
         }
+
+        await transaction.CommitAsync(cancellationToken);
     }
 }

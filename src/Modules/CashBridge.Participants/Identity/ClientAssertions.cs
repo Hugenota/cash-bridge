@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Abstractions;
+using OpenIddict.EntityFrameworkCore.Models;
 using OpenIddict.Server;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 using static OpenIddict.Server.OpenIddictServerEvents;
@@ -36,12 +37,17 @@ internal static class ClientAssertions
         }
     }
 
-    public sealed class OnlyOnce(ParticipantsDbContext database, TimeProvider clock) : IOpenIddictServerHandler<ProcessAuthenticationContext>
+    /// <summary>
+    /// Issues a token either before a change of the client or after it, never in the middle. A change waits for this
+    /// transaction and then ends its token as well. Afterwards the key that signed the proof is no longer accepted.
+    /// </summary>
+    public sealed class OnlyOnceAndWithCurrentKey(
+        ParticipantsDbContext database, IOpenIddictApplicationManager clients, TimeProvider clock) : IOpenIddictServerHandler<ProcessAuthenticationContext>
     {
         public static OpenIddictServerHandlerDescriptor Descriptor { get; } =
             OpenIddictServerHandlerDescriptor.CreateBuilder<ProcessAuthenticationContext>()
                 .AddFilter<RequireClientAssertionPrincipal>()
-                .UseScopedHandler<OnlyOnce>()
+                .UseScopedHandler<OnlyOnceAndWithCurrentKey>()
                 .SetOrder(OpenIddictServerHandlers.ValidateClientAssertionIssuer.Descriptor.Order + 1)
                 .Build();
 
@@ -58,6 +64,10 @@ internal static class ClientAssertions
             {
                 context.Reject(Errors.InvalidClient, $"The client assertion must expire within {MaxValidity.TotalMinutes} minutes.");
             }
+            else if (!await IsCurrentAsync(clientId, context.CancellationToken))
+            {
+                context.Reject(Errors.InvalidClient, "The client has just been changed.");
+            }
             else if (await database.Database.ExecuteSqlAsync(
                 $"""
                 INSERT INTO participants.used_client_assertions (client_id, jti, expires_at) VALUES ({clientId}, {jti}, {expiresAt})
@@ -66,6 +76,37 @@ internal static class ClientAssertions
                 context.CancellationToken) == 0)
             {
                 context.Reject(Errors.InvalidClient, "The client assertion has already been used.");
+            }
+        }
+
+        /// <summary>Compares the client whose key verified the signature with the one in the database, and locks it.</summary>
+        private async Task<bool> IsCurrentAsync(string clientId, CancellationToken cancellationToken)
+        {
+            var verified = (OpenIddictEntityFrameworkCoreApplication<Guid>?)await clients.FindByClientIdAsync(clientId, cancellationToken);
+            // Ends in SaveBeforeAnswer. When the request fails earlier, it is rolled back together with the context.
+            await database.Database.BeginTransactionAsync(cancellationToken);
+            var current = await database.Database
+                .SqlQuery<string>($"SELECT concurrency_token AS \"Value\" FROM participants.oauth_clients WHERE client_id = {clientId} FOR SHARE")
+                .ToListAsync(cancellationToken);
+
+            return verified is not null && current is [var version] && version == verified.ConcurrencyToken;
+        }
+    }
+
+    /// <summary>The client may use its token at once, so everything must be saved before the answer leaves.</summary>
+    public sealed class SaveBeforeAnswer(ParticipantsDbContext database) : IOpenIddictServerHandler<ApplyTokenResponseContext>
+    {
+        public static OpenIddictServerHandlerDescriptor Descriptor { get; } =
+            OpenIddictServerHandlerDescriptor.CreateBuilder<ApplyTokenResponseContext>()
+                .UseScopedHandler<SaveBeforeAnswer>()
+                .SetOrder(int.MinValue)
+                .Build();
+
+        public async ValueTask HandleAsync(ApplyTokenResponseContext context)
+        {
+            if (database.Database.CurrentTransaction is { } transaction)
+            {
+                await transaction.CommitAsync(context.CancellationToken);
             }
         }
     }

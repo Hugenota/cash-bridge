@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using CashBridge.IntegrationTests.Infrastructure;
+using Microsoft.AspNetCore.WebUtilities;
 using Npgsql;
 
 namespace CashBridge.IntegrationTests.Participants;
@@ -30,6 +31,22 @@ public sealed class IdentityEdgeCaseTests(PostgresFixture postgres) : IdentityTe
         using var response = await browser.PostAsync(new Uri(path, UriKind.Relative), content, CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    // The form is read for every address, so a broken one must not look like an error of the platform anywhere.
+    [Theory]
+    [InlineData("/connect/token", "multipart/form-data; boundary=x", "--x\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nabc")]
+    [InlineData("/health/live", "multipart/form-data; boundary=x", "--x\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nabc")]
+    [InlineData("/connect/token", "application/x-www-form-urlencoded; charset=utf-7", "grant_type=client_credentials")]
+    public async Task FormCutOffOrInRefusedEncoding_sent_isMistakeOfTheClient(string path, string contentType, string form)
+    {
+        using var browser = Browser(Api);
+        using var content = new ByteArrayContent(Encoding.ASCII.GetBytes(form));
+        content.Headers.TryAddWithoutValidation("Content-Type", contentType);
+
+        using var response = await browser.PostAsync(new Uri(path, UriKind.Relative), content, CancellationToken);
+
+        ((int)response.StatusCode).ShouldBeInRange(400, 499);
     }
 
     [Theory]
@@ -105,6 +122,27 @@ public sealed class IdentityEdgeCaseTests(PostgresFixture postgres) : IdentityTe
 
         Api.Clock.Advance(TimeSpan.FromMinutes(61));
         using var late = await session.RefreshAsync(tokens.GetProperty("refresh_token").GetString()!);
+        late.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Session_authorizedAgainWithoutPassword_stillEndsEightHoursAfterSigningIn()
+    {
+        using var browser = Browser(Api);
+        var session = new BackOfficeSession(browser);
+        await session.SignInAsync(TestIdentity.AdminName, TestIdentity.AdminPassword);
+
+        // The cookie of the login page is still valid, so this needs no password.
+        Api.Clock.Advance(TimeSpan.FromMinutes((8 * 60) - 10));
+        using var authorized = await session.AuthorizeAsync();
+        var code = QueryHelpers.ParseQuery(authorized.Headers.Location!.Query)["code"].ToString();
+        using var exchanged = await session.ExchangeAsync(code);
+        exchanged.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var refreshToken = (await JsonAsync(exchanged)).GetProperty("refresh_token").GetString()!;
+
+        Api.Clock.Advance(TimeSpan.FromMinutes(20));
+        using var late = await session.RefreshAsync(refreshToken);
+
         late.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
