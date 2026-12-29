@@ -8,6 +8,7 @@ using CashBridge.Reconciliation;
 using CashBridge.Sessions;
 using CashBridge.Settlement;
 using CashBridge.SharedKernel.Http;
+using CashBridge.SharedKernel.Idempotency;
 using CashBridge.Transactions;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
@@ -37,6 +38,7 @@ builder.Services.AddNotificationsModule(builder.Configuration);
 var app = builder.Build();
 
 app.UseExceptionHandler();
+app.UseIdempotency();
 
 // Liveness only says that the process responds. Checks tagged "ready" decide about readiness.
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });

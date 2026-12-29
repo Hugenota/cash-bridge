@@ -1,3 +1,4 @@
+using CashBridge.SharedKernel.Idempotency;
 using CashBridge.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -9,7 +10,9 @@ namespace CashBridge.Transactions;
 public static class TransactionsModule
 {
     public static IServiceCollection AddTransactionsModule(this IServiceCollection services, IConfiguration configuration) =>
-        services.AddModuleDatabase<TransactionsDbContext>(TransactionsDbContext.Schema);
+        services
+            .AddModuleDatabase<TransactionsDbContext>(TransactionsDbContext.Schema)
+            .AddIdempotency<TransactionsDbContext>();
 
     public static IEndpointRouteBuilder MapTransactionsEndpoints(this IEndpointRouteBuilder endpoints) => endpoints;
 }
