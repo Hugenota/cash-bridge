@@ -60,6 +60,9 @@ docker compose up -d --wait        # PostgreSQL
 docker run --rm --network cashbridge_default -p 127.0.0.1:5100:8080 \
   -e ASPNETCORE_ENVIRONMENT=Development \
   -e "ConnectionStrings__CashBridge=Host=postgres;Database=cashbridge;Username=cashbridge;Password=<APP_DB_PASSWORD>" \
+  -e "Participants__019b6a00-0000-7000-8000-00000000000a__ClientSecret=<DEMO_BANK_CLIENT_SECRET>" \
+  -e "Identity__BackOffice__ClientSecret=<BACKOFFICE_CLIENT_SECRET>" \
+  -e "Identity__Users__admin__Password=<ADMIN_PASSWORD>" \
   ghcr.io/hugenota/cash-bridge/api:<commit SHA>
 ```
 
