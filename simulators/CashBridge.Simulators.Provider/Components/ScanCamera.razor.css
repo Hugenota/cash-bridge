@@ -1,0 +1,27 @@
+/* Black in both themes, like a camera that is still off. */
+.camera {
+  align-items: center;
+  background: #111;
+  border-radius: 12px;
+  display: flex;
+  height: min(18.75rem, 45dvh);
+  justify-content: center;
+  margin-bottom: 1rem;
+  overflow: hidden;
+  position: relative;
+}
+
+video {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.frame {
+  aspect-ratio: 1;
+  border: 4px solid #fff;
+  border-radius: 16px;
+  box-sizing: border-box;
+  height: 63%;
+  position: absolute;
+}

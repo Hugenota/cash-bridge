@@ -1,0 +1,70 @@
+@page "/"
+@inject IStringLocalizer<BankTexts> Texts
+@inject NavigationManager Navigation
+@inject PaymentService Payments
+@inject TimeProvider Clock
+
+<PageTitle>@Texts["Account_Title"] · Demo Bank</PageTitle>
+<h1 class="visually-hidden">@Texts["Account_Title"]</h1>
+
+@if (_account is null)
+{
+  return;
+}
+
+@if (_pending is not null)
+{
+  <a class="pending" href="/payments/@_pending.Id">
+    <RadzenIcon Icon="schedule" aria-hidden="true" />
+    <span>
+      <strong>@Texts["Label_AwaitingConsent"]</strong>
+      <MoneyDisplay MinorUnits="_pending.Amount" Currency="@_pending.Currency" /> · @_pending.OperatorName
+    </span>
+    <Countdown Until="_pending.ExpiresAt" OnFinished="LoadAsync" />
+  </a>
+}
+
+<RadzenCard class="account">
+  <RadzenDropDown TValue="Guid" Data="_accounts" TextProperty="@nameof(AccountView.Name)" ValueProperty="@nameof(AccountView.Id)"
+                  Value="_account.Id" ValueChanged="Choose" InputAttributes="@(new Dictionary<string, object> { ["aria-label"] = Texts["Account_Choose"].Value })" />
+  <div class="secondary small">@Texts["Account_Available"]</div>
+  <strong class="amount"><MoneyDisplay MinorUnits="_account.Available" Currency="@_account.Currency" /></strong>
+  <div class="secondary small">
+    @Texts["Account_Balance"] <MoneyDisplay MinorUnits="_account.Balance" Currency="@_account.Currency" />
+    @if (_account.Balance != _account.Available)
+    {
+      @:· @Texts["Account_OnHold"] <MoneyDisplay MinorUnits="_account.Balance - _account.Available" Currency="@_account.Currency" />
+    }
+  </div>
+</RadzenCard>
+
+<ButtonLink Href="@($"/scan?account={_account.Id}")">
+  <RadzenIcon Icon="qr_code_scanner" aria-hidden="true" />@Texts["Account_Withdraw"]
+</ButtonLink>
+
+<h2>@Texts["Account_Recent"]</h2>
+<WithdrawalList AccountId="_account.Id" Max="5" />
+<Ticker Period="TimeSpan.FromSeconds(3)" OnTick="LoadAsync" />
+
+@code {
+  private IReadOnlyList<AccountView> _accounts = [];
+  private AccountView? _account;
+  private PaymentView? _pending;
+
+  /// <summary>Kept in the address, so the choice survives a reload and a change of language.</summary>
+  [SupplyParameterFromQuery]
+  private Guid? Account { get; set; }
+
+  protected override Task OnParametersSetAsync() => LoadAsync();
+
+  private async Task LoadAsync()
+  {
+    _accounts = await Payments.GetAccountsAsync(CancellationToken.None);
+    var account = _accounts.Choose(Account);
+    var history = await Payments.GetHistoryAsync(account.Id, CancellationToken.None);
+    _account = account;
+    _pending = history.FirstOrDefault(payment => payment.GetStage(Clock.GetUtcNow()) == PaymentStage.AwaitingConsent);
+  }
+
+  private void Choose(Guid id) => Navigation.NavigateTo($"/?account={id}", replace: true);
+}

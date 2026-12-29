@@ -1,0 +1,12 @@
+@* A translated sentence with a component in place of {0}, for example an amount or a countdown. *@
+@Parts[0]@ChildContent@Parts[1]
+
+@code {
+  [Parameter, EditorRequired]
+  public string Text { get; set; } = string.Empty;
+
+  [Parameter, EditorRequired]
+  public RenderFragment? ChildContent { get; set; }
+
+  private string[] Parts => Text.Split("{0}");
+}

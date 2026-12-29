@@ -1,0 +1,24 @@
+@inject IJSRuntime Script
+@inject IStringLocalizer<BankTexts> Texts
+
+<RadzenSecurityCode @ref="_field" Count="4" Type="SecurityCodeType.Password" Gap="0.75rem" AriaLabel="PIN"
+                    InputAriaLabelFormat="@Texts["Pin_Digit"]" Value="@Value" ValueChanged="@((string value) => ValueChanged.InvokeAsync(value))" />
+
+@code {
+  private RadzenSecurityCode _field = default!;
+
+  [Parameter, EditorRequired]
+  public string Value { get; set; } = string.Empty;
+
+  [Parameter]
+  public EventCallback<string> ValueChanged { get; set; }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await using var module = await Script.InvokeAsync<IJSObjectReference>("import", "./Components/PinField.razor.js");
+      await module.InvokeVoidAsync("prepare", _field.Element);
+    }
+  }
+}

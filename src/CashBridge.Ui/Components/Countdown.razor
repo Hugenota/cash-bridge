@@ -1,8 +1,8 @@
 @inject TimeProvider Clock
 
-@* Screen readers do not announce a timer on their own, so they stay quiet every second. *@
-<span class="countdown" role="timer">@Left.ToString(@"m\:ss", CultureInfo.InvariantCulture)</span>
-<Ticker Period="TimeSpan.FromSeconds(1)" OnTick="TickAsync" />
+@* Screen readers do not announce a timer on their own, so they stay quiet every second.
+   Both elements are in one line, because a space would show before a full stop that follows. *@
+<span class="countdown" role="timer">@Left.ToString(@"m\:ss", CultureInfo.InvariantCulture)</span><Ticker Period="TimeSpan.FromSeconds(1)" OnTick="TickAsync" />
 
 @code {
   private DateTimeOffset? _reported;

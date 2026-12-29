@@ -1,0 +1,20 @@
+.pending {
+  align-items: center;
+  border: 1px solid var(--rz-info);
+  border-inline-start-width: 6px;
+  border-radius: 4px;
+  color: inherit;
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  text-decoration: none;
+}
+
+.pending > span {
+  flex: 1;
+}
+
+.pending strong {
+  display: block;
+}
