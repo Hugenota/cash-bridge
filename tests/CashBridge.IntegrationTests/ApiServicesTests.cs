@@ -1,14 +1,18 @@
+using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CashBridge.IntegrationTests;
 
-public sealed class ApiServicesTests
+public sealed class ApiServicesTests(PostgresFixture postgres) : ApiTest(postgres)
 {
     [Fact]
     public async Task Api_resolvesClock_returnsSystemTimeProvider()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        // Not the shared factory, because it replaces the clock.
+        await using var original = new WebApplicationFactory<Program>();
+        await using var factory = original.WithWebHostBuilder(host =>
+            host.UseSetting("ConnectionStrings:CashBridge", Postgres.ConnectionString));
 
         factory.Services.GetService<TimeProvider>().ShouldBe(TimeProvider.System);
     }

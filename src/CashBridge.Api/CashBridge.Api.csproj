@@ -3,6 +3,11 @@
     <UserSecretsId>cashbridge-api</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Used only by the "dotnet ef" command to create migrations. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CashBridge.SharedKernel\CashBridge.SharedKernel.csproj" />
     <ProjectReference Include="..\Modules\CashBridge.Participants\CashBridge.Participants.csproj" />
     <ProjectReference Include="..\Modules\CashBridge.Devices\CashBridge.Devices.csproj" />

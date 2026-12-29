@@ -10,6 +10,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace CashBridge.IntegrationTests;
 
+/// <summary>Hosts without a database. The API is covered by <see cref="ApiDatabaseTests"/>.</summary>
 public abstract class HealthEndpointTests<TProgram>
     where TProgram : class
 {
@@ -43,8 +44,6 @@ public abstract class HealthEndpointTests<TProgram>
         return response.StatusCode;
     }
 }
-
-public sealed class ApiHealthTests : HealthEndpointTests<Program>;
 
 public sealed class BackOfficeHealthTests : HealthEndpointTests<BackOffice::Program>;
 

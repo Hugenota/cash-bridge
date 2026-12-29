@@ -20,7 +20,12 @@ dotnet_style_readonly_field = true:warning
 dotnet_diagnostic.IDE0005.severity = warning
 # Protects Visual Basic consumers. The platform is C# only and uses names such as Error.
 dotnet_diagnostic.CA1716.severity = none
+# "EventHandler" is the established name for a handler of integration events, not a .NET event delegate.
+dotnet_diagnostic.CA1711.severity = none
 
 [tests/**/*.cs]
 # Test names follow State_event_expectedResult.
 dotnet_diagnostic.CA1707.severity = none
+
+[**/Migrations/*.cs]
+generated_code = true
