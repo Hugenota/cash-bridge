@@ -59,7 +59,8 @@ jobs:
           retention-days: 1
 
   # Publishes the exact files that were scanned, and only when all four passed.
-  # The commit SHA is the only tag: it never moves, so every environment can name the image it runs.
+  # The commit SHA is the only tag. A manual re-run of an old commit can replace what the tag points to,
+  # so deployments use the digest from the job summary.
   publish:
     if: github.event_name == 'push'
     needs: image
@@ -81,7 +82,10 @@ jobs:
           registry="ghcr.io/${GITHUB_REPOSITORY,,}"
           for archive in images/*.tar; do
             app=$(basename "$archive" .tar)
+            image="$registry/$app"
             docker load --input "$archive"
-            docker tag "$app:$GITHUB_SHA" "$registry/$app:$GITHUB_SHA"
-            docker push "$registry/$app:$GITHUB_SHA"
+            docker tag "$app:$GITHUB_SHA" "$image:$GITHUB_SHA"
+            docker push "$image:$GITHUB_SHA"
+            digest=$(docker buildx imagetools inspect "$image:$GITHUB_SHA" --format '{{.Manifest.Digest}}')
+            echo "- \`$image@$digest\`" >> "$GITHUB_STEP_SUMMARY"
           done
