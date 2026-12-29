@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -31,6 +32,9 @@ internal sealed class CashBridgeStub : HttpMessageHandler
     /// <summary>The next requests to an address that ends with the key fail after CashBridge handled them.</summary>
     public ConcurrentDictionary<string, int> LostAnswers { get; } = new();
 
+    /// <summary>The next requests to an address that ends with the key get these answers and are not handled.</summary>
+    public ConcurrentDictionary<string, ConcurrentQueue<HttpResponseMessage>> OtherAnswers { get; } = new();
+
     public ConcurrentQueue<(string Path, string? IdempotencyKey, JsonObject? Body)> Requests { get; } = [];
 
     public int CountOf(string action) => Requests.Count(request => request.Path.EndsWith(action, StringComparison.Ordinal));
@@ -58,8 +62,13 @@ internal sealed class CashBridgeStub : HttpMessageHandler
         var body = request.Content is null ? null : await request.Content.ReadFromJsonAsync<JsonObject>(cancellationToken);
         Requests.Enqueue((path, key, body));
 
-        var response = Handle(request.Method, path, key, body);
         var action = path.Split('/')[^1];
+        if (OtherAnswers.TryGetValue(action, out var answers) && answers.TryDequeue(out var answer))
+        {
+            return answer;
+        }
+
+        var response = Handle(request.Method, path, key, body);
         if (LostAnswers.TryGetValue(action, out var count) && count > 0)
         {
             LostAnswers[action] = count - 1;
@@ -79,6 +88,11 @@ internal sealed class CashBridgeStub : HttpMessageHandler
         if (key is null)
         {
             return Problem(400, "idempotency_key_required");
+        }
+
+        if (!path.EndsWith("/claim", StringComparison.Ordinal) && !path.Contains(TransactionId, StringComparison.Ordinal))
+        {
+            return Problem(404, "transaction_not_found");
         }
 
         var repeated = !_seenKeys.TryAdd($"{path} {key}", true);
@@ -130,6 +144,11 @@ internal sealed class CashBridgeStub : HttpMessageHandler
 
     private static HttpResponseMessage Json(object body) => new() { Content = JsonContent.Create(body) };
 
-    private static HttpResponseMessage Problem(int status, string code) =>
-        new((HttpStatusCode)status) { Content = JsonContent.Create(new { status, code }) };
+    public static HttpResponseMessage Problem(int status, string code, int? retryAfter = null)
+    {
+        var response = new HttpResponseMessage((HttpStatusCode)status) { Content = JsonContent.Create(new { status, code }) };
+        response.Headers.RetryAfter = retryAfter is { } seconds ? new RetryConditionHeaderValue(TimeSpan.FromSeconds(seconds)) : null;
+
+        return response;
+    }
 }

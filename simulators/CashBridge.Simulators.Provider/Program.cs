@@ -9,7 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Every setting is read here, so a missing one stops the start and names itself.
 var connectionString = builder.Configuration.GetRequired("ConnectionStrings:Bank");
 var apiKey = builder.Configuration.GetRequired("Bank:ApiKey");
-var platform = PlatformOptions.Read(builder.Configuration);
+var platform = PlatformOptions.Read(builder.Configuration, builder.Environment.IsDevelopment());
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContextFactory<BankDbContext>(options => options.UseNpgsql(connectionString));
@@ -20,8 +20,8 @@ builder.Services.AddSingleton(platform);
 builder.Services.AddSingleton<AccessTokenSource>();
 builder.Services.AddTransient<AccessTokenHandler>();
 builder.Services.AddSingleton<PartnerApiClient>();
-builder.Services.AddHttpClient(AccessTokenSource.HttpClientName, ConfigurePlatformClient);
-builder.Services.AddHttpClient(PartnerApiClient.HttpClientName, ConfigurePlatformClient).AddHttpMessageHandler<AccessTokenHandler>();
+AddPlatformClient(AccessTokenSource.HttpClientName);
+AddPlatformClient(PartnerApiClient.HttpClientName).AddHttpMessageHandler<AccessTokenHandler>();
 
 builder.Services.AddSingleton<OperationProcessor>();
 builder.Services.AddSingleton<PaymentService>();
@@ -36,8 +36,11 @@ app.MapOperations(apiKey);
 
 app.Run();
 
-void ConfigurePlatformClient(HttpClient http)
-{
-    http.BaseAddress = platform.BaseAddress;
-    http.Timeout = TimeSpan.FromSeconds(10);
-}
+IHttpClientBuilder AddPlatformClient(string name) => builder.Services
+    .AddHttpClient(name, http =>
+    {
+        http.BaseAddress = platform.BaseAddress;
+        http.Timeout = TimeSpan.FromSeconds(10);
+    })
+    // A redirect would carry the secret, the QR token and the customer's reference to another address.
+    .UseSocketsHttpHandler((handler, _) => handler.AllowAutoRedirect = false);

@@ -26,6 +26,18 @@ internal enum PaymentStatus
     Returned,
 }
 
+internal enum DeclineReason
+{
+    /// <summary>The customer refused.</summary>
+    Customer,
+
+    /// <summary>The bank refused, because the account has too little.</summary>
+    InsufficientFunds,
+
+    /// <summary>The bank refused, because the account has another currency.</summary>
+    CurrencyMismatch,
+}
+
 /// <summary>One scanned withdrawal, as the customer's application sees it.</summary>
 internal sealed class Payment
 {
@@ -58,6 +70,12 @@ internal sealed class Payment
 
     public PaymentStatus Status { get; private set; }
 
+    /// <summary>Set only for <see cref="PaymentStatus.Declined"/>.</summary>
+    public DeclineReason? DeclineReason { get; private set; }
+
+    /// <summary>When the bank last asked about a consent that has no answer yet.</summary>
+    public DateTimeOffset? CheckedAt { get; private set; }
+
     public Guid? HoldId { get; private set; }
 
     public Hold? Hold { get; private set; }
@@ -85,7 +103,7 @@ internal sealed class Payment
 
     public void Authorize(Hold hold) => (Status, Hold) = (PaymentStatus.Authorizing, hold);
 
-    public void Decline() => Status = PaymentStatus.Declined;
+    public void Decline(DeclineReason reason) => (Status, DeclineReason) = (PaymentStatus.Declined, reason);
 
     public void Approve() => Status = PaymentStatus.Approved;
 

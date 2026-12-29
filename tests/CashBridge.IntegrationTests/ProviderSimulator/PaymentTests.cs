@@ -1,6 +1,8 @@
 extern alias ProviderSimulator;
 
 using CashBridge.IntegrationTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using ProviderSimulator::CashBridge.Simulators.Provider.Bank;
 using ProviderSimulator::CashBridge.Simulators.Provider.Customers;
 
 namespace CashBridge.IntegrationTests.ProviderSimulator;
@@ -20,6 +22,7 @@ public sealed class PaymentTests(PostgresFixture postgres) : BankTest(postgres)
         payment.Status.ShouldBe(PaymentStatus.AwaitingConsent);
         (payment.Amount, payment.Currency).ShouldBe((50_000, "PLN"));
         (payment.OperatorName, payment.DeviceAddress).ShouldBe(("Demo Operator", "1 Test Street"));
+        payment.TransactionId.ToString().ShouldBe(CashBridge.TransactionId);
         (await GetAccountAsync(account)).Available.ShouldBe(100_000);
     }
 
@@ -45,6 +48,58 @@ public sealed class PaymentTests(PostgresFixture postgres) : BankTest(postgres)
         outcome.ErrorCode.ShouldBeNull();
         CashBridge.Requests.Where(request => request.Path.EndsWith("claim", StringComparison.Ordinal))
             .Select(request => request.IdempotencyKey).Distinct().Count().ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(409, "idempotency_request_in_progress")]
+    [InlineData(429, "too_many_requests")]
+    public async Task Claim_toldToWait_isRepeatedWithTheSameKeyAfterThatTime(int status, string code)
+    {
+        var account = await OpenAccountAsync(100_000);
+        List<DateTimeOffset> claimedAt = [];
+        CashBridge.ChangeClaimed = _ =>
+        {
+            claimedAt.Add(Clock.GetUtcNow());
+            CashBridge.OtherAnswers["claim"] = new([CashBridgeStub.Problem(status, code, 7)]);
+        };
+        CashBridge.LostAnswers["claim"] = 1;
+
+        var outcome = await PassTimeAsync(Payments.ScanAsync(account, Qr, CancellationToken));
+
+        outcome.ErrorCode.ShouldBeNull();
+        (claimedAt[1] - claimedAt[0]).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromSeconds(7));
+        CashBridge.Requests.Where(request => request.Path.EndsWith("claim", StringComparison.Ordinal))
+            .Select(request => request.IdempotencyKey).Distinct().Count().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Claim_toldToWaitTooLong_doesNotKeepTheCustomerWaiting()
+    {
+        var account = await OpenAccountAsync(100_000);
+        CashBridge.OtherAnswers["claim"] = new([CashBridgeStub.Problem(429, "too_many_requests", 60)]);
+
+        (await Payments.ScanAsync(account, Qr, CancellationToken)).ErrorCode.ShouldBe("cashbridge_unavailable");
+
+        CashBridge.CountOf("claim").ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Claim_toldToWaitAgainAndAgain_givesUp()
+    {
+        var account = await OpenAccountAsync(100_000);
+        CashBridge.OtherAnswers["claim"] = new(
+            Enumerable.Range(0, 100).Select(_ => CashBridgeStub.Problem(409, "idempotency_request_in_progress", 0)));
+
+        (await PassTimeAsync(Payments.ScanAsync(account, Qr, CancellationToken))).ErrorCode.ShouldBe("cashbridge_unavailable");
+    }
+
+    [Fact]
+    public async Task TooManyWrongCodes_scanned_showsTheReasonAtOnce()
+    {
+        var account = await OpenAccountAsync(100_000);
+        CashBridge.OtherAnswers["claim"] = new([CashBridgeStub.Problem(429, "too_many_failed_claims", 5)]);
+
+        (await Payments.ScanAsync(account, Qr, CancellationToken)).ErrorCode.ShouldBe("too_many_failed_claims");
     }
 
     [Theory]
@@ -129,6 +184,7 @@ public sealed class PaymentTests(PostgresFixture postgres) : BankTest(postgres)
         var outcome = await Payments.ApproveAsync(payment, Pin, CancellationToken);
 
         outcome.ErrorCode.ShouldBe("insufficient_funds");
+        (await GetStoredAsync(payment)).DeclineReason.ShouldBe(DeclineReason.InsufficientFunds);
         CashBridge.Status.ShouldBe("Declined");
         (await GetAccountAsync(account)).Holds.ShouldBeEmpty();
     }
@@ -140,6 +196,7 @@ public sealed class PaymentTests(PostgresFixture postgres) : BankTest(postgres)
         var payment = await ScanAsync(account);
 
         (await Payments.ApproveAsync(payment, Pin, CancellationToken)).ErrorCode.ShouldBe("currency_mismatch");
+        (await GetStoredAsync(payment)).DeclineReason.ShouldBe(DeclineReason.CurrencyMismatch);
 
         CashBridge.Status.ShouldBe("Declined");
     }
@@ -150,15 +207,38 @@ public sealed class PaymentTests(PostgresFixture postgres) : BankTest(postgres)
         var account = await OpenAccountAsync(100_000);
         var payment = await ScanAsync(account);
 
-        for (var i = 0; i < 3; i++)
-        {
-            (await Payments.ApproveAsync(payment, "0000", CancellationToken)).ErrorCode.ShouldBe("wrong_pin");
-        }
+        var unlockedAt = Clock.GetUtcNow().AddMinutes(5);
+        (await TryPinAsync("0000")).ShouldBe(("wrong_pin", 2, null));
+        (await TryPinAsync("0000")).ShouldBe(("wrong_pin", 1, null));
+        (await TryPinAsync("0000")).ShouldBe(("wrong_pin", 0, unlockedAt));
 
-        (await Payments.ApproveAsync(payment, Pin, CancellationToken)).ErrorCode.ShouldBe("pin_locked");
+        (await TryPinAsync(Pin)).ShouldBe(("pin_locked", 0, unlockedAt));
         (await GetAccountAsync(account)).Holds.ShouldBeEmpty();
         Clock.Advance(TimeSpan.FromMinutes(5));
         (await Payments.ApproveAsync(payment, Pin, CancellationToken)).ErrorCode.ShouldBe("session_expired", "the PIN works again");
+
+        async Task<(string?, int?, DateTimeOffset?)> TryPinAsync(string pin)
+        {
+            var outcome = await Payments.ApproveAsync(payment, pin, CancellationToken);
+
+            return (outcome.ErrorCode, outcome.PinAttemptsLeft, outcome.PinLockedUntil);
+        }
+    }
+
+    [Fact]
+    public async Task WrongPin_afterTheLockEnds_countsFromTheStart()
+    {
+        var account = await OpenAccountAsync(100_000);
+        var payment = await ScanAsync(account);
+        for (var i = 0; i < 3; i++)
+        {
+            await Payments.ApproveAsync(payment, "0000", CancellationToken);
+        }
+
+        Clock.Advance(TimeSpan.FromMinutes(5));
+        var outcome = await Payments.ApproveAsync(payment, "0000", CancellationToken);
+
+        (outcome.ErrorCode, outcome.PinAttemptsLeft, outcome.PinLockedUntil).ShouldBe(("wrong_pin", 2, null));
     }
 
     [Fact]
@@ -194,6 +274,7 @@ public sealed class PaymentTests(PostgresFixture postgres) : BankTest(postgres)
         var payment = await ScanAsync(account);
 
         (await Payments.DeclineAsync(payment, CancellationToken)).Payment!.Status.ShouldBe(PaymentStatus.Declined);
+        (await GetStoredAsync(payment)).DeclineReason.ShouldBe(DeclineReason.Customer);
 
         CashBridge.Status.ShouldBe("Declined");
         (await Payments.ApproveAsync(payment, Pin, CancellationToken)).ErrorCode.ShouldBe("payment_closed");
@@ -246,6 +327,46 @@ public sealed class PaymentTests(PostgresFixture postgres) : BankTest(postgres)
         CashBridge.Requests.Where(request => request.Path.EndsWith("authorize", StringComparison.Ordinal))
             .Select(request => request.IdempotencyKey).Distinct().Count().ShouldBe(1);
         (await GetAccountAsync(account)).Holds.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ManyConsentsWithoutAnswer_repeated_doNotBlockNewerOnes()
+    {
+        var account = await OpenAccountAsync(2_000_000);
+        await using (var db = await OpenDbAsync())
+        {
+            var owner = await db.Accounts.SingleAsync(row => row.Id == account, CancellationToken);
+            for (var i = 0; i < 20; i++)
+            {
+                var stuck = Payment.Scanned(
+                    account, Guid.CreateVersion7(), 100, "PLN", "Operator", "Address", Clock.GetUtcNow().AddMinutes(1), Clock.GetUtcNow());
+                stuck.Authorize(Hold.Place(owner, 100, Clock.GetUtcNow()));
+                db.Add(stuck);
+            }
+
+            await db.SaveChangesAsync(CancellationToken);
+        }
+
+        Clock.Advance(TimeSpan.FromSeconds(1));
+        var payment = await ScanAsync(account);
+        CashBridge.LostAnswers["authorize"] = 1;
+        CashBridge.LostAnswers[CashBridge.TransactionId] = 1;
+        await Payments.ApproveAsync(payment, Pin, CancellationToken);
+
+        Clock.Advance(TimeSpan.FromSeconds(1));
+        await Payments.SettlePendingAsync(CancellationToken);
+        await Payments.SettlePendingAsync(CancellationToken);
+
+        (await GetStoredAsync(payment)).Status.ShouldBe(PaymentStatus.Approved);
+    }
+
+    [Fact]
+    public async Task CashBridge_redirects_isNeverFollowedWithTheSecret()
+    {
+        await ScanAsync(await OpenAccountAsync(100_000));
+
+        RealHandlers.Count.ShouldBe(2, "one client for tokens and one for the Partner API");
+        RealHandlers.Values.ShouldAllBe(handler => handler is SocketsHttpHandler && !((SocketsHttpHandler)handler).AllowAutoRedirect);
     }
 
     [Fact]
@@ -311,6 +432,19 @@ public sealed class PaymentTests(PostgresFixture postgres) : BankTest(postgres)
         string[] secrets = [CashBridgeStub.Token, customerRef, CashBridgeStub.ClientSecret, "test-access-token", ApiKey];
         Logs.Messages.ShouldNotBeEmpty();
         Logs.Messages.Where(message => secrets.Any(secret => message.Contains(secret, StringComparison.Ordinal))).ShouldBeEmpty();
+    }
+
+    private async Task<PaymentView> GetStoredAsync(Guid payment) => (await Payments.GetPaymentAsync(payment, CancellationToken))!;
+
+    private async Task<T> PassTimeAsync<T>(Task<T> work)
+    {
+        while (!work.IsCompleted)
+        {
+            Clock.Advance(TimeSpan.FromMilliseconds(500));
+            await Task.Delay(5, CancellationToken);
+        }
+
+        return await work;
     }
 
     private async Task<Guid> ScanAsync(Guid account) => (await Payments.ScanAsync(account, Qr, CancellationToken)).Payment!.Id;

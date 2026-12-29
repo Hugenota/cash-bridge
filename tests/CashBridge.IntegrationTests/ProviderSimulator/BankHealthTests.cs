@@ -3,6 +3,7 @@ extern alias ProviderSimulator;
 using System.Net;
 using System.Net.Sockets;
 using CashBridge.IntegrationTests.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -52,6 +53,26 @@ public sealed class BankHealthTests(PostgresFixture postgres) : BankTest(postgre
 
         accounts.Select(account => account.Currency).ShouldBe(["PLN", "EUR"], ignoreOrder: true);
         accounts.ShouldAllBe(account => account.Available >= 50_000);
+    }
+
+    [Theory]
+    [InlineData("Production", "http://api.cashbridge.test", false)]
+    [InlineData("Production", "https://api.cashbridge.test", true)]
+    [InlineData("Production", "ftp://api.cashbridge.test", false)]
+    [InlineData("Development", "http://api.cashbridge.test", true)]
+    [InlineData("Development", "api.cashbridge.test", false)]
+    public async Task CashBridgeAddress_checkedAtStart_mustBeHttpsOutsideDevelopment(string environment, string address, bool accepted)
+    {
+        await using var bank = Bank.WithWebHostBuilder(
+            host => host.UseEnvironment(environment).UseSetting("CashBridge:BaseAddress", address));
+
+        var start = Record.Exception(() => bank.Services);
+
+        (start is null).ShouldBe(accepted, start?.Message);
+        if (!accepted)
+        {
+            start.ShouldBeOfType<InvalidOperationException>().Message.ShouldContain("CashBridge:BaseAddress");
+        }
     }
 
     private sealed class FrozenDatabase(DbContextOptions<BankDbContext> options) : IDbContextFactory<BankDbContext>

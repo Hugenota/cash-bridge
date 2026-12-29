@@ -1,5 +1,6 @@
 extern alias ProviderSimulator;
 
+using System.Collections.Concurrent;
 using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -34,6 +35,9 @@ public abstract class BankTest(PostgresFixture postgres) : IAsyncLifetime
 
     private protected CashBridgeStub CashBridge { get; } = new();
 
+    /// <summary>The handlers that the bank would use without the stub.</summary>
+    private protected ConcurrentDictionary<string, HttpMessageHandler> RealHandlers { get; } = new();
+
     private protected WebApplicationFactory<ProviderSimulator::Program> Bank { get; private set; } = null!;
 
     private protected PaymentService Payments => Bank.Services.GetRequiredService<PaymentService>();
@@ -58,7 +62,11 @@ public abstract class BankTest(PostgresFixture postgres) : IAsyncLifetime
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(Clock);
                 services.ConfigureAll<HttpClientFactoryOptions>(options =>
-                    options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = CashBridge));
+                    options.HttpMessageHandlerBuilderActions.Add(builder =>
+                    {
+                        RealHandlers[builder.Name!] = builder.PrimaryHandler;
+                        builder.PrimaryHandler = CashBridge;
+                    }));
             });
         });
     }

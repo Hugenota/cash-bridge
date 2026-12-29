@@ -28,10 +28,14 @@ internal sealed record ClaimedSession(
 }
 
 /// <summary>Calls the Partner API of CashBridge. No method throws when CashBridge does not answer.</summary>
-internal sealed partial class PartnerApiClient(IHttpClientFactory httpClients, ILogger<PartnerApiClient> logger)
+internal sealed partial class PartnerApiClient(IHttpClientFactory httpClients, TimeProvider clock, ILogger<PartnerApiClient> logger)
 {
     public const string HttpClientName = "cashbridge";
-    private const int ClaimAttempts = 3;
+    private const int LostClaims = 3;
+    private static readonly TimeSpan ShortestWait = TimeSpan.FromSeconds(1);
+
+    /// <summary>The customer looks at the screen during all of it.</summary>
+    private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(30);
 
     /// <summary>Returns a complete withdrawal session, or the reason of the refusal.</summary>
     public async Task<(ClaimedSession? Session, string? Error)> ClaimAsync(
@@ -39,29 +43,51 @@ internal sealed partial class PartnerApiClient(IHttpClientFactory httpClients, I
     {
         // A token works once, so a repeated request must carry the same key to receive the lost answer.
         var key = Guid.CreateVersion7();
-        for (var attempt = 1; attempt <= ClaimAttempts; attempt++)
+        var waited = TimeSpan.Zero;
+        for (var lost = 0; lost < LostClaims;)
         {
-            var (status, body) = await SendAsync(
+            var (status, body, retryAfter) = await SendAsync(
                 HttpMethod.Post, "v1/partner/sessions/claim", key, new { token, customerRef }, cancellationToken);
             if (status is >= 200 and < 300 && Read<ClaimedSession>(body) is { } session)
             {
                 return session.IsCompleteWithdrawal() ? (session, null) : (null, "session_not_supported");
             }
 
-            if (status is >= 400 and < 500 && Read<Problem>(body)?.Code is { } code)
+            var code = Read<Problem>(body)?.Code;
+            if (IsWorthWaiting(status, code))
+            {
+                var wait = retryAfter > ShortestWait ? retryAfter.Value : ShortestWait;
+                waited += wait;
+                if (waited > LongestWait)
+                {
+                    break;
+                }
+
+                await Task.Delay(wait, clock, cancellationToken);
+            }
+            else if (status is >= 400 and < 500 && code is not null)
             {
                 return (null, code);
+            }
+            else
+            {
+                lost++;
             }
         }
 
         return (null, "cashbridge_unavailable");
     }
 
+    /// <summary>The first attempt is still running, or there were too many requests. Neither says anything about the QR code.</summary>
+    private static bool IsWorthWaiting(int? status, string? code) =>
+        code == "idempotency_request_in_progress"
+        || (status == StatusCodes.Status429TooManyRequests && code != "too_many_failed_claims");
+
     /// <summary>Returns true only when CashBridge accepted the consent. False does not mean that it was refused.</summary>
     public async Task<bool> AuthorizeAsync(
         Guid transactionId, Guid idempotencyKey, Guid hold, AmountDto amount, CancellationToken cancellationToken)
     {
-        var (status, _) = await SendAsync(
+        var (status, _, _) = await SendAsync(
             HttpMethod.Post,
             $"v1/partner/transactions/{transactionId}/authorize",
             idempotencyKey,
@@ -77,13 +103,13 @@ internal sealed partial class PartnerApiClient(IHttpClientFactory httpClients, I
     /// <summary>Returns null when the state is not known.</summary>
     public async Task<string?> GetStatusAsync(Guid transactionId, CancellationToken cancellationToken)
     {
-        var (status, body) = await SendAsync(
+        var (status, body, _) = await SendAsync(
             HttpMethod.Get, $"v1/partner/transactions/{transactionId}", null, null, cancellationToken);
 
         return status == 200 ? Read<Transaction>(body)?.Status : null;
     }
 
-    private async Task<(int? Status, byte[] Body)> SendAsync(
+    private async Task<(int? Status, byte[] Body, TimeSpan? RetryAfter)> SendAsync(
         HttpMethod method, string path, Guid? idempotencyKey, object? body, CancellationToken cancellationToken)
     {
         try
@@ -102,14 +128,17 @@ internal sealed partial class PartnerApiClient(IHttpClientFactory httpClients, I
                 LogRefusal(method, path, (int)response.StatusCode);
             }
 
-            return ((int)response.StatusCode, await response.Content.ReadAsByteArrayAsync(cancellationToken));
+            return (
+                (int)response.StatusCode,
+                await response.Content.ReadAsByteArrayAsync(cancellationToken),
+                response.Headers.RetryAfter?.Delta);
         }
         catch (Exception exception) when (
             exception is HttpRequestException or OperationCanceledException or JsonException && !cancellationToken.IsCancellationRequested)
         {
             LogNoAnswer(exception, method, path);
 
-            return (null, []);
+            return (null, [], null);
         }
     }
 
