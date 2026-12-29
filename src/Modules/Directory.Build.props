@@ -1,0 +1,11 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- Shared by every module, so a module project file lists only its own dependencies. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../CashBridge.SharedKernel/CashBridge.SharedKernel.csproj" />
+    <InternalsVisibleTo Include="CashBridge.UnitTests" />
+    <InternalsVisibleTo Include="CashBridge.IntegrationTests" />
+  </ItemGroup>
+</Project>

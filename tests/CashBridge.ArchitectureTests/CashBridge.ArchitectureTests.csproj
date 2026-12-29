@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="NetArchTest.eNhancedEdition" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The wildcard puts every new module under the rules without editing this file. -->
+    <ProjectReference Include="..\..\src\Modules\*\*.csproj" />
+    <ProjectReference Include="..\..\src\CashBridge.Api\CashBridge.Api.csproj" />
+    <!-- Not used by code: restored together with this project, so their dependency graphs are always current. -->
+    <ProjectReference Include="..\..\src\CashBridge.BackOffice\CashBridge.BackOffice.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\simulators\*\*.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
