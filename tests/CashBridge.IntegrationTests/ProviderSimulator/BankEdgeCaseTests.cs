@@ -6,6 +6,9 @@ using System.Text;
 using System.Text.Json.Nodes;
 using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using ProviderSimulator::CashBridge.Simulators.Provider.Customers;
 
 namespace CashBridge.IntegrationTests.ProviderSimulator;
 
@@ -13,6 +16,78 @@ namespace CashBridge.IntegrationTests.ProviderSimulator;
 public sealed class BankEdgeCaseTests(PostgresFixture postgres) : BankTest(postgres)
 {
     private static readonly string Qr = QrPrefix + CashBridgeStub.Token;
+
+    [Fact]
+    public async Task Claim_lostThenBusyThenLimited_endsInPaymentWithOneKey()
+    {
+        var account = await OpenAccountAsync(100_000);
+        CashBridge.LostAnswers["claim"] = 1;
+        CashBridge.ChangeClaimed = _ => CashBridge.OtherAnswers["claim"] = new(
+        [
+            CashBridgeStub.Problem(409, "idempotency_request_in_progress", 5),
+            CashBridgeStub.Problem(429, "too_many_requests", 10),
+            CashBridgeStub.Problem(409, "idempotency_request_in_progress"),
+        ]);
+        var started = Clock.GetUtcNow();
+
+        var outcome = await PassTimeAsync(Payments.ScanAsync(account, Qr, CancellationToken));
+
+        outcome.ErrorCode.ShouldBeNull();
+        outcome.Payment!.Status.ShouldBe(PaymentStatus.AwaitingConsent);
+        (Clock.GetUtcNow() - started).ShouldBeGreaterThanOrEqualTo(TimeSpan.FromSeconds(16));
+        var claims = CashBridge.Requests.Where(request => request.Path.EndsWith("claim", StringComparison.Ordinal)).ToList();
+        claims.Count.ShouldBe(5);
+        claims.Select(request => request.IdempotencyKey).Distinct().Count().ShouldBe(1);
+    }
+
+    // RFC 9110 allows both forms, and a proxy in front of CashBridge may choose the second one.
+    [Fact]
+    public async Task Claim_toldToWaitUntilADate_isRepeated()
+    {
+        var account = await OpenAccountAsync(100_000);
+        var busy = CashBridgeStub.Problem(429, "too_many_requests");
+        busy.Headers.RetryAfter = new RetryConditionHeaderValue(Clock.GetUtcNow().AddSeconds(5));
+        CashBridge.OtherAnswers["claim"] = new([busy]);
+
+        (await PassTimeAsync(Payments.ScanAsync(account, Qr, CancellationToken))).ErrorCode.ShouldBeNull();
+
+        CashBridge.CountOf("claim").ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData("/v1/operations/{0}")]
+    [InlineData("/V1/Operations/{0}")]
+    [InlineData("/v1/operations/{0}/")]
+    [InlineData("/v1/%6Fperations/{0}")]
+    public async Task Operation_addressWrittenDifferently_stillNeedsTheKey(string path)
+    {
+        using var client = Bank.CreateClient();
+        var address = new Uri(string.Format(null, path, Guid.CreateVersion7()), UriKind.Relative);
+
+        using var read = await client.GetAsync(address, CancellationToken);
+        using var written = await client.PutAsync(address, null, CancellationToken);
+
+        read.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        written.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task DatabaseOfThePreviousVersion_upgraded_keepsPayments()
+    {
+        var account = await OpenAccountAsync(100_000);
+        var payment = (await Payments.ScanAsync(account, Qr, CancellationToken)).Payment!.Id;
+        await Payments.DeclineAsync(payment, CancellationToken);
+        await using (var db = await OpenDbAsync())
+        {
+            await db.GetService<IMigrator>().MigrateAsync("InitialBank", CancellationToken);
+            await db.Database.MigrateAsync(CancellationToken);
+        }
+
+        var upgraded = (await Payments.GetPaymentAsync(payment, CancellationToken))!;
+
+        (upgraded.Status, upgraded.DeclineReason, upgraded.Amount).ShouldBe((PaymentStatus.Declined, null, 50_000));
+        await Payments.SettlePendingAsync(CancellationToken);
+    }
 
     [Fact]
     public async Task OperationId_usedForTwoAccountsAtOnce_creditsOnlyOne()
@@ -146,6 +221,17 @@ public sealed class BankEdgeCaseTests(PostgresFixture postgres) : BankTest(postg
         await Payments.ApproveAsync(payment.Id, Pin, CancellationToken);
 
         return (await GetAccountAsync(account)).Holds.Single().Id;
+    }
+
+    private async Task<PaymentOutcome> PassTimeAsync(Task<PaymentOutcome> work)
+    {
+        while (!work.IsCompleted)
+        {
+            Clock.Advance(TimeSpan.FromMilliseconds(500));
+            await Task.Delay(5, CancellationToken);
+        }
+
+        return await work;
     }
 
     private Task<HttpStatusCode> CreditAsync(Guid id, Guid account, long amount) => PutAsync(id, new JsonObject
