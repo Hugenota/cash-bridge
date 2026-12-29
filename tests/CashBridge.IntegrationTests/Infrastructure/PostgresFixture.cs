@@ -9,7 +9,11 @@ public sealed class PostgresFixture : IAsyncLifetime
 {
     public const string Image = "postgres:18";
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(Image).Build();
+    // Tests of competing requests leave up to 100 idle connections in the pool of the shared database. That is also
+    // the default limit of the server, so tests with a database of their own could not connect.
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(Image)
+        .WithCommand("-c", "max_connections=300")
+        .Build();
 
     public string ConnectionString => _container.GetConnectionString();
 
