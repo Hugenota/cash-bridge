@@ -8,9 +8,11 @@ CREATE ROLE provider_simulator LOGIN PASSWORD :'app_password';
 CREATE ROLE device_simulator LOGIN PASSWORD :'app_password';
 
 CREATE DATABASE cashbridge OWNER cashbridge;
-CREATE DATABASE provider_simulator OWNER provider_simulator;
-CREATE DATABASE device_simulator OWNER device_simulator;
-
 REVOKE CONNECT ON DATABASE cashbridge FROM PUBLIC;
+
+CREATE DATABASE provider_simulator OWNER provider_simulator;
 REVOKE CONNECT ON DATABASE provider_simulator FROM PUBLIC;
+
+-- Keep this database last: the compose health check uses it as proof that the script finished.
+CREATE DATABASE device_simulator OWNER device_simulator;
 REVOKE CONNECT ON DATABASE device_simulator FROM PUBLIC;
