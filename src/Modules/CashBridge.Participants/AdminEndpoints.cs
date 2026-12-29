@@ -32,7 +32,11 @@ internal static class AdminEndpoints
     private static async Task<IResult> SetActiveAsync(
         Guid id, bool active, ClaimsPrincipal user, ParticipantsDbContext context, TimeProvider clock, CancellationToken cancellationToken)
     {
-        if (await context.Participants.FindAsync([new ParticipantId(id)], cancellationToken) is not { } participant)
+        // The lock on the row makes requests sent together wait, so only the first one changes and records anything.
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (await context.Participants
+            .FromSql($"SELECT * FROM participants.participants WHERE id = {id} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken) is not { } participant)
         {
             return new Error("participant_not_found", "There is no such participant.").ToProblem(StatusCodes.Status404NotFound);
         }
@@ -42,6 +46,7 @@ internal static class AdminEndpoints
             context.Add(new AdminAction(
                 clock.GetUtcNow(), user.FindFirstValue(Claims.Name)!, active ? "participant.activated" : "participant.suspended", id.ToString()));
             await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
 
         return TypedResults.NoContent();

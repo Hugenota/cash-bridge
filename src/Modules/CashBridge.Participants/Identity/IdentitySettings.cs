@@ -19,6 +19,8 @@ internal enum StaffRole
 /// </summary>
 internal sealed class IdentitySettings
 {
+    /// <summary>The database keeps at most so many characters.</summary>
+    private const int MaxNameLength = 100;
     private const int MinSecretLength = 32;
     private const int MinPasswordLength = 12;
     private const int MinSigningKeyBits = 2048;
@@ -73,7 +75,7 @@ internal sealed class IdentitySettings
     public static IdentitySettings Read(IConfiguration configuration, bool development) => new(configuration, development);
 
     private UserSettings ReadUser(IConfigurationSection section) => new(
-        section.Key,
+        section.Key.Length <= MaxNameLength ? section.Key : throw Invalid(section.Path, $"is longer than {MaxNameLength} characters"),
         Secret($"{section.Path}:Password", MinPasswordLength),
         Choice<StaffRole>($"{section.Path}:Role"));
 
@@ -84,13 +86,13 @@ internal sealed class IdentitySettings
             throw Invalid(section.Path, "must end with the identifier of the participant");
         }
 
-        var clientId = section["ClientId"];
-
         return new ParticipantSettings(
             new ParticipantId(id),
             Text($"{section.Path}:Name"),
             Choice<ParticipantType>($"{section.Path}:Type"),
-            clientId is null ? null : new ClientSettings(clientId, Secret($"{section.Path}:ClientSecret", MinSecretLength)));
+            section["ClientId"] is null
+                ? null
+                : new ClientSettings(Text($"{section.Path}:ClientId"), Secret($"{section.Path}:ClientSecret", MinSecretLength)));
     }
 
     private Uri Address(string name) =>
@@ -100,7 +102,9 @@ internal sealed class IdentitySettings
             : throw Invalid(name, "must be an absolute https address (http only in Development)");
 
     private string Text(string name) =>
-        string.IsNullOrWhiteSpace(_configuration[name]) ? throw Invalid(name, "is missing") : _configuration[name]!;
+        _configuration[name] is { Length: <= MaxNameLength } text && !string.IsNullOrWhiteSpace(text)
+            ? text
+            : throw Invalid(name, $"is missing or longer than {MaxNameLength} characters");
 
     private string Secret(string name, int minLength) =>
         _configuration[name] is { } secret && secret.Trim().Length >= minLength

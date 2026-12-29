@@ -104,8 +104,9 @@ internal static class IdentityServices
                     .RegisterScopes(AccessScopes.PartnerTransactions, AccessScopes.DeviceOperate, AccessScopes.Admin)
                     .SetAccessTokenLifetime(TimeSpan.FromMinutes(10))
                     .SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(1))
-                    // As long as a working day. Every use reads the role again.
+                    // As long as a working day, counted from signing in. Every use reads the role again.
                     .SetRefreshTokenLifetime(TimeSpan.FromHours(8))
+                    .DisableSlidingRefreshTokenExpiration()
                     .Configure(server => server.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain))
                     // Without keys in the configuration, which only Development allows, tokens end with the process.
                     .AddSigningKey(settings.SigningKey ?? new RsaSecurityKey(RSA.Create(2048)))
@@ -123,7 +124,10 @@ internal static class IdentityServices
             .AddValidation(options =>
             {
                 options.UseLocalServer();
-                options.UseAspNetCore();
+                // Only the header may carry a token. An address ends up in the logs of every server on the way.
+                options.UseAspNetCore()
+                    .DisableAccessTokenExtractionFromQueryString()
+                    .DisableAccessTokenExtractionFromBodyForm();
                 options.AddAudiences(Audience)
                     // Asks the database about every token, so a revoked one stops working at once.
                     .EnableTokenEntryValidation()

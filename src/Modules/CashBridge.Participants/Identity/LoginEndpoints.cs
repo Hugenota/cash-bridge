@@ -52,8 +52,13 @@ internal static class LoginEndpoints
         return TypedResults.SignIn(PrincipalOf(user), new() { RedirectUri = returnUrl }, IdentityServices.LoginScheme);
     }
 
-    // The page is only a step of the authorization, so it never sends the browser anywhere else.
-    private static bool IsAllowed(string returnUrl) => returnUrl.StartsWith("/connect/authorize?", StringComparison.Ordinal);
+    /// <summary>
+    /// The page is only a step of the authorization, so it never sends the browser anywhere else. The authorization endpoint
+    /// encodes its parameters, so any other character means a forged address, which could not be sent in a header anyway.
+    /// </summary>
+    private static bool IsAllowed(string returnUrl) =>
+        returnUrl.StartsWith("/connect/authorize?", StringComparison.Ordinal)
+        && returnUrl.All(character => character is > ' ' and <= '~');
 
     private static ClaimsPrincipal PrincipalOf(IdentityUser<Guid> user) => new(new ClaimsIdentity(
         [new Claim(Claims.Subject, user.Id.ToString()), new Claim(SecurityStamp, user.SecurityStamp!)], IdentityServices.LoginScheme));
