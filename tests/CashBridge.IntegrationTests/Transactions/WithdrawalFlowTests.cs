@@ -7,6 +7,7 @@ using CashBridge.Transactions.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace CashBridge.IntegrationTests.Transactions;
 
@@ -206,6 +207,26 @@ public sealed class WithdrawalFlowTests(PostgresFixture postgres) : Transactions
         (await StatusAsync(id)).ShouldBe("Authorized");
         (await HistoryAsync(id))[^1].Name.ShouldBe("contradictory_result");
         BankServer.Movements.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("UPDATE devices.dispense_results SET dispensed_minor_units = 0")]
+    [InlineData("DELETE FROM devices.dispense_results")]
+    [InlineData("TRUNCATE devices.dispense_results")]
+    public async Task SignedResult_stored_cannotBeChanged(string sql)
+    {
+        var (id, _) = await AuthorizedAsync();
+        await SettleAsync();
+        var order = await OrderOfAsync(id);
+        await ClaimCommandAsync(order);
+        await ReportStatusAsync(order, 50_000);
+        await using var connection = await Postgres.OpenConnectionAsync(CancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+
+        (await Should.ThrowAsync<PostgresException>(() => command.ExecuteNonQueryAsync(CancellationToken)))
+            .MessageText.ShouldContain("append-only");
+
+        (await ProofsAsync(order)).ShouldBe([(50_000, true)]);
     }
 
     private async Task<(Guid Transaction, Guid Session)> AuthorizedAsync()
