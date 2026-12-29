@@ -89,7 +89,7 @@ public sealed class CommandEdgeCaseTests(PostgresFixture postgres) : CommandTest
     {
         using var newKey = NewKey();
         var order = await ClaimedOrderAsync();
-        (await SendAsync(HttpMethod.Put, "/v1/device/key", new { publicKey = PublicPart(newKey) }, Token)).EnsureSuccessStatusCode();
+        (await ReplaceKeyAsync(Key, newKey, Token)).EnsureSuccessStatusCode();
         var token = await DeviceTokenAsync(Device, newKey);
 
         using var old = await ReportAsync(order.CommandId, Entry(order), Key, token);
