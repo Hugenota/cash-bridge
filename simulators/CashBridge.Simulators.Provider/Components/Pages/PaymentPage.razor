@@ -39,6 +39,7 @@
         <p class="secondary">@Texts["Pin_Demo"]</p>
       </div>
       <div class="actions">
+        <div class="secondary time-left">@Texts["Payment_TimeLeft"] <Countdown Until="_payment.ExpiresAt" OnFinished="LoadAsync" /></div>
         <RadzenButton ButtonType="ButtonType.Submit" Text="@Texts["Pin_Confirm"]" Disabled="!CanConfirm" />
         <RadzenButton Text="@Texts["Payment_Decline"]" Variant="Variant.Outlined" Click="DeclineAsync" Disabled="_busy" />
       </div>
@@ -81,7 +82,7 @@ else if (_stage == PaymentStage.AwaitingConsent)
       <ResultBlock Icon="schedule" Tone="ResultTone.Info" Heading="@Texts["Result_Confirming"]">
         <strong class="amount"><MoneyDisplay MinorUnits="_payment.Amount" Currency="@_payment.Currency" /></strong>
         <p>@Texts["Result_ConfirmingText"]</p>
-        @if (HasLasted(TimeSpan.FromSeconds(30)))
+        @if (TakesLong)
         {
           <p>@Texts["Result_ConfirmingLong"]</p>
         }
@@ -91,7 +92,7 @@ else if (_stage == PaymentStage.AwaitingConsent)
       <ResultBlock Icon="payments" Tone="ResultTone.Info" Heading="@Texts["Result_TakeCash"]">
         <strong class="amount"><MoneyDisplay MinorUnits="_payment.Amount" Currency="@_payment.Currency" /></strong>
         <p>@Texts["Result_TakeCashText"]</p>
-        @if (HasLasted(TimeSpan.FromMinutes(2)))
+        @if (TakesLong)
         {
           <p>@Texts["Result_TakeCashLong"]</p>
         }
@@ -138,9 +139,10 @@ else if (_stage == PaymentStage.AwaitingConsent)
       </ResultBlock>
       break;
   }
-  @if (_stage is PaymentStage.PaidOut or PaymentStage.PartlyPaidOut or PaymentStage.Released)
+  @if (_stage is PaymentStage.PaidOut or PaymentStage.PartlyPaidOut or PaymentStage.Released || TakesLong)
   {
-    <p class="secondary number">@Texts["Payment_Number"] <span>@_payment.TransactionId</span></p>
+    var number = _payment.TransactionId.ToString();
+    <p class="secondary number">@Texts["Payment_Number"] <span><strong>@number[..ShortNumberLength]</strong>@number[ShortNumberLength..]</span></p>
   }
 </div>
 
@@ -157,6 +159,9 @@ else if (_stage == PaymentStage.AwaitingConsent)
 
 @code {
   private const int PinLength = 4;
+
+  /// <summary>The ATM shows only this part of the transaction number.</summary>
+  private const int ShortNumberLength = 13;
 
   private PaymentView? _payment;
   private PaymentStage _stage;
@@ -216,13 +221,20 @@ else if (_stage == PaymentStage.AwaitingConsent)
     (_payment, _stage) = (payment, payment.GetStage(now));
   }
 
-  // The bank does not say when the state began. After a reload the end of the time for consent still proves that the
-  // customer has waited long enough.
-  private bool HasLasted(TimeSpan time)
+  /// <summary>
+  /// Waiting for CashBridge or for the ATM lasts longer than usual, so the customer needs advice and the number.
+  /// The bank does not say when the state began. After a reload the end of the time for consent still proves that the
+  /// customer has waited long enough.
+  /// </summary>
+  private bool TakesLong
   {
-    var now = Clock.GetUtcNow();
+    get
+    {
+      var limit = _payment!.Status == PaymentStatus.Authorizing ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(2);
+      var now = Clock.GetUtcNow();
 
-    return now - _statusSince >= time || now - _payment!.ExpiresAt >= time;
+      return _stage == PaymentStage.InProgress && (now - _statusSince >= limit || now - _payment.ExpiresAt >= limit);
+    }
   }
 
   private async Task ApproveAsync()

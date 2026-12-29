@@ -38,6 +38,7 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
         See("1 Test Street");
         See("Demo Operator");
         See("Demo PIN: 1234");
+        See("Time left: 2:00");
         Screen.Find("header a.back-link").GetAttribute("href")!.ShouldNotContain("step=pin");
     }
 
@@ -68,6 +69,7 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
 
         See("Your PIN is locked for another 5:00. Nothing was taken. When it unlocks, start again at the ATM.");
         Screen.FindAll("main form").ShouldBeEmpty();
+        TextOf("main").ShouldNotContain("Time left");
         Screen.FindAll("main button").Select(button => button.TextContent.Trim()).ShouldBe(["Decline"]);
     }
 
@@ -83,9 +85,11 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
         Path.ShouldNotContain("step=pin");
         Screen.Markup.ShouldNotContain("paid out");
         Screen.Markup.ShouldNotContain("do not try again");
+        Screen.Markup.ShouldNotContain("Transaction number");
 
         Wait(TimeSpan.FromMinutes(2) + Refresh);
         await SeeLaterAsync("If the ATM did not pay out, do not try again. We are checking the result and the amount stays on hold.");
+        See($"Transaction number: {CashBridge.TransactionId}");
     }
 
     [Fact]
@@ -99,6 +103,8 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
         await SeeLaterAsync("Cash paid out");
         See("The amount was taken from your account.");
         See(CashBridge.TransactionId);
+        // The ATM shows only this part, so the customer can compare both.
+        TextOf(".number strong").ShouldBe(CashBridge.TransactionId[..13]);
     }
 
     [Fact]
@@ -146,6 +152,7 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
 
         Wait(TimeSpan.FromSeconds(33));
         await SeeLaterAsync("This is taking longer than usual. You can close the app, the result will be in your history.");
+        See($"Transaction number: {CashBridge.TransactionId}");
     }
 
     [Fact]
