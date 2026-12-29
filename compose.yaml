@@ -1,0 +1,89 @@
+name: cashbridge
+
+# Default: only the dependencies, for running the applications from the IDE.
+# With "--profile full" the applications run in containers as well.
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 images keep data in a versioned subdirectory,
+      # so the volume is mounted one level above the old .../data path.
+      - postgres-data:/var/lib/postgresql
+      - ./infra/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # -h forces TCP: during initialization the server listens on a socket only,
+      # so the service is not reported healthy before the init scripts finish.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.5
+    environment:
+      # Acceptable only because the ports below are bound to the loopback interface.
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-18888}:18888"
+      - "127.0.0.1:${OTLP_GRPC_PORT:-4317}:18889"
+      - "127.0.0.1:${OTLP_HTTP_PORT:-4318}:18890"
+    restart: unless-stopped
+
+  # Host ports match launchSettings.json, so an address does not depend on how the application was started.
+  api:
+    profiles: [full]
+    build:
+      context: .
+      target: api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__CashBridge: Host=postgres;Database=cashbridge;Username=cashbridge;Password=${APP_DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5100:8080"
+    restart: unless-stopped
+
+  backoffice:
+    profiles: [full]
+    build:
+      context: .
+      target: backoffice
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    ports:
+      - "127.0.0.1:5200:8080"
+    restart: unless-stopped
+
+  provider-simulator:
+    profiles: [full]
+    build:
+      context: .
+      target: provider-simulator
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    ports:
+      - "127.0.0.1:5300:8080"
+    restart: unless-stopped
+
+  device-simulator:
+    profiles: [full]
+    build:
+      context: .
+      target: device-simulator
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    ports:
+      - "127.0.0.1:5400:8080"
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

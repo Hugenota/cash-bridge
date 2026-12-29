@@ -16,6 +16,20 @@ dotnet test --filter "Category!=Integration"   # without Docker
 
 ## Run
 
+Requires Docker with Compose v2. Everything in containers:
+
+```bash
+cp .env.example .env        # then set your own passwords
+docker compose --profile full up --build
+```
+
+For development, start only PostgreSQL and the Aspire Dashboard (http://localhost:18888), and run the applications from the IDE or the command line. An application cannot run both ways at the same time, because the addresses are the same.
+
+```bash
+docker compose up -d --wait
+dotnet user-secrets set "ConnectionStrings:CashBridge" "Host=localhost;Database=cashbridge;Username=cashbridge;Password=<APP_DB_PASSWORD>" --project src/CashBridge.Api
+```
+
 | Application | Command | Address |
 |---|---|---|
 | API | `dotnet run --project src/CashBridge.Api` | http://localhost:5100 |

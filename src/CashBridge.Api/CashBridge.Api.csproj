@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>cashbridge-api</UserSecretsId>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\CashBridge.SharedKernel\CashBridge.SharedKernel.csproj" />
     <ProjectReference Include="..\Modules\CashBridge.Participants\CashBridge.Participants.csproj" />
