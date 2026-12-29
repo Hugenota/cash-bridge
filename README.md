@@ -39,6 +39,19 @@ dotnet user-secrets set "ConnectionStrings:CashBridge" "Host=localhost;Database=
 
 Each application exposes `/health/live` and `/health/ready`.
 
+The API needs its database: it applies migrations at startup and stops with an error when the database is missing.
+
+## Database migrations
+
+Every module has its own schema and its own migrations. After changing the model of a module, create a migration:
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <Name> --project src/Modules/CashBridge.Transactions --startup-project src/CashBridge.Api --context TransactionsDbContext
+```
+
+Then change the generated class from `public` to `internal`, because only `Contracts` may be public. The architecture tests check it.
+
 ## Structure
 
 The API is a modular monolith. Each project in `src/Modules` keeps its types `internal` and exposes only its `Contracts` namespace and one registration class. Simulators and the BackOffice talk to the API over HTTP and never reference a module. `tests/CashBridge.ArchitectureTests` enforces these rules.

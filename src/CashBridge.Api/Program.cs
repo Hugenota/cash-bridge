@@ -1,3 +1,4 @@
+using CashBridge.Api;
 using CashBridge.Devices;
 using CashBridge.Ledger;
 using CashBridge.Notifications;
@@ -13,7 +14,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
 {
     if (context.ProblemDetails.Status == StatusCodes.Status500InternalServerError)
