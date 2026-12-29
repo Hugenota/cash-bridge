@@ -1,4 +1,6 @@
 using CashBridge.IntegrationTests.Infrastructure;
+using CashBridge.Sessions.Contracts;
+using CashBridge.SharedKernel;
 using CashBridge.SharedKernel.Events;
 using CashBridge.SharedKernel.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -253,6 +255,41 @@ public sealed class OutboxTests(PostgresFixture postgres) : MessagingTest(postgr
     }
 
     [Fact]
+    public async Task Handler_finished_isRememberedByItsPermanentName()
+    {
+        await using var services = Start();
+        await PlaceOrderAsync(services);
+
+        await DispatchAsync(services);
+
+        (await QueryAsync<BillingContext, InboxMessage>(services, context => context.Set<InboxMessage>().SingleAsync(CancellationToken)))
+            .Handler.ShouldBe("billing.create_invoice");
+    }
+
+    [Fact]
+    public async Task Handler_withoutPermanentName_isRejectedAtStart()
+    {
+        await using var services = Start(handlers => handlers.AddIntegrationEventHandler<BillingContext, OrderPlaced, NamelessHandler>());
+
+        Should.Throw<InvalidOperationException>(() => services.GetRequiredService<OutboxDispatcher<OrdersContext>>())
+            .Message.ShouldContain(nameof(NamelessHandler));
+    }
+
+    [Fact]
+    public async Task Event_ofAnotherModule_cannotBePublished()
+    {
+        await using var services = Start();
+        await using var scope = services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<OrdersContext>();
+        context.Add(Order.PlaceWith(new SessionClaimed(
+            SessionId.New(), TransactionId.New(), DeviceId.New(), ParticipantId.New(), OperationType.Withdrawal, new Money(1, Currency.PLN), Clock.GetUtcNow())));
+
+        (await Should.ThrowAsync<InvalidOperationException>(() => context.SaveChangesAsync(CancellationToken)))
+            .Message.ShouldContain(nameof(SessionClaimed));
+        (await QueryAsync<OrdersContext, int>(services, other => other.Orders.CountAsync(CancellationToken))).ShouldBe(0);
+    }
+
+    [Fact]
     public async Task Handler_changesAggregate_publishesItsEventFromItsOwnModule()
     {
         await using var services = Start();
@@ -284,4 +321,9 @@ public sealed class OutboxTests(PostgresFixture postgres) : MessagingTest(postgr
         await using var command = new NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync(CancellationToken);
     }
+}
+
+public sealed class NamelessHandler : IIntegrationEventHandler<OrderPlaced>
+{
+    public Task HandleAsync(OrderPlaced integrationEvent, CancellationToken cancellationToken) => Task.CompletedTask;
 }

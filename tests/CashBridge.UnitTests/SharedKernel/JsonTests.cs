@@ -8,6 +8,10 @@ public sealed class JsonTests
     private static readonly TransactionId Id = TransactionId.From(Guid.Parse("0199a0b2-6c1d-7f00-8000-000000000001"));
 
     [Fact]
+    public void EmptyId_written_throws() =>
+        Should.Throw<JsonException>(() => JsonSerializer.Serialize(default(TransactionId)));
+
+    [Fact]
     public void Money_serialized_usesMinorUnitsAndCurrencyCode() =>
         JsonSerializer.Serialize(new Money(50_000, Currency.PLN)).ShouldBe("""{"minorUnits":50000,"currency":"PLN"}""");
 

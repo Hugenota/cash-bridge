@@ -30,7 +30,7 @@ internal sealed class OutboxInterceptor(TimeProvider clock) : SaveChangesInterce
             .Select(integrationEvent => new OutboxMessage
             {
                 Id = Guid.CreateVersion7(),
-                EventName = EventName.Of(integrationEvent.GetType()),
+                EventName = NameOf(integrationEvent, context),
                 Payload = EventSerializer.Serialize(integrationEvent),
                 OccurredAt = now,
                 NextAttemptAt = now,
@@ -38,5 +38,15 @@ internal sealed class OutboxInterceptor(TimeProvider clock) : SaveChangesInterce
             .ToList();
 
         context.AddRange(messages);
+    }
+
+    /// <summary>The dispatcher knows only the events of its own module, so it could never finish a foreign one.</summary>
+    private static string NameOf(IIntegrationEvent integrationEvent, DbContext context)
+    {
+        var type = integrationEvent.GetType();
+
+        return type.Assembly == context.GetType().Assembly
+            ? EventName.Of(type)
+            : throw new InvalidOperationException($"{context.GetType()} cannot publish {type}, an event of another module.");
     }
 }

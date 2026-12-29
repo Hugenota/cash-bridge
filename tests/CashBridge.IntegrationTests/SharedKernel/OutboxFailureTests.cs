@@ -140,6 +140,7 @@ public sealed class OutboxFailureTests(PostgresFixture postgres) : MessagingTest
 }
 
 /// <summary>Continues after a failed statement, as if it did not matter.</summary>
+[EventHandlerName("billing.hide_database_error")]
 public sealed class HideDatabaseError(BillingContext context) : IIntegrationEventHandler<OrderPlaced>
 {
     public async Task HandleAsync(OrderPlaced integrationEvent, CancellationToken cancellationToken)

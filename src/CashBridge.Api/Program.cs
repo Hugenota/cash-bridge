@@ -7,7 +7,6 @@ using CashBridge.Providers;
 using CashBridge.Reconciliation;
 using CashBridge.Sessions;
 using CashBridge.Settlement;
-using CashBridge.SharedKernel.Http;
 using CashBridge.SharedKernel.Idempotency;
 using CashBridge.Transactions;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -17,13 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>(
     "database", tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
-builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
-{
-    if (context.ProblemDetails.Status == StatusCodes.Status500InternalServerError)
-    {
-        context.ProblemDetails.Extensions.TryAdd(ErrorHttpExtensions.CodeKey, "internal_error");
-    }
-});
+builder.Services.AddApiErrors();
 
 builder.Services.AddParticipantsModule(builder.Configuration);
 builder.Services.AddDevicesModule(builder.Configuration);
@@ -37,7 +30,7 @@ builder.Services.AddNotificationsModule(builder.Configuration);
 
 var app = builder.Build();
 
-app.UseExceptionHandler();
+app.UseApiErrors();
 app.UseIdempotency();
 
 // Liveness only says that the process responds. Checks tagged "ready" decide about readiness.

@@ -15,5 +15,5 @@ public sealed class EntityIdJsonConverter<TId> : JsonConverter<TId>
     }
 
     public override void Write(Utf8JsonWriter writer, TId value, JsonSerializerOptions options) =>
-        writer.WriteStringValue(value.Value);
+        writer.WriteStringValue(value.Value != Guid.Empty ? value.Value : throw new JsonException("An identifier cannot be empty."));
 }

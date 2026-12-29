@@ -1,3 +1,4 @@
+using CashBridge.Sessions.Contracts;
 using CashBridge.SharedKernel.Idempotency;
 using CashBridge.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Routing;
@@ -12,7 +13,8 @@ public static class TransactionsModule
     public static IServiceCollection AddTransactionsModule(this IServiceCollection services, IConfiguration configuration) =>
         services
             .AddModuleDatabase<TransactionsDbContext>(TransactionsDbContext.Schema)
-            .AddIdempotency<TransactionsDbContext>();
+            .AddIdempotency<TransactionsDbContext>()
+            .AddIntegrationEventHandler<TransactionsDbContext, SessionClaimed, ClaimedSessions>();
 
     public static IEndpointRouteBuilder MapTransactionsEndpoints(this IEndpointRouteBuilder endpoints) => endpoints;
 }

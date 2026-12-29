@@ -119,8 +119,15 @@ public sealed class Order : AggregateRoot
 
     public static Order Place()
     {
-        var order = new Order { Id = Guid.CreateVersion7() };
-        order.Raise(new OrderPlaced(order.Id));
+        var id = Guid.CreateVersion7();
+
+        return PlaceWith(new OrderPlaced(id), id);
+    }
+
+    public static Order PlaceWith(IIntegrationEvent integrationEvent, Guid? id = null)
+    {
+        var order = new Order { Id = id ?? Guid.CreateVersion7() };
+        order.Raise(integrationEvent);
 
         return order;
     }
@@ -158,6 +165,7 @@ public sealed class BillingContext(DbContextOptions<BillingContext> options) : M
     public DbSet<Invoice> Invoices => Set<Invoice>();
 }
 
+[EventHandlerName("billing.create_invoice")]
 public sealed class CreateInvoice(BillingContext context, HandlerBehavior behavior) : IIntegrationEventHandler<OrderPlaced>
 {
     public async Task HandleAsync(OrderPlaced integrationEvent, CancellationToken cancellationToken)
@@ -169,6 +177,7 @@ public sealed class CreateInvoice(BillingContext context, HandlerBehavior behavi
 }
 
 /// <summary>Leaves saving to the infrastructure and never fails.</summary>
+[EventHandlerName("billing.create_receipt")]
 public sealed class CreateReceipt(BillingContext context) : IIntegrationEventHandler<OrderPlaced>
 {
     public Task HandleAsync(OrderPlaced integrationEvent, CancellationToken cancellationToken)
