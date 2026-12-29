@@ -1,0 +1,239 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+
+namespace CashBridge.Simulators.Device.Journal;
+
+/// <summary>
+/// The memory of the device: signed entries that are only added, each on the disk before the method returns. Whoever changes
+/// the file without the private key breaks a signature, the chain of hashes, or the signed number of the last entry.
+/// </summary>
+internal sealed class DeviceJournal : IDisposable
+{
+    private readonly SqliteConnection _connection;
+    private readonly TimeProvider _clock;
+    private readonly Lock _lock = new();
+    private byte[] _lastBytes = [];
+    private long _last;
+
+    public DeviceJournal(string file, TimeProvider clock)
+    {
+        _clock = clock;
+        _connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Pooling = false, DefaultTimeout = 1 }.ToString());
+        try
+        {
+            _connection.Open();
+            // The exclusive lock stays until the process ends: two processes with one journal could pay out twice.
+            // The highest level of synchronization makes an entry survive a power cut.
+            Execute("PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = DELETE; PRAGMA synchronous = EXTRA; BEGIN EXCLUSIVE; COMMIT;");
+            Execute(
+                """
+                CREATE TABLE IF NOT EXISTS entries (sequence INTEGER PRIMARY KEY, bytes BLOB NOT NULL, signature BLOB NOT NULL, key_id TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS head (id INTEGER PRIMARY KEY CHECK (id = 1), sequence INTEGER NOT NULL, signature BLOB NOT NULL, key_id TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS public_keys (id TEXT PRIMARY KEY, public_key BLOB NOT NULL);
+                CREATE TABLE IF NOT EXISTS answers (sequence INTEGER PRIMARY KEY, answer TEXT NOT NULL, received_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+                """);
+            VerifyAndReplay();
+        }
+        catch
+        {
+            _connection.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>The number of the first entry that cannot be trusted, or null. A broken journal takes no more entries.</summary>
+    public long? BrokenAt { get; private set; }
+
+    public JournalState State { get; private set; } = new();
+
+    public JournalEntry Append(DeviceIdentity identity, JournalEntry entry)
+    {
+        lock (_lock)
+        {
+            if (BrokenAt is not null)
+            {
+                throw new InvalidOperationException($"The journal is broken from entry {BrokenAt}.");
+            }
+
+            var added = entry with
+            {
+                Sequence = _last + 1,
+                OccurredAt = _clock.GetUtcNow(),
+                PreviousHash = Hash(_lastBytes),
+                DeviceId = identity.DeviceId,
+            };
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(added, JournalEntry.Json);
+            using (var transaction = _connection.BeginTransaction())
+            {
+                Execute("INSERT OR IGNORE INTO public_keys VALUES ($1, $2)", identity.KeyId, identity.Key.ExportSubjectPublicKeyInfo());
+                Execute("INSERT INTO entries VALUES ($1, $2, $3, $4)", added.Sequence, bytes, Sign(identity, bytes), identity.KeyId);
+                Execute("INSERT OR REPLACE INTO head VALUES (1, $1, $2, $3)", added.Sequence, Sign(identity, Head(added.Sequence)), identity.KeyId);
+                transaction.Commit();
+            }
+
+            (_last, _lastBytes, State) = (added.Sequence, bytes, State.After(added));
+
+            return added;
+        }
+    }
+
+    /// <summary>
+    /// Returns the bytes of the entry with a signature of the current key. The server accepts no other, so an entry that
+    /// waited while the key was replaced is signed again.
+    /// </summary>
+    public (byte[] Bytes, byte[] Signature) ReadSigned(long sequence, DeviceIdentity identity)
+    {
+        lock (_lock)
+        {
+            using var command = Command("SELECT bytes, signature, key_id FROM entries WHERE sequence = $1", sequence);
+            using var reader = command.ExecuteReader();
+            reader.Read();
+            var bytes = reader.GetFieldValue<byte[]>(0);
+
+            return (bytes, reader.GetString(2) == identity.KeyId ? reader.GetFieldValue<byte[]>(1) : Sign(identity, bytes));
+        }
+    }
+
+    /// <summary>Remembers what the server answered, so the result is not sent again.</summary>
+    public void SaveAnswer(long sequence, string answer)
+    {
+        lock (_lock)
+        {
+            Execute("INSERT OR REPLACE INTO answers VALUES ($1, $2, $3)", sequence, answer, _clock.GetUtcNow().ToString("O"));
+            State = State.AfterAnswer(sequence);
+        }
+    }
+
+    /// <summary>The newest entries first, starting below <paramref name="before"/>.</summary>
+    public IReadOnlyList<JournalEntry> List(long? before, int count)
+    {
+        lock (_lock)
+        {
+            using var command = Command("SELECT bytes FROM entries WHERE sequence < $1 ORDER BY sequence DESC LIMIT $2", before ?? long.MaxValue, count);
+            using var reader = command.ExecuteReader();
+            var entries = new List<JournalEntry>();
+            while (reader.Read())
+            {
+                entries.Add(Read(reader.GetFieldValue<byte[]>(0)));
+            }
+
+            return entries;
+        }
+    }
+
+    public string? ReadSetting(string name)
+    {
+        lock (_lock)
+        {
+            using var command = Command("SELECT value FROM settings WHERE name = $1", name);
+
+            return (string?)command.ExecuteScalar();
+        }
+    }
+
+    /// <summary>For things that are only convenient to remember. They are not signed.</summary>
+    public void SaveSetting(string name, string? value)
+    {
+        lock (_lock)
+        {
+            if (value is null)
+            {
+                Execute("DELETE FROM settings WHERE name = $1", name);
+            }
+            else
+            {
+                Execute("INSERT OR REPLACE INTO settings VALUES ($1, $2)", name, value);
+            }
+        }
+    }
+
+    public void Dispose() => _connection.Dispose();
+
+    private static JournalEntry Read(byte[] bytes) => JsonSerializer.Deserialize<JournalEntry>(bytes, JournalEntry.Json)!;
+
+    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static byte[] Head(long sequence) => Encoding.ASCII.GetBytes($"last entry: {sequence}");
+
+    private static byte[] Sign(DeviceIdentity identity, byte[] bytes) => identity.Key.SignData(bytes, HashAlgorithmName.SHA256);
+
+    private void VerifyAndReplay()
+    {
+        using (var command = Command("SELECT sequence, bytes, signature, key_id FROM entries ORDER BY sequence"))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                var bytes = reader.GetFieldValue<byte[]>(1);
+                if (reader.GetInt64(0) != _last + 1
+                    || !IsSigned(bytes, reader.GetFieldValue<byte[]>(2), reader.GetString(3))
+                    || Read(bytes) is not { } entry
+                    || entry.Sequence != _last + 1
+                    || entry.PreviousHash != Hash(_lastBytes))
+                {
+                    BrokenAt = _last + 1;
+
+                    return;
+                }
+
+                (_last, _lastBytes, State) = (entry.Sequence, bytes, State.After(entry));
+            }
+        }
+
+        VerifyHead();
+        using var answers = Command("SELECT sequence FROM answers");
+        using var answered = answers.ExecuteReader();
+        while (answered.Read())
+        {
+            State = State.AfterAnswer(answered.GetInt64(0));
+        }
+    }
+
+    /// <summary>The chain alone does not show that its last entries are missing.</summary>
+    private void VerifyHead()
+    {
+        using var command = Command("SELECT sequence, signature, key_id FROM head");
+        using var reader = command.ExecuteReader();
+        var intact = reader.Read()
+            ? reader.GetInt64(0) == _last && IsSigned(Head(_last), reader.GetFieldValue<byte[]>(1), reader.GetString(2))
+            : _last == 0;
+        BrokenAt = intact ? null : _last + 1;
+    }
+
+    private bool IsSigned(byte[] bytes, byte[] signature, string keyId)
+    {
+        using var command = Command("SELECT public_key FROM public_keys WHERE id = $1", keyId);
+        if (command.ExecuteScalar() is not byte[] publicKey || Hash(publicKey) != keyId)
+        {
+            return false;
+        }
+
+        using var key = ECDsa.Create();
+        key.ImportSubjectPublicKeyInfo(publicKey, out _);
+
+        return key.VerifyData(bytes, signature, HashAlgorithmName.SHA256);
+    }
+
+    private void Execute(string sql, params object[] values)
+    {
+        using var command = Command(sql, values);
+        command.ExecuteNonQuery();
+    }
+
+    private SqliteCommand Command(string sql, params object[] values)
+    {
+        var command = _connection.CreateCommand();
+#pragma warning disable CA2100 // Every text is a constant of this class. Values are always parameters.
+        command.CommandText = sql;
+#pragma warning restore CA2100
+        for (var i = 0; i < values.Length; i++)
+        {
+            command.Parameters.AddWithValue($"${i + 1}", values[i]);
+        }
+
+        return command;
+    }
+}

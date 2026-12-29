@@ -40,6 +40,8 @@ dotnet user-secrets set "Identity:Users:admin:Password" "<ADMIN_PASSWORD>" --pro
 | Provider simulator | `dotnet run --project simulators/CashBridge.Simulators.Provider` | http://localhost:5300 |
 | Device simulator | `dotnet run --project simulators/CashBridge.Simulators.Device` | http://localhost:5400 |
 
+The device simulator is an ATM. An administrator adds it with `POST /admin/devices` and gets a one-time code from `POST /admin/devices/{id}/registration-code`. Start the simulator with that code in `Device:RegistrationCode` (or `DEVICE_REGISTRATION_CODE` in `.env`). It creates its private key and keeps it, together with its journal, outside the repository. In Development it can be operated without a screen under `/service`.
+
 Each application exposes `/health/live` and `/health/ready`.
 
 The API needs its database: it applies migrations at startup and stops with an error when the database is missing.

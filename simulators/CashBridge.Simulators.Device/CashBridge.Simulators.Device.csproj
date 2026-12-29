@@ -1,1 +1,11 @@
-<Project Sdk="Microsoft.NET.Sdk.Web" />
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>cashbridge-device-simulator</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <InternalsVisibleTo Include="CashBridge.IntegrationTests" />
+    <InternalsVisibleTo Include="CashBridge.UnitTests" />
+  </ItemGroup>
+</Project>
