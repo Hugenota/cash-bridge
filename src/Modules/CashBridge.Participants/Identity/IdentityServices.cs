@@ -75,6 +75,7 @@ internal static class IdentityServices
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.LoginPath = LoginEndpoints.Path;
                 options.ReturnUrlParameter = LoginEndpoints.ReturnUrl;
+                // As long as a working day. Refresh tokens end at the same moment, see ConnectEndpoints.SessionEnd.
                 options.ExpireTimeSpan = TimeSpan.FromHours(8);
                 options.SlidingExpiration = false;
             });
@@ -104,9 +105,6 @@ internal static class IdentityServices
                     .RegisterScopes(AccessScopes.PartnerTransactions, AccessScopes.DeviceOperate, AccessScopes.Admin)
                     .SetAccessTokenLifetime(TimeSpan.FromMinutes(10))
                     .SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(1))
-                    // As long as a working day, counted from signing in. Every use reads the role again.
-                    .SetRefreshTokenLifetime(TimeSpan.FromHours(8))
-                    .DisableSlidingRefreshTokenExpiration()
                     .Configure(server => server.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain))
                     // Without keys in the configuration, which only Development allows, tokens end with the process.
                     .AddSigningKey(settings.SigningKey ?? new RsaSecurityKey(RSA.Create(2048)))
