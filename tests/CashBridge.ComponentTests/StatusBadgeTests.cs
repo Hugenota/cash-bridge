@@ -16,7 +16,7 @@ public sealed class StatusBadgeTests : UiTestContext
     {
         UseLanguage(language);
 
-        Badge(status).TextContent.Trim().ShouldBe(expected);
+        Badge(status).QuerySelector(".status-text")!.TextContent.ShouldBe(expected);
     }
 
     // A missing report is not a failure, so it must never look like one.
@@ -30,6 +30,21 @@ public sealed class StatusBadgeTests : UiTestContext
     [InlineData(TransactionStatus.ReconciliationRequired, "rz-badge-warning")]
     public void Status_displayed_hasColorOfItsMeaning(TransactionStatus status, string expectedClass) =>
         Badge(status).ClassList.ShouldContain(expectedClass);
+
+    // Only the states that need attention and a refusal have a strong color. The icon repeats the meaning of the color.
+    [Theory]
+    [InlineData(TransactionStatus.Capturing, "rz-variant-flat", "schedule")]
+    [InlineData(TransactionStatus.Completed, "rz-variant-flat", "check_circle")]
+    [InlineData(TransactionStatus.DispenseUnknown, "rz-variant-filled", "help")]
+    [InlineData(TransactionStatus.Declined, "rz-variant-filled", "block")]
+    [InlineData(TransactionStatus.Expired, "status-closed", "do_not_disturb_on")]
+    public void Status_displayed_hasEmphasisAndIconOfItsGroup(TransactionStatus status, string expectedClass, string icon)
+    {
+        var badge = Badge(status);
+
+        badge.ClassList.ShouldContain(expectedClass);
+        badge.QuerySelector("[aria-hidden=true]")!.TextContent.ShouldBe(icon);
+    }
 
     private IElement Badge(TransactionStatus status) =>
         Render<StatusBadge>(parameters => parameters.Add(badge => badge.Status, status)).Find(".rz-badge");

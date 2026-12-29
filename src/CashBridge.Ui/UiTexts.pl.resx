@@ -12,6 +12,12 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="BackToHome" xml:space="preserve">
+    <value>Wróć na stronę główną</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Zamknij</value>
+  </data>
   <data name="DarkTheme" xml:space="preserve">
     <value>Ciemny motyw</value>
   </data>
@@ -37,13 +43,13 @@
     <value>Spróbuj ponownie</value>
   </data>
   <data name="Reconnect_RetryIn" xml:space="preserve">
-    <value>Nie udało się połączyć. Sekundy do następnej próby:</value>
+    <value>Następna próba za {0} s</value>
   </data>
   <data name="Reload" xml:space="preserve">
     <value>Odśwież</value>
   </data>
   <data name="SimulationNotice" xml:space="preserve">
-    <value>Środowisko demonstracyjne. Wszystkie środki są symulowane.</value>
+    <value>Wersja demonstracyjna. Środki są symulowane.</value>
   </data>
   <data name="Status_AcceptanceUnknown" xml:space="preserve">
     <value>Nieznany wynik wpłaty</value>
@@ -91,10 +97,10 @@
     <value>Wymaga wyjaśnienia</value>
   </data>
   <data name="Status_Reversed" xml:space="preserve">
-    <value>Blokada zwolniona</value>
+    <value>Środki zwolnione</value>
   </data>
   <data name="Status_Reversing" xml:space="preserve">
-    <value>Zwalnianie blokady środków</value>
+    <value>Zwalnianie środków</value>
   </data>
   <data name="Status_SettledManually" xml:space="preserve">
     <value>Rozliczona ręcznie</value>

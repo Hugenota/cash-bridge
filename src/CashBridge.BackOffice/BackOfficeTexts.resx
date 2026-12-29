@@ -21,6 +21,9 @@
   <data name="Error_Title" xml:space="preserve">
     <value>Something went wrong</value>
   </data>
+  <data name="Home_Title" xml:space="preserve">
+    <value>Home</value>
+  </data>
   <data name="NotFound_Text" xml:space="preserve">
     <value>The page you are looking for does not exist.</value>
   </data>
@@ -30,11 +33,26 @@
   <data name="Preview_Amounts" xml:space="preserve">
     <value>Amounts</value>
   </data>
+  <data name="Preview_Controls" xml:space="preserve">
+    <value>Buttons and links</value>
+  </data>
   <data name="Preview_Deposit" xml:space="preserve">
     <value>Deposit states</value>
   </data>
+  <data name="Preview_Disabled" xml:space="preserve">
+    <value>Disabled button</value>
+  </data>
   <data name="Preview_EmptyTimeline" xml:space="preserve">
     <value>Timeline without events</value>
+  </data>
+  <data name="Preview_Link" xml:space="preserve">
+    <value>Sample link</value>
+  </data>
+  <data name="Preview_Primary" xml:space="preserve">
+    <value>Primary button</value>
+  </data>
+  <data name="Preview_Secondary" xml:space="preserve">
+    <value>Secondary button</value>
   </data>
   <data name="Preview_Timeline" xml:space="preserve">
     <value>Transaction timeline</value>

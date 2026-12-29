@@ -12,12 +12,12 @@
             @Texts["Reconnect_Rejoining"]
         </p>
         <p class="components-reconnect-repeated-attempt-visible">
-            @Texts["Reconnect_RetryIn"] <span id="components-seconds-to-next-attempt"></span>
+            @RetryIn[0]<span id="components-seconds-to-next-attempt"></span>@RetryIn[1]
         </p>
         <p class="components-reconnect-failed-visible">
             @Texts["Reconnect_Failed"]
         </p>
-        <button id="components-reconnect-button" class="components-reconnect-failed-visible">
+        <button type="button" id="components-reconnect-button" class="rz-button rz-button-md rz-variant-filled rz-primary rz-shade-default components-reconnect-failed-visible">
             @Texts["Reconnect_Retry"]
         </button>
         <p class="components-pause-visible">
@@ -26,8 +26,13 @@
         <p class="components-resume-failed-visible">
             @Texts["Reconnect_ResumeFailed"]
         </p>
-        <button id="components-resume-button" class="components-pause-visible components-resume-failed-visible">
+        <button type="button" id="components-resume-button" class="rz-button rz-button-md rz-variant-filled rz-primary rz-shade-default components-pause-visible components-resume-failed-visible">
             @Texts["Reconnect_Resume"]
         </button>
     </div>
 </dialog>
+
+@code {
+  // The script of Blazor writes the seconds into the element that stands in place of {0}.
+  private string[] RetryIn => Texts["Reconnect_RetryIn"].Value.Split("{0}");
+}

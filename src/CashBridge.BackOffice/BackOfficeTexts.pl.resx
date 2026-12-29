@@ -21,6 +21,9 @@
   <data name="Error_Title" xml:space="preserve">
     <value>Coś poszło nie tak</value>
   </data>
+  <data name="Home_Title" xml:space="preserve">
+    <value>Start</value>
+  </data>
   <data name="NotFound_Text" xml:space="preserve">
     <value>Strona, której szukasz, nie istnieje.</value>
   </data>
@@ -30,11 +33,26 @@
   <data name="Preview_Amounts" xml:space="preserve">
     <value>Kwoty</value>
   </data>
+  <data name="Preview_Controls" xml:space="preserve">
+    <value>Przyciski i linki</value>
+  </data>
   <data name="Preview_Deposit" xml:space="preserve">
     <value>Stany wpłaty</value>
   </data>
+  <data name="Preview_Disabled" xml:space="preserve">
+    <value>Przycisk nieaktywny</value>
+  </data>
   <data name="Preview_EmptyTimeline" xml:space="preserve">
     <value>Oś czasu bez zdarzeń</value>
+  </data>
+  <data name="Preview_Link" xml:space="preserve">
+    <value>Przykładowy link</value>
+  </data>
+  <data name="Preview_Primary" xml:space="preserve">
+    <value>Przycisk główny</value>
+  </data>
+  <data name="Preview_Secondary" xml:space="preserve">
+    <value>Przycisk drugorzędny</value>
   </data>
   <data name="Preview_Timeline" xml:space="preserve">
     <value>Oś czasu transakcji</value>

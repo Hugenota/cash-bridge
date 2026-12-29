@@ -12,10 +12,10 @@
   @ChildContent
 </main>
 
-<div id="blazor-error-ui" data-nosnippet>
+<div id="blazor-error-ui" role="alert" data-nosnippet>
   @Texts["UnhandledError"]
   <a href="." class="reload">@Texts["Reload"]</a>
-  <span class="dismiss">&times;</span>
+  <button type="button" class="dismiss" aria-label="@Texts["Close"]">&times;</button>
 </div>
 
 @code {

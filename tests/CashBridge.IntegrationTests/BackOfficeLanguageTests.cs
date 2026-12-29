@@ -39,6 +39,7 @@ public sealed class BackOfficeLanguageTests : IAsyncDisposable
     [InlineData("//evil.example")]
     [InlineData("/\\evil.example")]
     [InlineData("")]
+    [InlineData("/\u0142")]
     public async Task ForeignReturnUrl_languageSwitched_redirectsHome(string returnUrl)
     {
         using var client = CreateClient();
@@ -74,7 +75,7 @@ public sealed class BackOfficeLanguageTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("en", "Reconciliation required", "Awaiting cash")]
+    [InlineData("en", "Needs investigation", "Awaiting cash")]
     [InlineData("pl", "Wymaga wyja\u015bnienia", "Oczekuje na got\u00f3wk\u0119")]
     public async Task ComponentPreview_opened_showsStatusesOfBothOperations(string language, string withdrawal, string deposit)
     {

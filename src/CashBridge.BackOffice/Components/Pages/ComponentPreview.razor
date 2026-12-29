@@ -1,12 +1,12 @@
 @page "/component-preview"
 @inject IStringLocalizer<BackOfficeTexts> Texts
 
-<PageTitle>@Texts["Preview_Title"]</PageTitle>
+<PageTitle>@Texts["Preview_Title"] · CashBridge BackOffice</PageTitle>
 
 <h1>@Texts["Preview_Title"]</h1>
 
 <h2>@Texts["Preview_Withdrawal"]</h2>
-<div class="statuses">
+<div class="samples">
   @foreach (var status in WithdrawalStatuses)
   {
     <StatusBadge Status="status" />
@@ -14,7 +14,7 @@
 </div>
 
 <h2>@Texts["Preview_Deposit"]</h2>
-<div class="statuses">
+<div class="samples">
   @foreach (var status in DepositStatuses)
   {
     <StatusBadge Status="status" />
@@ -33,6 +33,14 @@
 
 <h2>@Texts["Preview_EmptyTimeline"]</h2>
 <TransactionTimeline Entries="[]" />
+
+<h2>@Texts["Preview_Controls"]</h2>
+<div class="samples">
+  <RadzenButton Text="@Texts["Preview_Primary"]" />
+  <RadzenButton Text="@Texts["Preview_Secondary"]" Variant="Variant.Outlined" />
+  <RadzenButton Text="@Texts["Preview_Disabled"]" Disabled="true" />
+  <a href="component-preview">@Texts["Preview_Link"]</a>
+</div>
 
 @code {
   private static readonly TransactionStatus[] WithdrawalStatuses =

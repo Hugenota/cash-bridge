@@ -1,3 +1,6 @@
 @inject IStringLocalizer<UiTexts> Texts
 
-<p class="simulation-notice" role="note">@Texts["SimulationNotice"]</p>
+@* A landmark, so screen readers do not skip the notice. *@
+<aside class="simulation-notice">
+  <p role="note">@Texts["SimulationNotice"]</p>
+</aside>

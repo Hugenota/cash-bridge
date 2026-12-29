@@ -1,8 +1,9 @@
 @page "/Error"
 @using System.Diagnostics
 @inject IStringLocalizer<BackOfficeTexts> Texts
+@inject IStringLocalizer<UiTexts> SharedTexts
 
-<PageTitle>@Texts["Error_Title"]</PageTitle>
+<PageTitle>@Texts["Error_Title"] · CashBridge BackOffice</PageTitle>
 
 <h1>@Texts["Error_Title"]</h1>
 <p>@Texts["Error_Text"]</p>
@@ -11,6 +12,8 @@
 {
   <p>@Texts["Error_RequestId"] <code>@RequestId</code></p>
 }
+
+<ButtonLink Href="/">@SharedTexts["BackToHome"]</ButtonLink>
 
 @code {
   [CascadingParameter]

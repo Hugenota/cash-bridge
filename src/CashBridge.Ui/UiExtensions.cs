@@ -1,3 +1,4 @@
+using System.Text;
 using CashBridge.Ui;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -60,7 +61,10 @@ public static class UiExtensions
                 Secure = context.Request.IsHttps,
             });
 
-        // Only a local address is allowed, otherwise a crafted link could send the user to a foreign site.
-        return TypedResults.Redirect(RedirectHttpResult.IsLocalUrl(returnUrl) ? returnUrl! : "/");
+        // Only a local address is allowed, otherwise a crafted link could send the user to a foreign site. The switch
+        // encodes other characters, and a header cannot carry them.
+        var isSafe = RedirectHttpResult.IsLocalUrl(returnUrl) && Ascii.IsValid(returnUrl);
+
+        return TypedResults.Redirect(isSafe ? returnUrl! : "/");
     }
 }

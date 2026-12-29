@@ -2,7 +2,11 @@
 .simulation-notice {
   background: #fff3cd;
   color: #664d03;
-  margin: 0;
-  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  padding: 0.375rem 1rem;
   text-align: center;
+}
+
+.simulation-notice p {
+  margin: 0;
 }

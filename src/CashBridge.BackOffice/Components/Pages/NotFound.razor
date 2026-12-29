@@ -1,8 +1,10 @@
 @page "/not-found"
 @layout MainLayout
 @inject IStringLocalizer<BackOfficeTexts> Texts
+@inject IStringLocalizer<UiTexts> SharedTexts
 
-<PageTitle>@Texts["NotFound_Title"]</PageTitle>
+<PageTitle>@Texts["NotFound_Title"] · CashBridge BackOffice</PageTitle>
 
 <h1>@Texts["NotFound_Title"]</h1>
 <p>@Texts["NotFound_Text"]</p>
+<ButtonLink Href="/">@SharedTexts["BackToHome"]</ButtonLink>

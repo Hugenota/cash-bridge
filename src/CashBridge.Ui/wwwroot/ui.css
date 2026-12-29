@@ -1,16 +1,87 @@
-/* Applies the Radzen theme to plain HTML elements. */
+/* Applies the Radzen theme to plain HTML elements and adjusts its components for all applications. */
 body {
   background: var(--rz-body-background-color);
   color: var(--rz-text-color);
   font-family: var(--rz-text-font-family);
   margin: 0;
+
+  --rz-badge-font-size: 0.875rem;
+  --rz-badge-letter-spacing: 0;
+  --rz-badge-line-height: 1.25rem;
+  --rz-badge-pill-padding: 0.125rem 0.625rem;
+  --rz-badge-text-transform: none;
+  --rz-timeline-axis-size: 2rem;
+  --rz-timeline-item-padding: 0.75rem;
+}
+
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+  margin: 0 0 1.5rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  margin: 2rem 0 0.75rem;
 }
 
 a {
-  color: var(--rz-link-color);
+  color: var(--rz-primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--rz-primary);
+  outline-offset: 2px;
 }
 
 /* Blazor moves the focus to the heading after navigation, for screen readers. */
 h1:focus {
   outline: none;
+}
+
+/* Large enough for a finger, and without the capital letters of the Material theme. */
+.rz-button.rz-button-md {
+  font-size: 1rem;
+  letter-spacing: 0;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  text-transform: none;
+}
+
+.rz-badge {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.rz-badge .rzi {
+  font-size: 1rem;
+}
+
+.rz-badge.rz-badge-base.status-closed {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--rz-text-secondary-color);
+  color: var(--rz-text-color);
+}
+
+/* Moves the points, which are centered on a wider axis, to the left edge of the content. */
+.rz-timeline {
+  margin-inline-start: calc((var(--rz-timeline-axis-size) - 1rem) / -2 - var(--rz-timeline-item-padding));
+}
+
+.rz-timeline-point.status-closed-point {
+  background: var(--rz-text-secondary-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

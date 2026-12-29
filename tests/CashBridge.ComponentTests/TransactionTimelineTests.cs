@@ -16,9 +16,22 @@ public sealed class TransactionTimelineTests : UiTestContext
             new(TransactionStatus.Authorized, Start.AddSeconds(5)),
             new(TransactionStatus.Dispensing, Start.AddSeconds(7)));
 
-        timeline.FindAll(".rz-badge").Select(badge => badge.TextContent.Trim())
+        timeline.FindAll(".status-text").Select(text => text.TextContent)
             .ShouldBe(["Awaiting authorization", "Authorized", "Dispensing cash"]);
         timeline.FindAll("[aria-current=step]").ShouldHaveSingleItem().TextContent.ShouldContain("Dispensing cash");
+    }
+
+    [Fact]
+    public void Events_displayed_havePointsInColorsOfTheirGroups()
+    {
+        var points = Timeline(
+            new(TransactionStatus.Dispensing, Start),
+            new(TransactionStatus.DispenseUnknown, Start),
+            new(TransactionStatus.Reversed, Start)).FindAll(".rz-timeline-point");
+
+        points[0].ClassList.ShouldContain("rz-timeline-point-info");
+        points[1].ClassList.ShouldContain("rz-timeline-point-warning");
+        points[2].ClassList.ShouldContain("status-closed-point");
     }
 
     [Theory]

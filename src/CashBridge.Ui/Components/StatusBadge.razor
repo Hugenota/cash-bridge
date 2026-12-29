@@ -1,24 +1,13 @@
 @inject IStringLocalizer<UiTexts> Texts
 
-<RadzenBadge BadgeStyle="Style" IsPill="true" Text="@Texts[$"Status_{Status}"]" />
+<RadzenBadge BadgeStyle="Appearance.Badge" Variant="Appearance.Variant" Shade="Appearance.Shade" IsPill="true" class="@Appearance.BadgeClass">
+  <RadzenIcon Icon="@Appearance.Icon" aria-hidden="true" />
+  <span class="status-text">@Texts[$"Status_{Status}"]</span>
+</RadzenBadge>
 
 @code {
   [Parameter, EditorRequired]
   public TransactionStatus Status { get; set; }
 
-  private BadgeStyle Style => Status switch
-  {
-    TransactionStatus.Completed => BadgeStyle.Success,
-    TransactionStatus.Declined => BadgeStyle.Danger,
-
-    // Ended without moving money through the platform, or settled outside it.
-    TransactionStatus.Cancelled or TransactionStatus.Expired or TransactionStatus.Reversed
-      or TransactionStatus.SettledManually => BadgeStyle.Base,
-
-    // The result is not known yet. This is not a failure, but someone may have to act.
-    TransactionStatus.DispenseUnknown or TransactionStatus.AcceptanceUnknown
-      or TransactionStatus.ReconciliationRequired => BadgeStyle.Warning,
-
-    _ => BadgeStyle.Info,
-  };
+  private StatusAppearance Appearance => StatusAppearance.Of(Status);
 }

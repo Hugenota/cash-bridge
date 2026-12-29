@@ -10,8 +10,8 @@ namespace CashBridge.ComponentTests;
 public sealed class SharedLayoutTests : UiTestContext
 {
     [Theory]
-    [InlineData("en", "Simulated funds only")]
-    [InlineData("pl", "\u015brodki s\u0105 symulowane")]
+    [InlineData("en", "Demo version. Funds are simulated.")]
+    [InlineData("pl", "Wersja demonstracyjna. \u015arodki s\u0105 symulowane.")]
     public void AnyScreen_displayed_statesThatFundsAreSimulated(string language, string expected)
     {
         UseLanguage(language);
