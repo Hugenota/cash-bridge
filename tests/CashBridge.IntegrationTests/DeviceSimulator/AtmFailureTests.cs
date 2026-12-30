@@ -107,6 +107,12 @@ public sealed class AtmFailureTests(PostgresFixture postgres) : AtmTest(postgres
         var order = await WithdrawAsync();
 
         View.Screen.ShouldBe(AtmScreen.Dispensed);
+        var status = await SendAsync(HttpMethod.Get, "");
+        status.GetProperty("isDisconnected").GetBoolean().ShouldBeTrue();
+        // A screen counts down to this moment. Without an end there is nothing to count.
+        var until = status.GetProperty("disconnectedUntil");
+        (until.ValueKind == JsonValueKind.Null ? (DateTimeOffset?)null : until.GetDateTimeOffset())
+            .ShouldBe(seconds is null ? null : DeviceClock.GetUtcNow().AddSeconds(200));
         PassTime(TimeSpan.FromSeconds(199));
         await StepAsync();
         View.Reason.ShouldBe(OutOfServiceReason.NoConnection);

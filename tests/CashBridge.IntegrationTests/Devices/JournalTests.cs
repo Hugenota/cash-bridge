@@ -114,8 +114,6 @@ public sealed class JournalTests(PostgresFixture postgres) : CommandTest(postgre
     }
 
     [Theory]
-    [InlineData("signature", 3, "signature_invalid")]
-    [InlineData("foreign key", 3, "signature_invalid")]
     [InlineData("not JSON", 3, "entry_invalid")]
     [InlineData("zero character", 3, "entry_invalid")]
     [InlineData("gap", 3, "sequence_gap")]
@@ -124,14 +122,11 @@ public sealed class JournalTests(PostgresFixture postgres) : CommandTest(postgre
     [InlineData("result", 3, "entry_invalid")]
     public async Task EntryThatDoesNotFit_sent_breaksTheJournalFromItsNumber(string how, long from, string reason)
     {
-        using var foreign = NewKey();
         var entries = Chain(5);
         var signed = entries.Select(entry => (Entry: entry, Signature: Sign(entry))).ToList();
         var other = JsonNode.Parse(entries[2])!.AsObject();
         switch (how)
         {
-            case "signature": signed[2] = (signed[2].Entry, signed[1].Signature); break;
-            case "foreign key": signed[2] = (signed[2].Entry, foreign.SignData(signed[2].Entry, HashAlgorithmName.SHA256)); break;
             case "not JSON": signed[2] = Signed(Encoding.UTF8.GetBytes("no")); break;
             case "gap": signed.RemoveAt(2); break;
             case "swap": (signed[2], signed[3]) = (signed[3], signed[2]); break;
@@ -336,24 +331,91 @@ public sealed class JournalTests(PostgresFixture postgres) : CommandTest(postgre
         using var newKey = NewKey();
         var token = await RegisterAgainAsync(newKey);
         Api.Clock.Advance(TimeSpan.FromSeconds(1));
-        (await SendSignedAsync([], 2, token)).Dispose();
+        (await SendSignedAsync([], 2, token, newKey)).Dispose();
 
         await ShouldBeRefusedAsync(await StartNewJournalAsync(newKey, token), HttpStatusCode.Conflict, "journal_broken");
 
         (await StateAsync()).ShouldBe("Suspended");
     }
 
-    [Fact]
-    public async Task PartSignedByAnotherDevice_breaksTheJournal()
+    /// <summary>
+    /// Whoever has only the access token of the device could otherwise put it out of service until somebody registers it again.
+    /// </summary>
+    [Theory]
+    [InlineData("signature of another entry")]
+    [InlineData("unknown key")]
+    [InlineData("key of another device")]
+    public async Task EntryNotSignedByTheDevice_isRefusedWithoutBreaking(string how)
     {
         using var otherKey = NewKey();
-        await RegisteredDeviceAsync(otherKey);
-        var entry = Chain(1)[0];
+        if (how == "key of another device")
+        {
+            await RegisteredDeviceAsync(otherKey);
+        }
 
-        await ShouldBeRefusedAsync(
-            await SendSignedAsync([(entry, otherKey.SignData(entry, HashAlgorithmName.SHA256))]), HttpStatusCode.Conflict, "journal_broken");
+        var signed = Chain(3).Select(Signed).ToList();
+        var right = signed[2];
+        signed[2] = (right.Entry, how == "signature of another entry" ? signed[1].Signature : otherKey.SignData(right.Entry, HashAlgorithmName.SHA256));
 
-        (await BreaksAsync()).ShouldBe(["1 signature_invalid"]);
+        await ShouldBeRefusedAsync(await SendSignedAsync(signed), HttpStatusCode.BadRequest, "signature_invalid");
+
+        (await StoredAsync()).ShouldBeEmpty();
+        await ShouldBeUntouchedAsync();
+        signed[2] = right;
+        (await PositionAsync(await SendSignedAsync(signed))).ShouldBe(3);
+    }
+
+    /// <summary>The same for the statement of the device that it does not trust its journal.</summary>
+    [Theory]
+    [InlineData("no signature", "signature_invalid")]
+    [InlineData("unknown key", "signature_invalid")]
+    [InlineData("previous key", "signature_invalid")]
+    [InlineData("other content", "signature_invalid")]
+    [InlineData("another device", "journal_request_invalid")]
+    [InlineData("entry of the journal", "journal_request_invalid")]
+    [InlineData("other statement", "journal_request_invalid")]
+    [InlineData("number zero", "journal_request_invalid")]
+    public async Task ReportNotSignedByTheDevice_isRefusedWithoutBreaking(string how, string code)
+    {
+        using var otherKey = NewKey();
+        var (key, token) = (Key, Token);
+        if (how == "previous key")
+        {
+            (await ReplaceKeyAsync(Key, otherKey, Token)).EnsureSuccessStatusCode().Dispose();
+            token = await DeviceTokenAsync(Device, otherKey);
+        }
+
+        var entry = how switch
+        {
+            "another device" => Report(1, Guid.NewGuid()),
+            "entry of the journal" => Chain(1)[0],
+            "other statement" => Bytes(new JsonObject { ["type"] = "Test", ["deviceId"] = Device, ["brokenFrom"] = 1 }),
+            "number zero" => Report(0),
+            _ => Report(1),
+        };
+        var signature = how switch
+        {
+            "no signature" => [],
+            "unknown key" => otherKey.SignData(entry, HashAlgorithmName.SHA256),
+            "other content" => key.SignData(Report(2), HashAlgorithmName.SHA256),
+            _ => key.SignData(entry, HashAlgorithmName.SHA256),
+        };
+
+        using var response = await SendAsync(
+            HttpMethod.Post, "/v1/device/journal", new { entries = Array.Empty<object>(), broken = new { entry, signature } }, token);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await JsonAsync(response)).GetProperty("code").GetString().ShouldBe(code);
+        await ShouldBeUntouchedAsync();
+    }
+
+    /// <summary>The field that was used before had no signature.</summary>
+    [Fact]
+    public async Task UnsignedNumber_sent_breaksNothing()
+    {
+        (await SendAsync(HttpMethod.Post, "/v1/device/journal", new { entries = Array.Empty<object>(), brokenFrom = 1 }, Token)).Dispose();
+
+        await ShouldBeUntouchedAsync();
     }
 
     /// <summary>The request was on its way while the device replaced its key.</summary>
@@ -399,7 +461,7 @@ public sealed class JournalTests(PostgresFixture postgres) : CommandTest(postgre
     [InlineData("{\"entries\":[null]}", "journal_request_invalid")]
     [InlineData("{\"entries\":null}", null)]
     [InlineData("{}", null)]
-    [InlineData("{\"entries\":[],\"brokenFrom\":0}", "journal_request_invalid")]
+    [InlineData("{\"entries\":[],\"broken\":{\"entry\":\"?\",\"signature\":\"\"}}", "journal_request_invalid")]
     public async Task UnusableRequest_isRefusedWithoutBreaking(string body, string? code)
     {
         using var response = await SendAsync(HttpMethod.Post, "/v1/device/journal", JsonNode.Parse(body), Token);
@@ -494,12 +556,30 @@ public sealed class JournalTests(PostgresFixture postgres) : CommandTest(postgre
     private Task<HttpResponseMessage> SendAsync(IEnumerable<byte[]> entries, long? brokenFrom = null) =>
         SendSignedAsync([.. entries.Select(Signed)], brokenFrom);
 
-    private Task<HttpResponseMessage> SendSignedAsync(List<(byte[] Entry, byte[] Signature)> entries, long? brokenFrom = null, string? token = null) =>
-        SendAsync(
+    private Task<HttpResponseMessage> SendSignedAsync(
+        List<(byte[] Entry, byte[] Signature)> entries, long? brokenFrom = null, string? token = null, ECDsa? key = null)
+    {
+        var report = brokenFrom is { } from ? Report(from) : null;
+
+        return SendAsync(
             HttpMethod.Post,
             "/v1/device/journal",
-            new { entries = entries.Select(entry => new { entry = entry.Entry, signature = entry.Signature }), brokenFrom },
+            new
+            {
+                entries = entries.Select(entry => new { entry = entry.Entry, signature = entry.Signature }),
+                broken = report is null ? null : new { entry = report, signature = (key ?? Key).SignData(report, HashAlgorithmName.SHA256) },
+            },
             token ?? Token);
+    }
+
+    private byte[] Report(long from, Guid? device = null) =>
+        Bytes(new JsonObject { ["type"] = "JournalBroken", ["deviceId"] = device ?? Device, ["brokenFrom"] = from });
+
+    private async Task ShouldBeUntouchedAsync()
+    {
+        (await BreaksAsync()).ShouldBeEmpty();
+        (await StateAsync()).ShouldBe("Active");
+    }
 
     private static async Task<long> PositionAsync(HttpResponseMessage response)
     {

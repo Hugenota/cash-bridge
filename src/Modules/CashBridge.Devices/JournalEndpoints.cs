@@ -24,27 +24,21 @@ internal static class JournalEndpoints
     private static async Task<IResult> ReceiveAsync(
         JournalBatch request, ClaimsPrincipal user, DeviceJournals journals, CancellationToken cancellationToken)
     {
-        var entries = new List<SignedBytes>();
-        foreach (var sent in request.Entries.Take(MaxEntries))
-        {
-            if (sent is not null && SignedJson.Decode(sent.Entry) is { } entry && SignedJson.Decode(sent.Signature) is { } signature)
-            {
-                entries.Add(new SignedBytes(entry, signature));
-            }
-        }
-
-        if (entries.Count != request.Entries.Count || request.BrokenFrom <= 0)
+        var entries = request.Entries.Take(MaxEntries).Select(Decode).OfType<SignedBytes>().ToList();
+        var report = Decode(request.Broken);
+        if (entries.Count != request.Entries.Count || (request.Broken is not null && report is null))
         {
             return JournalErrors.Invalid.ToProblem(StatusCodes.Status400BadRequest);
         }
 
-        var answer = await journals.ReceiveAsync(user.GetDeviceId(), entries, request.BrokenFrom, cancellationToken);
+        var answer = await journals.ReceiveAsync(user.GetDeviceId(), entries, report, cancellationToken);
         if (answer.Error is not { } error)
         {
             return TypedResults.Ok(new Received(answer.LastSequence));
         }
 
-        var problem = error.ToProblem(StatusCodes.Status409Conflict);
+        var problem = error.ToProblem(error == CommandErrors.SignatureInvalid || error == JournalErrors.Invalid
+            ? StatusCodes.Status400BadRequest : StatusCodes.Status409Conflict);
         problem.ProblemDetails.Extensions["lastSequence"] = answer.LastSequence;
         if (answer.BrokenFrom is { } brokenFrom)
         {
@@ -55,7 +49,12 @@ internal static class JournalEndpoints
         return problem;
     }
 
-    private sealed record JournalBatch(IReadOnlyList<SignedEntry?> Entries, long? BrokenFrom = null);
+    private static SignedBytes? Decode(SignedEntry? sent) =>
+        sent is not null && SignedJson.Decode(sent.Entry) is { } entry && SignedJson.Decode(sent.Signature) is { } signature
+            ? new SignedBytes(entry, signature)
+            : null;
+
+    private sealed record JournalBatch(IReadOnlyList<SignedEntry?> Entries, SignedEntry? Broken = null);
 
     private sealed record SignedEntry(string Entry, string Signature);
 

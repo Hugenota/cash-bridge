@@ -29,7 +29,12 @@ internal enum DeviceFailure
 internal sealed record FailureSettings(long? Amount, int? Seconds);
 
 /// <summary>Everything that somebody has asked for, for a person or a screen.</summary>
-internal sealed record FailureStatus(IReadOnlyDictionary<string, FailureSettings> Armed, bool IsDisconnected, DateTimeOffset? ResultsWaitUntil);
+/// <param name="Armed">What has not happened yet.</param>
+/// <param name="IsDisconnected">Whether the connection is cut now.</param>
+/// <param name="DisconnectedUntil">When the connection comes back. Null also when it stays cut until somebody asks for it.</param>
+/// <param name="ResultsWaitUntil">When the late result may be sent.</param>
+internal sealed record FailureStatus(
+    IReadOnlyDictionary<string, FailureSettings> Armed, bool IsDisconnected, DateTimeOffset? DisconnectedUntil, DateTimeOffset? ResultsWaitUntil);
 
 /// <summary>
 /// Failures for demonstrations and tests. They live here and not in the platform, which only meets their effects. Nothing is
@@ -56,6 +61,7 @@ internal sealed class DeviceFailures(TimeProvider clock)
                 return new FailureStatus(
                     _armed.ToDictionary(failure => failure.Key.ToString(), failure => failure.Value),
                     IsWaiting(_disconnectedUntil),
+                    IsWaiting(_disconnectedUntil) && _disconnectedUntil != DateTimeOffset.MaxValue ? _disconnectedUntil : null,
                     IsWaiting(_resultsWaitUntil) ? _resultsWaitUntil : null);
             }
         }

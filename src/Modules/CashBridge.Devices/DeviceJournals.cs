@@ -11,11 +11,12 @@ internal sealed partial class DeviceJournals(
 {
     /// <summary>
     /// Takes entries until the first one that does not fit. A result among them counts exactly like one that was reported
-    /// on its own, so it also settles a withdrawal whose report never came. <paramref name="brokenFrom"/> is set when the
-    /// device itself does not trust its journal any more. A device whose journal is broken gets no more work: it is suspended.
+    /// on its own, so it also settles a withdrawal whose report never came. <paramref name="report"/> is set when the
+    /// device itself does not trust its journal any more, see <see cref="JournalReport"/>. A device whose journal is broken gets no more work: it is suspended.
+    /// Only what the device has signed can break its journal. Otherwise a stolen token would be enough to stop the device.
     /// </summary>
     public async Task<JournalAnswer> ReceiveAsync(
-        DeviceId device, IReadOnlyList<SignedBytes> entries, long? brokenFrom, CancellationToken cancellationToken)
+        DeviceId device, IReadOnlyList<SignedBytes> entries, SignedBytes? report, CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // One batch at a time, and no change of the key in the meantime.
@@ -24,6 +25,22 @@ internal sealed partial class DeviceJournals(
         {
             // Access has ended since the request came in.
             return new JournalAnswer(0, JournalErrors.NoKey);
+        }
+
+        long? brokenFrom = null;
+        if (report is not null)
+        {
+            if (!key.Verifies(report.Entry, report.Signature))
+            {
+                return new JournalAnswer(0, CommandErrors.SignatureInvalid);
+            }
+
+            if (JournalReport.Read(report.Entry) is not { } statement || statement.DeviceId != device.Value)
+            {
+                return new JournalAnswer(0, JournalErrors.Invalid);
+            }
+
+            brokenFrom = statement.BrokenFrom;
         }
 
         var journal = await context.Journals.SingleOrDefaultAsync(j => j.DeviceId == device && j.IsCurrent, cancellationToken);
@@ -50,9 +67,9 @@ internal sealed partial class DeviceJournals(
         var wasBroken = journal.BrokenFrom is not null;
         if (!wasBroken)
         {
-            if (await AddAsync(journal, key, entries, cancellationToken) is { } gap)
+            if (await AddAsync(journal, key, entries, cancellationToken) is { } refusal)
             {
-                return new JournalAnswer(journal.LastSequence, gap);
+                return new JournalAnswer(journal.LastSequence, refusal);
             }
 
             if (brokenFrom is { } from)
@@ -145,8 +162,9 @@ internal sealed partial class DeviceJournals(
 
     /// <summary>
     /// Stops at the first entry that breaks the journal. Returns an error, and nothing is stored, when the journal is fine but
-    /// the batch is not: it starts too far, because the server has lost entries that the device still has, or it was on its way
-    /// while the device replaced its key.
+    /// the batch is not: it starts too far, because the server has lost entries that the device still has, or an entry is not
+    /// signed with the current key. That proves nothing about the device, and the batch may have been on its way while the
+    /// device replaced its key.
     /// </summary>
     private async Task<Error?> AddAsync(
         DeviceJournal journal, DeviceKey key, IReadOnlyList<SignedBytes> entries, CancellationToken cancellationToken)
@@ -156,9 +174,15 @@ internal sealed partial class DeviceJournals(
         {
             var isFirst = expected == 0;
             var at = isFirst ? journal.LastSequence + 1 : expected;
+            if (!key.Verifies(entry, signature))
+            {
+                return await IsSignedBeforeAsync(journal.DeviceId, entry, signature, cancellationToken)
+                    ? JournalErrors.KeyReplaced
+                    : CommandErrors.SignatureInvalid;
+            }
+
             var header = JournalEntryHeader.Read(entry);
-            var reason = !key.Verifies(entry, signature) ? JournalBreakReasons.SignatureInvalid
-                : header is null ? JournalBreakReasons.EntryInvalid
+            var reason = header is null ? JournalBreakReasons.EntryInvalid
                 : !isFirst && header.Sequence != expected ? JournalBreakReasons.SequenceGap
                 : null;
             if (reason is null && isFirst)
@@ -174,11 +198,6 @@ internal sealed partial class DeviceJournals(
             reason ??= at > journal.LastSequence
                 ? await AddNewAsync(journal, key, header!, entry, signature, cancellationToken)
                 : (await FindEntryAsync(journal, at, cancellationToken))!.Entry.AsSpan().SequenceEqual(entry) ? null : JournalBreakReasons.Conflict;
-            if (reason == JournalBreakReasons.SignatureInvalid && await IsSignedBeforeAsync(journal.DeviceId, entry, signature, cancellationToken))
-            {
-                return JournalErrors.KeyReplaced;
-            }
-
             if (reason is not null)
             {
                 journal.Break(at, reason, clock.GetUtcNow());

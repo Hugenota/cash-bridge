@@ -278,9 +278,9 @@ internal sealed partial class AtmEngine(
         if (journal.BrokenAt is { } brokenAt)
         {
             LogBroken(brokenAt);
-            if (!_isBreakReported && identities.Current is not null)
+            if (!_isBreakReported && identities.Current is { } identity)
             {
-                await platform.SendJournalAsync([], brokenAt, cancellationToken);
+                await platform.SendJournalAsync([], DeviceJournal.SignReport(identity, brokenAt), cancellationToken);
                 _isBreakReported = true;
             }
 
