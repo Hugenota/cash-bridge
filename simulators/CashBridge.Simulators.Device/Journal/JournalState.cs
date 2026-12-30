@@ -11,6 +11,9 @@ internal sealed record JournalState
     /// <summary>What should be in the cassettes. Notes of an open intent are counted as gone.</summary>
     public Notes Cassettes { get; private init; } = Notes.None;
 
+    /// <summary>What should be in the box with the notes that nobody took.</summary>
+    public Notes TakenBack { get; private init; } = Notes.None;
+
     public JournalEntry? OpenClaim { get; private init; }
 
     public JournalEntry? OpenIntent { get; private init; }
@@ -26,7 +29,7 @@ internal sealed record JournalState
 
     public JournalState After(JournalEntry entry) => entry.Type switch
     {
-        EntryType.CassettesLoaded => this with { Cassettes = entry.Notes! },
+        EntryType.CassettesLoaded => this with { Cassettes = entry.Notes!, TakenBack = Notes.None },
         EntryType.ClaimAttempt => this with { OpenClaim = entry, LastClaim = entry.Sequence },
         EntryType.ClaimRefused => this with { OpenClaim = null },
         EntryType.DispenseIntent => this with { OpenClaim = null, OpenIntent = entry, Cassettes = Cassettes.Minus(entry.Notes!) },
@@ -35,6 +38,7 @@ internal sealed record JournalState
             OpenClaim = null,
             OpenIntent = null,
             Cassettes = Cassettes.Plus(OpenIntent?.Notes ?? Notes.None).Minus(entry.Notes!),
+            TakenBack = TakenBack.Plus(entry.RetractedNotes ?? Notes.None),
             UnsentResults = [.. UnsentResults, entry],
         },
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),

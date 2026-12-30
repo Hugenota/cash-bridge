@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
 using ProviderSimulator::CashBridge.Simulators.Provider.Customers;
+using ProviderSimulator::CashBridge.Simulators.Provider.Failures;
 
 namespace CashBridge.IntegrationTests.ProviderSimulator;
 
@@ -24,6 +25,8 @@ public sealed class BankOperationTests(PostgresFixture postgres) : BankTest(post
     private ServiceProvider _platform = null!;
     private Guid _account;
     private string _hold = null!;
+
+    private BankFailures Failures => Bank.Services.GetRequiredService<BankFailures>();
 
     private IProviderGateway Gateway => _platform.GetRequiredService<IProviderGatewayRegistry>().Find(BankId).Value;
 
@@ -253,6 +256,110 @@ public sealed class BankOperationTests(PostgresFixture postgres) : BankTest(post
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await Gateway.GetOperationAsync(id, CancellationToken)).ShouldBeNull();
         await ShouldHaveAsync(balance: 100_000, available: 50_000, holds: 1);
+    }
+
+    /// <summary>One lost answer is not visible outside: the gateway asks what happened and sends again only without a record.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Timeout_once_isResolvedByTheGateway(bool? isPerformed)
+    {
+        Failures.Arm(BankFailure.Timeout, new FailureSettings(isPerformed, null, null));
+
+        (await CaptureAsync(50_000)).ShouldBeOfType<ProviderOperationResult.Confirmed>();
+
+        Failures.Armed.ShouldBeEmpty();
+        await ShouldHaveAsync(balance: 50_000, available: 50_000);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Timeout_withSeconds_leavesTheOperationUnclearUntilTheyPass(bool isPerformed)
+    {
+        Failures.Arm(BankFailure.Timeout, new FailureSettings(isPerformed, null, 300));
+        var id = Guid.CreateVersion7();
+
+        (await CaptureAsync(50_000, id)).ShouldBeOfType<ProviderOperationResult.Unknown>();
+        (await Gateway.GetOperationAsync(id, CancellationToken)).ShouldBeOfType<ProviderOperationResult.Unknown>();
+        await ShouldHaveAsync(balance: isPerformed ? 50_000 : 100_000, available: 50_000, holds: isPerformed ? 0 : 1);
+
+        Clock.Advance(TimeSpan.FromSeconds(300));
+
+        if (isPerformed)
+        {
+            (await Gateway.GetOperationAsync(id, CancellationToken)).ShouldBeOfType<ProviderOperationResult.Confirmed>();
+        }
+        else
+        {
+            (await Gateway.GetOperationAsync(id, CancellationToken)).ShouldBeNull();
+        }
+
+        (await CaptureAsync(50_000, id)).ShouldBeOfType<ProviderOperationResult.Confirmed>();
+        await ShouldHaveAsync(balance: 50_000, available: 50_000);
+    }
+
+    [Fact]
+    public async Task Timeout_cleared_bringsTheBankBack()
+    {
+        Failures.Arm(BankFailure.Timeout, new FailureSettings(null, null, 3_600));
+        var id = Guid.CreateVersion7();
+        (await CaptureAsync(50_000, id)).ShouldBeOfType<ProviderOperationResult.Unknown>();
+        Failures.Armed.ShouldContainKey("Timeout");
+
+        Failures.Clear();
+
+        (await Gateway.GetOperationAsync(id, CancellationToken)).ShouldBeOfType<ProviderOperationResult.Confirmed>();
+    }
+
+    [Fact]
+    public async Task RejectCapture_armed_refusesOneCaptureForGood()
+    {
+        Failures.Arm(BankFailure.RejectCapture, new FailureSettings(null, null, null));
+        var id = Guid.CreateVersion7();
+
+        (await CaptureAsync(50_000, id)).ShouldBe(new ProviderOperationResult.Rejected("refused_by_bank"));
+        (await CaptureAsync(50_000, id)).ShouldBe(new ProviderOperationResult.Rejected("refused_by_bank"));
+        await ShouldHaveAsync(balance: 100_000, available: 50_000, holds: 1);
+
+        (await CaptureAsync(50_000)).ShouldBeOfType<ProviderOperationResult.Confirmed>();
+    }
+
+    [Fact]
+    public async Task RejectCapture_armed_waitsForCapture()
+    {
+        Failures.Arm(BankFailure.RejectCapture, new FailureSettings(null, null, null));
+
+        (await Gateway.ReleaseAsync(Guid.CreateVersion7(), _hold, CancellationToken)).ShouldBeOfType<ProviderOperationResult.Confirmed>();
+
+        Failures.Armed.ShouldContainKey("RejectCapture");
+    }
+
+    [Theory]
+    [InlineData(null, 3)]
+    [InlineData(4, 4)]
+    public async Task Slow_armed_performsAtOnceAndAnswersLater(int? seconds, int expected)
+    {
+        Failures.Arm(BankFailure.Slow, new FailureSettings(null, null, seconds));
+
+        var capture = CaptureAsync(50_000);
+        await Eventually(async () => (await GetAccountAsync(_account)).Balance == 50_000);
+        await Task.Delay(200, CancellationToken);
+        Clock.Advance(TimeSpan.FromSeconds(expected) - TimeSpan.FromMilliseconds(1));
+        await Task.Delay(200, CancellationToken);
+        capture.IsCompleted.ShouldBeFalse();
+        Clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        (await capture).ShouldBeOfType<ProviderOperationResult.Confirmed>();
+    }
+
+    private static async Task Eventually(Func<Task<bool>> isTrue)
+    {
+        while (!await isTrue())
+        {
+            await Task.Delay(20, CancellationToken);
+        }
     }
 
     private Task<ProviderOperationResult> CaptureAsync(long amount, Guid? id = null) =>

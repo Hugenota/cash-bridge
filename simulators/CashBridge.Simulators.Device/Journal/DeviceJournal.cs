@@ -211,6 +211,14 @@ internal sealed class DeviceJournal : IDisposable
 
     private static byte[] End(long sequence, byte[] lastBytes) => Encoding.ASCII.GetBytes($"last entry: {sequence} {Hash(lastBytes)}");
 
+    /// <summary>The statement for the server that the journal cannot be trusted. It is signed, so nobody else can make it.</summary>
+    public static (byte[] Bytes, byte[] Signature) SignReport(DeviceIdentity identity, long brokenFrom)
+    {
+        var report = JsonSerializer.SerializeToUtf8Bytes(new { type = "JournalBroken", deviceId = identity.DeviceId, brokenFrom });
+
+        return (report, Sign(identity, report));
+    }
+
     private static byte[] Sign(DeviceIdentity identity, byte[] bytes) => identity.Key.SignData(bytes, HashAlgorithmName.SHA256);
 
     private void ThrowIfBroken()

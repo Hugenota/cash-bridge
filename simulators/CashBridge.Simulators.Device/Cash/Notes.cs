@@ -21,6 +21,20 @@ internal sealed class Notes(IEnumerable<KeyValuePair<long, int>> counts) : IEnum
 
     public Notes Minus(Notes other) => Combine(other, -1);
 
+    /// <summary>As much of these notes as fits in the amount, the largest first.</summary>
+    public Notes AtMost(long amount)
+    {
+        var left = amount;
+
+        return new(_counts.Select(note =>
+        {
+            var count = (int)Math.Min(note.Value, left / note.Key);
+            left -= count * note.Key;
+
+            return KeyValuePair.Create(note.Key, count);
+        }).ToList());
+    }
+
     public bool Equals(Notes? other) => other is not null && _counts.SequenceEqual(other._counts);
 
     public override bool Equals(object? obj) => Equals(obj as Notes);

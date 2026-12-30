@@ -22,6 +22,9 @@ internal sealed class DeviceRegistry(
         new("signature_invalid", "Sign the bytes of the new public key with the current key of the device (ES256, base64).");
 
     private static readonly Error InvalidTransition = new("invalid_transition", "The device is in a state that does not allow this.");
+    private static readonly Error BrokenJournal = new(
+        "journal_broken", "The journal of the device cannot be trusted. Revoke its key and register it again with a new code.");
+
     private static readonly Error InvalidCode =
         new("registration_code_invalid", "The registration code is wrong, used or expired. Ask an administrator for a new one.");
 
@@ -98,7 +101,7 @@ internal sealed class DeviceRegistry(
         }
 
         device.Register(key);
-        await RecordAndSaveAsync(device.Id, DeviceAction.ByDevice, "registered", cancellationToken);
+        await RecordAndSaveAsync(device.Id, DeviceAction.ByDevice, DeviceAction.Registered, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return device.Id;
@@ -170,6 +173,14 @@ internal sealed class DeviceRegistry(
         if (!change.From.Contains(device.State))
         {
             return InvalidTransition;
+        }
+
+        if (change == DeviceChange.Activate
+            && await context.Journals.AsNoTracking().SingleOrDefaultAsync(j => j.DeviceId == id && j.IsCurrent, cancellationToken) is { BrokenAt: { } brokenAt }
+            && !await context.IsRegisteredSinceAsync(id, brokenAt, cancellationToken))
+        {
+            // It would pay out without any proof.
+            return BrokenJournal;
         }
 
         if (change.EndsAccess)

@@ -45,6 +45,18 @@ internal static class SignedJson
     }
 }
 
+/// <summary>
+/// The statement of a device that it does not trust its own journal from this entry. It has no number, so it can never pass for
+/// an entry, and no entry has this type.
+/// </summary>
+internal sealed record JournalReport(string Type, Guid DeviceId, long BrokenFrom)
+{
+    public const string TypeName = "JournalBroken";
+
+    public static JournalReport? Read(byte[] bytes) =>
+        SignedJson.Read<JournalReport>(bytes) is { Type: TypeName, BrokenFrom: > 0 } report ? report : null;
+}
+
 /// <summary>What every entry of a journal has. A type that the server does not know is stored without a further look.</summary>
 internal sealed record JournalEntryHeader(long Sequence, string PreviousHash, string Type, Guid? DeviceId = null, Guid? CommandId = null)
 {
