@@ -54,7 +54,12 @@ internal sealed class DeviceSessions(
                 : new DeviceSessionView(sessionId, DeviceSessionStatus.Ended, null);
         }
 
-        return View(await claimedSessions.EnsureCreatedAsync(session.Claim, cancellationToken));
+        // Reads without a lock and without writing. When the process stopped between the claim and the withdrawal, the
+        // claim still says how the withdrawal starts, and its event creates it soon.
+        var withdrawal = await context.Withdrawals.AsNoTracking()
+            .SingleOrDefaultAsync(w => w.Id == session.Claim.TransactionId, cancellationToken);
+
+        return View(withdrawal ?? WithdrawalTransaction.From(session.Claim));
     }
 
     /// <summary>
@@ -65,16 +70,26 @@ internal sealed class DeviceSessions(
         DeviceId deviceId, SessionId sessionId, string actor, CancellationToken cancellationToken)
     {
         await sessions.CloseAsync(deviceId, sessionId, cancellationToken);
-        var session = await FindAsync(deviceId, sessionId, cancellationToken);
-        if (!session.IsSuccess || session.Value.Status is DeviceSessionStatus.Ended)
+        var session = await sessions.FindAsync(deviceId, sessionId, cancellationToken);
+        if (session is null)
         {
-            return session;
+            return NotFound;
+        }
+
+        if (session.Claim is null)
+        {
+            return new DeviceSessionView(sessionId, DeviceSessionStatus.Ended, null);
         }
 
         // The session was claimed first, so there is a withdrawal to cancel.
-        var id = await context.Withdrawals.Where(w => w.SessionId == sessionId).Select(w => w.Id).SingleAsync(cancellationToken);
+        await claimedSessions.EnsureCreatedAsync(session.Claim, cancellationToken);
         context.ChangeTracker.Clear();
-        var withdrawal = (await context.FindForUpdateAsync(id, cancellationToken))!;
+        var withdrawal = (await context.FindForUpdateAsync(session.Claim.TransactionId, cancellationToken))!;
+        if (View(withdrawal) is { Status: DeviceSessionStatus.Ended } ended)
+        {
+            return ended;
+        }
+
         var result = await orders.CancelAsync(withdrawal, actor, clock.GetUtcNow(), cancellationToken);
         if (!result.IsSuccess)
         {

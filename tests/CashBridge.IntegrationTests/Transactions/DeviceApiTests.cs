@@ -1,5 +1,7 @@
 using System.Net;
 using CashBridge.IntegrationTests.Infrastructure;
+using CashBridge.SharedKernel;
+using CashBridge.SharedKernel.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace CashBridge.IntegrationTests.Transactions;
@@ -142,6 +144,40 @@ public sealed class DeviceApiTests(PostgresFixture postgres) : TransactionsApiTe
         (await OpenAsync(token)).Status.ShouldBe(HttpStatusCode.Forbidden);
         (await CancelAsync(session, token)).Status.ShouldBe(HttpStatusCode.Forbidden);
         (await ReadAsync(session, token)).ShouldBe("WaitingForScan");
+    }
+
+    /// <summary>Otherwise a screen that asks often could take all connections from the request that holds the lock.</summary>
+    [Fact]
+    public async Task Read_whileTheWithdrawalIsLocked_doesNotWait()
+    {
+        var (_, token) = await DeviceAsync();
+        var opened = await OpenAsync(token);
+        var id = IdOf((await ClaimAsync(TokenOf(opened))).Body);
+
+        var status = await QueryAsync(async context =>
+        {
+            await using var transaction = await context.Database.BeginTransactionAsync(CancellationToken);
+            await context.Database.LockAsync($"transactions:{id}", CancellationToken);
+            await context.FindForUpdateAsync(new TransactionId(id), CancellationToken);
+
+            return await ReadAsync(SessionOf(opened), token).WaitAsync(TimeSpan.FromSeconds(10), CancellationToken);
+        });
+
+        status.ShouldBe("WaitingForConsent");
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData("7")]
+    [InlineData("0")]
+    public async Task Open_withANumberInsteadOfAnOperation_isRefused(object operationType)
+    {
+        var (_, token) = await DeviceAsync();
+
+        var refused = await SendJsonAsync(HttpMethod.Post, Sessions, new { operationType, amount = Amount }, token, RequestKey());
+
+        refused.Status.ShouldBe(HttpStatusCode.BadRequest);
+        CodeOf(refused).ShouldBe("invalid_request");
     }
 
     [Fact]

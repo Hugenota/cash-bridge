@@ -25,16 +25,9 @@ internal sealed class ClaimedSessions(ISessions sessions, TransactionsDbContext 
     public Task HandleAsync(SessionClaimed integrationEvent, CancellationToken cancellationToken) =>
         EnsureCreatedAsync(integrationEvent, cancellationToken);
 
-    /// <summary>
-    /// Returns the withdrawal of a claim and creates it when it is missing. It joins the current database transaction
-    /// or, for a request that only reads, uses its own one.
-    /// </summary>
+    /// <summary>Returns the withdrawal of a claim and creates it when it is missing.</summary>
     public async Task<WithdrawalTransaction> EnsureCreatedAsync(SessionClaimed claim, CancellationToken cancellationToken)
     {
-        await using var transaction = context.Database.CurrentTransaction is null
-            ? await context.Database.BeginTransactionAsync(cancellationToken)
-            : null;
-
         // The request and the event may arrive at the same moment.
         await context.Database.LockAsync($"transactions:{claim.TransactionId.Value}", cancellationToken);
         if (await context.Withdrawals.SingleOrDefaultAsync(w => w.Id == claim.TransactionId, cancellationToken) is { } existing)
@@ -45,10 +38,6 @@ internal sealed class ClaimedSessions(ISessions sessions, TransactionsDbContext 
         var withdrawal = WithdrawalTransaction.From(claim);
         context.Add(withdrawal);
         await context.SaveChangesAsync(cancellationToken);
-        if (transaction is not null)
-        {
-            await transaction.CommitAsync(cancellationToken);
-        }
 
         return withdrawal;
     }

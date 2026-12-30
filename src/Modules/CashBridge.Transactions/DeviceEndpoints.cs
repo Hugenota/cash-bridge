@@ -24,12 +24,12 @@ internal static class DeviceEndpoints
         var sessions = endpoints.MapGroup("/v1/device/sessions");
         sessions.MapPost("", OpenAsync)
             .RequireAuthorization(DevicePolicies.ActiveDevice)
-            .RequireIdempotency<TransactionsDbContext>(callsOtherModules: true);
+            .RequireIdempotency<TransactionsDbContext>();
         // Also for a suspended device, so its screen can show how the current customer ends.
         sessions.MapGet("{id:guid}", FindAsync).RequireAuthorization(AccessPolicies.Device);
         sessions.MapPost("{id:guid}/cancel", CancelAsync)
             .RequireAuthorization(DevicePolicies.ActiveDevice)
-            .RequireIdempotency<TransactionsDbContext>(callsOtherModules: true);
+            .RequireIdempotency<TransactionsDbContext>();
     }
 
     private static async Task<IResult> OpenAsync(

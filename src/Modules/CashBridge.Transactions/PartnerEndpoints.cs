@@ -26,7 +26,7 @@ internal static class PartnerEndpoints
         var partner = endpoints.MapGroup("/v1/partner");
         partner.MapPost("sessions/claim", ClaimAsync)
             .RequireAuthorization(AccessPolicies.Provider)
-            .RequireIdempotency<TransactionsDbContext>(callsOtherModules: true);
+            .RequireIdempotency<TransactionsDbContext>();
 
         var transaction = partner.MapGroup("transactions/{id:guid}");
         transaction.MapGet("", FindAsync).RequireAuthorization(AccessPolicies.Partner);
@@ -44,7 +44,7 @@ internal static class PartnerEndpoints
             Guid id, ClaimsPrincipal user, TransactionsDbContext context, DispenseOrders orders, TimeProvider clock, CancellationToken cancellationToken) =>
             ChangeAsync(id, user, context, clock, (w, actor, now) => orders.CancelAsync(w, actor, now, cancellationToken), cancellationToken))
             .RequireAuthorization(AccessPolicies.Provider)
-            .RequireIdempotency<TransactionsDbContext>(callsOtherModules: true);
+            .RequireIdempotency<TransactionsDbContext>();
     }
 
     private static async Task<IResult> ClaimAsync(
