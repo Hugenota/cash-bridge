@@ -98,9 +98,17 @@ services:
       target: device-simulator
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      CashBridge__BaseAddress: http://api:8080
+      Device__DataDirectory: /data
+      # Needed only once. An administrator gets the code when adding the device.
+      Device__RegistrationCode: ${DEVICE_REGISTRATION_CODE:-}
+    volumes:
+      # The private key and the journal. Without them the device would have to be registered again.
+      - device-data:/data
     ports:
       - "127.0.0.1:5400:8080"
     restart: unless-stopped
 
 volumes:
+  device-data:
   postgres-data:

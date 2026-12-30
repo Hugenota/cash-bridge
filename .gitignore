@@ -6,6 +6,10 @@
 # dotenv files
 .env
 
+# Data of the device simulator: its private key and journal
+device.key*
+journal.db*
+
 # User-specific files
 *.rsuser
 *.suo

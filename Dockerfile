@@ -39,7 +39,10 @@ ENTRYPOINT ["dotnet", "CashBridge.Simulators.Provider.dll"]
 FROM source AS device-simulator-publish
 RUN --mount=type=cache,target=/root/.nuget/packages \
     dotnet publish simulators/CashBridge.Simulators.Device -c Release -o /app
+RUN mkdir /data
 
 FROM runtime AS device-simulator
 COPY --from=device-simulator-publish /app .
+# A new volume takes its owner from this directory. Without it the non-root user could not write there.
+COPY --from=device-simulator-publish --chown=$APP_UID:$APP_UID /data /data
 ENTRYPOINT ["dotnet", "CashBridge.Simulators.Device.dll"]

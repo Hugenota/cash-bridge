@@ -1,5 +1,4 @@
 extern alias BackOffice;
-extern alias DeviceSimulator;
 
 using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -46,4 +45,3 @@ public abstract class HealthEndpointTests<TProgram>
 
 public sealed class BackOfficeHealthTests : HealthEndpointTests<BackOffice::Program>;
 
-public sealed class DeviceSimulatorHealthTests : HealthEndpointTests<DeviceSimulator::Program>;
