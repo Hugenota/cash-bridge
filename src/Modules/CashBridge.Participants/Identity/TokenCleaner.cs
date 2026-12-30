@@ -6,7 +6,7 @@ using OpenIddict.Abstractions;
 
 namespace CashBridge.Participants.Identity;
 
-/// <summary>Every issued token and every used client assertion leaves a row. Once an hour this worker deletes the ones that ended more than a day ago.</summary>
+/// <summary>Every issued token, used client assertion and attempt to sign in leaves a row. Once an hour this worker deletes the ones that ended more than a day ago.</summary>
 internal sealed partial class TokenCleaner(IServiceScopeFactory scopes, TimeProvider clock, ILogger<TokenCleaner> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -28,10 +28,15 @@ internal sealed partial class TokenCleaner(IServiceScopeFactory scopes, TimeProv
     public async Task CleanAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        var threshold = clock.GetUtcNow().AddDays(-1);
+        var context = scope.ServiceProvider.GetRequiredService<ParticipantsDbContext>();
+        var now = clock.GetUtcNow();
+        var threshold = now.AddDays(-1);
         await scope.ServiceProvider.GetRequiredService<IOpenIddictTokenManager>().PruneAsync(threshold, cancellationToken);
-        await scope.ServiceProvider.GetRequiredService<ParticipantsDbContext>().UsedClientAssertions
+        await context.UsedClientAssertions
             .Where(assertion => assertion.ExpiresAt < threshold)
+            .ExecuteDeleteAsync(cancellationToken);
+        await context.SignInAttempts
+            .Where(attempts => attempts.FailuresEndAt < threshold && (attempts.KnownUntil == null || attempts.KnownUntil < now))
             .ExecuteDeleteAsync(cancellationToken);
         await scope.ServiceProvider.GetRequiredService<IOpenIddictAuthorizationManager>().PruneAsync(threshold, cancellationToken);
     }
