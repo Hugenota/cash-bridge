@@ -81,6 +81,46 @@ public sealed class BrokenJournalAcceptanceTests(PostgresFixture postgres) : Com
         }
     }
 
+    /// <summary>A refused batch must leave no trace, or cash would be settled by entries that nobody has stored.</summary>
+    [Fact]
+    public async Task ResultInABatchWithAWrongSignature_countsOnlyAfterTheRightBatch()
+    {
+        using var stranger = NewKey();
+        var order = await ClaimedOrderAsync();
+        var result = Entry(order);
+        result["sequence"] = 1;
+        result["previousHash"] = Convert.ToHexStringLower(SHA256.HashData([]));
+        var first = JsonSerializer.SerializeToUtf8Bytes(result);
+        var second = JsonSerializer.SerializeToUtf8Bytes(new JsonObject
+        {
+            ["sequence"] = 2,
+            ["type"] = "Test",
+            ["deviceId"] = Device,
+            ["occurredAt"] = "2026-01-01T12:00:06Z",
+            ["previousHash"] = Convert.ToHexStringLower(SHA256.HashData(first)),
+        });
+
+        using (var refused = await SendBatchAsync((first, Key), (second, stranger)))
+        {
+            refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        (await ProofsAsync(order)).ShouldBeEmpty();
+        (await EventsAsync(order)).ShouldNotContain("devices.dispense_reported 50000");
+        (await DeviceAsync(Device)).ShouldBe(("Active", false));
+
+        using var accepted = await SendBatchAsync((first, Key), (second, Key));
+        accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ProofsAsync(order)).ShouldBe([(50_000, true)]);
+        (await EventsAsync(order)).Count(name => name == "devices.dispense_reported 50000").ShouldBe(1);
+    }
+
+    private Task<HttpResponseMessage> SendBatchAsync(params (byte[] Entry, ECDsa Key)[] entries) => SendAsync(
+        HttpMethod.Post,
+        "/v1/device/journal",
+        new { entries = entries.Select(sent => new { entry = sent.Entry, signature = sent.Key.SignData(sent.Entry, HashAlgorithmName.SHA256) }) },
+        Token);
+
     private Task<HttpResponseMessage> SendWrongAsync(Guid device, ECDsa key, string token)
     {
         var entry = JsonSerializer.SerializeToUtf8Bytes(new JsonObject
