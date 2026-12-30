@@ -7,7 +7,7 @@
   <RadzenCard>
     <header>
       <h2 id="transaction-number" tabindex="-1" @ref="_heading">@TransactionNumbers.Shorten(Id)</h2>
-      <RadzenButton Icon="content_copy" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" Size="ButtonSize.Small" Click="CopyAsync" aria-label="@Texts["Details_Copy"]" title="@Texts["Details_Copy"]" />
+      <RadzenButton Icon="content_copy" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" Click="CopyAsync" aria-label="@Texts["Details_Copy"]" title="@Texts["Details_Copy"]" />
       <span class="copied" role="status">@if (_isCopied) { @Texts["Details_Copied"] }</span>
       <RadzenButton Icon="close" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" Click="OnClose" aria-label="@Texts["Details_Close"]" title="@Texts["Details_Close"]" />
     </header>

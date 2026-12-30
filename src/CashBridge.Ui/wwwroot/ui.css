@@ -274,9 +274,9 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
   }
 }
 
-/* A table of transactions becomes a list: the number and the amount, the state and the time, the place. The cells keep
+/* A table of transactions becomes a list: the number and the amount, the state and the time, the whole address. The cells keep
    their roles, because Radzen writes them down. */
-@media (width < 64rem) {
+@media (width < 80rem) {
   .transaction-table :is(table, tbody) {
     display: block;
   }
@@ -288,8 +288,8 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
   .transaction-table .rz-data-row {
     border-top: 1px solid var(--cb-border);
     display: grid;
-    gap: 0.25rem 0.75rem;
-    grid-template: "number amount" "status time" "place paid" / minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    grid-template: "number amount" "status time" "status paid" "place place" / minmax(0, 1fr) auto;
     padding: 0.875rem 1rem;
   }
 
@@ -316,19 +316,26 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
     text-align: end;
   }
 
-  /* Leaves the room for the state. A row of another day still has its date. */
-  .transaction-table .today {
+  /* Leaves the room for the state. A row of another day has its date above the time. */
+  .transaction-table .day {
+    display: block;
+  }
+
+  .transaction-table :is(.today, .day span) {
     display: none;
   }
 
   .transaction-table .cell-status .rz-badge {
+    align-self: start;
     grid-area: status;
     justify-self: start;
+    margin-block: 0.25rem;
   }
 
   .transaction-table .cell-place span {
     color: var(--rz-text-secondary-color);
     grid-area: place;
+    margin-top: 0.125rem;
   }
 
   .transaction-table .cell-place small {

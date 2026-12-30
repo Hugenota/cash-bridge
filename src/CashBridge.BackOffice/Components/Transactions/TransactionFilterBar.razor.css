@@ -24,13 +24,16 @@
   width: 100%;
 }
 
+/* When these do not fit next to the number, they go to the next line together. */
 .more-filters {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
 .more-filters ::deep .rz-dropdown {
   max-width: 100%;
-  width: 13rem;
+  width: 11.5rem;
 }
 
 .more-filters ::deep .rz-datepicker {

@@ -49,7 +49,14 @@
   box-shadow: none;
 }
 
-@media (width >= 75rem) {
+/* The bank is also in the details, so its column goes first when the room gets short. */
+@media (80rem <= width < 90rem) {
+  .list ::deep .transaction-table :is(.cell-bank, col:nth-child(4)) {
+    display: none;
+  }
+}
+
+@media (width >= 87.5rem) {
   .with-details .split {
     align-items: start;
     display: grid;
@@ -59,7 +66,7 @@
 }
 
 /* No room for both, so the open transaction takes the place of the list. */
-@media (width < 75rem) {
+@media (width < 87.5rem) {
   .with-details :is(.tiles, .list) {
     display: none;
   }

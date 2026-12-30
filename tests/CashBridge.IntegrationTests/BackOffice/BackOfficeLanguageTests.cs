@@ -27,7 +27,7 @@ public sealed class BackOfficeLanguageTests : IAsyncDisposable
         html.ShouldContain("<html lang=\"en\"");
         html.ShouldContain("Needs investigation");
         html.ShouldContain("1,234,567.89");
-        html.ShouldContain("2 Jan 2026, 12:00:00 UTC");
+        html.ShouldContain("2 Jan 2026<span>, </span></span>12:00:00 UTC");
     }
 
     [Fact]

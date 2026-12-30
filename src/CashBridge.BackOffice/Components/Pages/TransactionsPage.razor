@@ -58,7 +58,7 @@
           @* The API sorts and filters. The grid only says which header was clicked. *@
           <RadzenDataGrid TItem="TransactionItem" Data="_page.Items" Count="_page.Total" LoadData="_ => { }" AllowSorting="true" Sort="ChangeSort" Value="SelectedRows" SelectionMode="DataGridSelectionMode.Single" RowSelect="row => Open(row.Id)" AllowAlternatingRows="false" class="transaction-table">
             <Columns>
-              <RadzenDataGridColumn Property="@nameof(TransactionItem.CreatedAt)" SortOrder="OrderOf(byAmount: false)" SortOrderSequence="Orders" Title="@Texts["Column_Transaction"]" CssClass="cell-number" Width="13.5rem">
+              <RadzenDataGridColumn Property="@nameof(TransactionItem.CreatedAt)" SortOrder="OrderOf(byAmount: false)" SortOrderSequence="Orders" Title="@Texts["Column_Transaction"]" CssClass="cell-number" WhiteSpace="WhiteSpace.Wrap" Width="14rem">
                 <Template Context="row">
                   <a href="@AddressOf(row.Id)" @ref="_links[row.Id]" @onclick:stopPropagation="true">@TransactionNumbers.Shorten(row.Id)</a>
                   <small><Moment Time="row.CreatedAt" /></small>
@@ -70,10 +70,10 @@
               <RadzenDataGridColumn Sortable="false" Title="@Texts["Column_Atm"]" CssClass="cell-place" WhiteSpace="WhiteSpace.Wrap" Visible="Id is null">
                 <Template Context="row"><span>@_names.AtmName(row.DeviceId)</span><small>@_names.OperatorName(row.DeviceId)</small></Template>
               </RadzenDataGridColumn>
-              <RadzenDataGridColumn Sortable="false" Title="@Texts["Column_Bank"]" CssClass="cell-bank" WhiteSpace="WhiteSpace.Wrap" Width="9rem" Visible="Id is null">
+              <RadzenDataGridColumn Sortable="false" Title="@Texts["Column_Bank"]" CssClass="cell-bank" HeaderCssClass="cell-bank" WhiteSpace="WhiteSpace.Wrap" Width="9rem" Visible="Id is null">
                 <Template Context="row"><span>@_names.ParticipantName(row.ProviderId)</span></Template>
               </RadzenDataGridColumn>
-              <RadzenDataGridColumn Property="@nameof(TransactionItem.Amount)" SortOrder="OrderOf(byAmount: true)" SortOrderSequence="Orders" Title="@Texts["Column_Amount"]" CssClass="cell-amount" TextAlign="TextAlign.Right" Width="10rem">
+              <RadzenDataGridColumn Property="@nameof(TransactionItem.Amount)" SortOrder="OrderOf(byAmount: true)" SortOrderSequence="Orders" Title="@Texts["Column_Amount"]" CssClass="cell-amount" TextAlign="TextAlign.Right" Width="9.75rem">
                 <Template Context="row">
                   <strong><MoneyDisplay MinorUnits="row.Amount.MinorUnits" Currency="@row.Amount.Currency" /></strong>
                   @if (row.DispensedAmount is { } dispensed && dispensed != row.Amount)
