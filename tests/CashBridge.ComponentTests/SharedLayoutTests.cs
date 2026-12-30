@@ -26,6 +26,29 @@ public sealed class SharedLayoutTests : UiTestContext
     }
 
     [Fact]
+    public void PageWithBackLink_displayed_hasItInTheHeader()
+    {
+        var layout = Render<UiLayout>(parameters => parameters
+            .Add(shared => shared.Title, "Any application")
+            .Add(shared => shared.HeaderStart, "<a id=\"back\" href=\"/\">Back</a>"));
+
+        layout.Find("header #back").NextElementSibling!.TextContent.ShouldBe("Any application");
+    }
+
+    [Theory]
+    [InlineData(Variant.Filled, "rz-variant-filled")]
+    [InlineData(Variant.Outlined, "rz-variant-outlined")]
+    public void ButtonLink_displayed_looksLikeButtonOfItsVariant(Variant variant, string expectedClass)
+    {
+        var link = Render<ButtonLink>(parameters => parameters
+            .Add(button => button.Href, "/scan")
+            .Add(button => button.Variant, variant)
+            .AddChildContent("Next")).Find("a[href='/scan']");
+
+        link.ClassList.ShouldContain(expectedClass);
+    }
+
+    [Fact]
     public void TextWithMarkup_displayed_staysText()
     {
         var layout = Render<UiLayout>(parameters => parameters.Add(shared => shared.Title, "<script>alert(1)</script>"));

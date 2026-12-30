@@ -34,7 +34,7 @@ builder.Services.AddNotificationsModule(builder.Configuration);
 var app = builder.Build();
 
 app.UseApiErrors();
-app.UseLoginLimit();
+app.UseAnonymousLimit();
 app.UseReadableForms();
 app.UseAuthentication();
 app.UseRequestLimit();
@@ -46,7 +46,7 @@ app.UseIdempotency();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
     .AllowAnonymous().DisableRateLimiting();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
-    .AllowAnonymous().DisableRateLimiting();
+    .AllowAnonymous();
 
 app.MapParticipantsEndpoints();
 app.MapDevicesEndpoints();

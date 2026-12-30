@@ -6,5 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\CashBridge.SharedKernel\CashBridge.SharedKernel.csproj" />
     <ProjectReference Include="..\..\src\Modules\*\*.csproj" />
+    <ProjectReference Include="..\..\simulators\CashBridge.Simulators.Device\CashBridge.Simulators.Device.csproj" />
   </ItemGroup>
 </Project>

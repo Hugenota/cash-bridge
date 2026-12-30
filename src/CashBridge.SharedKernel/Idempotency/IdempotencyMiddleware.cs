@@ -1,6 +1,7 @@
 using System.Data;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.RateLimiting;
 using CashBridge.SharedKernel.Http;
 using CashBridge.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Http;
@@ -16,8 +17,15 @@ internal sealed record IdempotencyMetadata(Type ContextType);
 /// Runs an endpoint and stores its answer in one database transaction. It is a middleware and not an endpoint filter,
 /// because a filter runs after the request body has been read and before the response is written.
 /// </summary>
-internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider clock)
+internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider clock) : IDisposable
 {
+    /// <summary>
+    /// The connection pool has 100 connections by default. A request holds one, and may need a second one to call another
+    /// module. Requests that wait for a locked row hold one too. If they took them all, the request with the lock could
+    /// never finish, and the whole API would stop. So the limit covers every request, not only those that need two.
+    /// </summary>
+    private const int MaxRunningRequests = 40;
+
     private const string HeaderName = "Idempotency-Key";
     private const int MinKeyLength = 16;
     private const int MaxKeyLength = 200;
@@ -34,6 +42,18 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider c
 
     private static readonly Error InProgress =
         new("idempotency_request_in_progress", "The first request with this idempotency key is still running. Try again.");
+
+    private static readonly Error TooManyRequests =
+        new("too_many_requests", "Too many operations are running. Try again.");
+
+    private readonly ConcurrencyLimiter _running = new(new ConcurrencyLimiterOptions
+    {
+        PermitLimit = MaxRunningRequests,
+        QueueLimit = 100,
+        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+    });
+
+    public void Dispose() => _running.Dispose();
 
     public async Task InvokeAsync(HttpContext http)
     {
@@ -62,13 +82,27 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider c
         }
 
         var context = (ModuleDbContext)http.RequestServices.GetRequiredService(metadata.ContextType);
-        await ExecuteOnceAsync(http, context, clientId, key);
+
+        // Reads the whole body first. A client that sends it slowly must not keep others out.
+        var requestHash = await HashRequestAsync(http.Request, http.RequestAborted);
+
+        // Waiting here is harmless, because the request holds no connection yet.
+        using var permit = await _running.AcquireAsync(1, http.RequestAborted);
+        if (!permit.IsAcquired)
+        {
+            http.Response.Headers.RetryAfter = "1";
+            await TooManyRequests.ToProblem(StatusCodes.Status429TooManyRequests).ExecuteAsync(http);
+
+            return;
+        }
+
+        await ExecuteOnceAsync(http, context, clientId, key, requestHash);
     }
 
-    private async Task ExecuteOnceAsync(HttpContext http, ModuleDbContext context, string clientId, string key)
+    private async Task ExecuteOnceAsync(
+        HttpContext http, ModuleDbContext context, string clientId, string key, byte[] requestHash)
     {
         var keyHash = SHA256.HashData(Encoding.UTF8.GetBytes($"{clientId}\n{key}"));
-        var requestHash = await HashRequestAsync(http.Request, http.RequestAborted);
         await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, http.RequestAborted);
 
         // The lock belongs to the transaction. It disappears with a lost connection, so a key can never get stuck.
@@ -96,8 +130,8 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider c
 
         var body = await RunEndpointAsync(http);
 
-        // A server error or a refusal because of a limit is not final. Without a commit, the client can repeat the request.
-        if (http.Response.StatusCode is < StatusCodes.Status500InternalServerError and not StatusCodes.Status429TooManyRequests)
+        // Without a commit, the client can repeat the request with the same key.
+        if (IsFinal(http.Response))
         {
             // The endpoint has already saved what it wanted to keep.
             context.ChangeTracker.Clear();
@@ -119,6 +153,14 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider c
 
         await http.Response.Body.WriteAsync(body, http.RequestAborted);
     }
+
+    /// <summary>
+    /// A server error, a limit, and every refusal with a <c>Retry-After</c> header are temporary. Storing them would
+    /// repeat an outdated refusal for seven days.
+    /// </summary>
+    private static bool IsFinal(HttpResponse response) =>
+        response.StatusCode is < StatusCodes.Status500InternalServerError and not StatusCodes.Status429TooManyRequests
+        && response.Headers.RetryAfter.Count == 0;
 
     /// <summary>Runs the endpoint and keeps its answer back until the transaction is committed.</summary>
     private async Task<byte[]> RunEndpointAsync(HttpContext http)

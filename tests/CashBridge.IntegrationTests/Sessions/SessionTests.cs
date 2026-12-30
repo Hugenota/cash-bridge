@@ -105,7 +105,7 @@ public sealed class SessionTests(PostgresFixture postgres) : ApiTest(postgres)
     }
 
     [Fact]
-    public async Task UnknownTokens_aboveTheLimit_blockOnlyThatProviderForAMinute()
+    public async Task UnknownTokens_aboveTheLimit_areLimitedWithoutBlockingRealOnes()
     {
         var token = TokenOf(await OpenAsync());
 
@@ -113,13 +113,13 @@ public sealed class SessionTests(PostgresFixture postgres) : ApiTest(postgres)
 
         codes.Count(code => code == "session_not_found").ShouldBe(20);
         codes.Count(code => code == "too_many_failed_claims").ShouldBe(10);
-        CodeOf(await ClaimAsync(token)).ShouldBe("too_many_failed_claims");
+        CodeOf(await ClaimAsync("guess")).ShouldBe("too_many_failed_claims");
+        CodeOf(await ClaimAsync(token)).ShouldBeNull();
         CodeOf(await ClaimAsync("guess", ParticipantId.New())).ShouldBe("session_not_found");
 
         Api.Clock.Advance(TimeSpan.FromMinutes(1));
 
         CodeOf(await ClaimAsync("guess")).ShouldBe("session_not_found");
-        CodeOf(await ClaimAsync(token)).ShouldBeNull();
     }
 
     [Fact]

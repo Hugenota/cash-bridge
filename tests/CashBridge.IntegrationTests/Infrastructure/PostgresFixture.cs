@@ -47,6 +47,10 @@ public sealed class PostgresFixture : IAsyncLifetime
             return;
         }
 
+        // Tests may delete history that the application may not. The setting ends with this connection.
+        await using var disableTriggers = new NpgsqlCommand("SET session_replication_role = replica", connection);
+        await disableTriggers.ExecuteNonQueryAsync(cancellationToken);
+
         var respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
         {
             DbAdapter = DbAdapter.Postgres,

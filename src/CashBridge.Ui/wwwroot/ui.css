@@ -49,6 +49,33 @@ h1:focus {
   text-transform: none;
 }
 
+/* Without a fill, because the faded one of the theme is hard to read. */
+.rz-button.rz-button-md.rz-state-disabled,
+.rz-button.rz-button-md:disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--rz-text-secondary-color);
+  color: var(--rz-text-secondary-color);
+  opacity: 1;
+}
+
+.field-error {
+  align-items: flex-start;
+  color: var(--rz-danger);
+  display: flex;
+  font-weight: 500;
+  gap: 0.375rem;
+}
+
+.visually-hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
 .rz-badge {
   align-items: center;
   display: inline-flex;

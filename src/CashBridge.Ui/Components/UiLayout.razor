@@ -3,6 +3,7 @@
 <SimulationNotice />
 
 <header class="ui-header">
+  @HeaderStart
   <span class="ui-title">@Title</span>
   <LanguageSwitch />
   <RadzenAppearanceToggle AriaLabel="@Texts["DarkTheme"]" />
@@ -12,16 +13,16 @@
   @ChildContent
 </main>
 
-<div id="blazor-error-ui" role="alert" data-nosnippet>
-  @Texts["UnhandledError"]
-  <a href="." class="reload">@Texts["Reload"]</a>
-  <button type="button" class="dismiss" aria-label="@Texts["Close"]">&times;</button>
-</div>
+<UnhandledErrorBar />
 
 @code {
   /// <summary>The name of the application.</summary>
   [Parameter, EditorRequired]
   public string Title { get; set; } = string.Empty;
+
+  /// <summary>Placed before the title, for example a <see cref="BackLink"/>.</summary>
+  [Parameter]
+  public RenderFragment? HeaderStart { get; set; }
 
   [Parameter]
   public RenderFragment? ChildContent { get; set; }

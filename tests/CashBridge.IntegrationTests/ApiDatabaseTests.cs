@@ -19,7 +19,7 @@ public sealed class ApiDatabaseTests(PostgresFixture postgres) : ApiTest(postgre
         (await context.Database.GetPendingMigrationsAsync(CancellationToken)).ShouldBeEmpty();
         var tables = await context.Database.SqlQuery<string>(
             $"""SELECT tablename::text AS "Value" FROM pg_tables WHERE schemaname = 'transactions'""").ToListAsync(CancellationToken);
-        tables.ShouldBe(["__EFMigrationsHistory", "outbox_messages", "inbox_messages", "idempotency_keys", "withdrawals"], ignoreOrder: true);
+        tables.ShouldBe(["__EFMigrationsHistory", "outbox_messages", "inbox_messages", "idempotency_keys", "withdrawals", "transaction_events"], ignoreOrder: true);
     }
 
     [Theory]

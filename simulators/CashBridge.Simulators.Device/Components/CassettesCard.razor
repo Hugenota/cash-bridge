@@ -1,0 +1,42 @@
+@inherits EngineComponent
+@inject IStringLocalizer<AtmTexts> Texts
+
+<RadzenCard class="panel-card">
+  <h2>@Texts["Cassettes_Title"]</h2>
+  <table class="cassettes">
+    <thead>
+      <tr>
+        <th scope="col">@Texts["Cassettes_Note"]</th>
+        <th scope="col">@Texts["Cassettes_Fill"]</th>
+        <th scope="col" class="end">@Texts["Cassettes_Count"]</th>
+      </tr>
+    </thead>
+    <tbody>
+      @{
+        // Before the first loading there is nothing to warn about.
+        // The numbers come from the journal.
+        var isUnknown = View.Reason == OutOfServiceReason.JournalBroken;
+        var isLoaded = View.Cassettes.Any();
+      }
+      @foreach (var (denomination, capacity) in View.Capacity)
+      {
+        var count = View.Cassettes[denomination];
+        var isLow = isLoaded && count < capacity * LowShare;
+        <tr @key="denomination">
+          <td>@MoneyDisplay.FormatShort(denomination, View.Currency)</td>
+          <td>
+            @* The next column says the same in digits. *@
+            <div aria-hidden="true">
+              <RadzenProgressBar Value="count" Max="Math.Max(capacity, 1)" ShowValue="false" ProgressBarStyle="@(isLow ? ProgressBarStyle.Warning : ProgressBarStyle.Primary)" />
+            </div>
+          </td>
+          <td class="end">@(isUnknown ? "\u2013" : count)@(isLow ? " " + Texts["Cassettes_Low"] : null)</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</RadzenCard>
+
+@code {
+  private const double LowShare = 0.2;
+}

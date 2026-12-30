@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Account_AllWithdrawals" xml:space="preserve">
+    <value>Wszystkie wypłaty</value>
+  </data>
+  <data name="Account_Available" xml:space="preserve">
+    <value>Dostępne środki</value>
+  </data>
+  <data name="Account_Balance" xml:space="preserve">
+    <value>Saldo</value>
+  </data>
+  <data name="Account_Choose" xml:space="preserve">
+    <value>Wybierz rachunek</value>
+  </data>
+  <data name="Account_OnHold" xml:space="preserve">
+    <value>zablokowane</value>
+  </data>
+  <data name="Account_Recent" xml:space="preserve">
+    <value>Ostatnie wypłaty</value>
+  </data>
+  <data name="Account_Title" xml:space="preserve">
+    <value>Rachunek</value>
+  </data>
+  <data name="Account_Withdraw" xml:space="preserve">
+    <value>Wypłać kodem QR</value>
+  </data>
+  <data name="Error_Text" xml:space="preserve">
+    <value>Spróbuj ponownie za chwilę.</value>
+  </data>
+  <data name="Error_Title" xml:space="preserve">
+    <value>Coś poszło nie tak</value>
+  </data>
+  <data name="Label_AwaitingConsent" xml:space="preserve">
+    <value>Czeka na zgodę</value>
+  </data>
+  <data name="Label_Declined" xml:space="preserve">
+    <value>Odrzucona</value>
+  </data>
+  <data name="Label_DeclinedByCustomer" xml:space="preserve">
+    <value>Odrzucona przez Ciebie</value>
+  </data>
+  <data name="Label_Expired" xml:space="preserve">
+    <value>Wygasła</value>
+  </data>
+  <data name="Label_InProgress" xml:space="preserve">
+    <value>W toku</value>
+  </data>
+  <data name="Label_PaidOut" xml:space="preserve">
+    <value>Wypłacona</value>
+  </data>
+  <data name="Label_PartlyPaidOut" xml:space="preserve">
+    <value>Częściowa</value>
+  </data>
+  <data name="Label_Released" xml:space="preserve">
+    <value>Zwolniona</value>
+  </data>
+  <data name="NotFound_Text" xml:space="preserve">
+    <value>Adres jest błędny albo strona już nie istnieje.</value>
+  </data>
+  <data name="NotFound_Title" xml:space="preserve">
+    <value>Nie znaleziono strony</value>
+  </data>
+  <data name="Payment_Account" xml:space="preserve">
+    <value>Z rachunku</value>
+  </data>
+  <data name="Payment_Amount" xml:space="preserve">
+    <value>Wypłacasz gotówkę</value>
+  </data>
+  <data name="Payment_BackToAccount" xml:space="preserve">
+    <value>Wróć do rachunku</value>
+  </data>
+  <data name="Payment_Closed" xml:space="preserve">
+    <value>Ta wypłata jest już zakończona.</value>
+  </data>
+  <data name="Payment_Decline" xml:space="preserve">
+    <value>Odrzuć</value>
+  </data>
+  <data name="Payment_Device" xml:space="preserve">
+    <value>Bankomat</value>
+  </data>
+  <data name="Payment_Number" xml:space="preserve">
+    <value>Numer transakcji:</value>
+  </data>
+  <data name="Payment_Operator" xml:space="preserve">
+    <value>Operator bankomatu</value>
+  </data>
+  <data name="Payment_TimeLeft" xml:space="preserve">
+    <value>Pozostało</value>
+  </data>
+  <data name="Payment_Title" xml:space="preserve">
+    <value>Wypłata</value>
+  </data>
+  <data name="Payment_ToPin" xml:space="preserve">
+    <value>Dalej do PIN-u</value>
+  </data>
+  <data name="Payment_WarningText" xml:space="preserve">
+    <value>Kod od innej osoby to próba oszustwa.</value>
+  </data>
+  <data name="Payment_WarningTitle" xml:space="preserve">
+    <value>Potwierdź tylko, jeśli stoisz przy tym bankomacie.</value>
+  </data>
+  <data name="Pin_Confirm" xml:space="preserve">
+    <value>Potwierdź wypłatę</value>
+  </data>
+  <data name="Pin_Demo" xml:space="preserve">
+    <value>PIN demonstracyjny: 1234</value>
+  </data>
+  <data name="Pin_Digit" xml:space="preserve">
+    <value>PIN, cyfra {0} z {1}</value>
+  </data>
+  <data name="Pin_Locked" xml:space="preserve">
+    <value>PIN jest zablokowany jeszcze przez {0}. Nic nie pobrano. Gdy się odblokuje, zacznij wypłatę od nowa na bankomacie.</value>
+  </data>
+  <data name="Pin_Title" xml:space="preserve">
+    <value>Podaj PIN, aby wypłacić</value>
+  </data>
+  <data name="Pin_Wrong" xml:space="preserve">
+    <value>Błędny PIN. Pozostały {0} próby.</value>
+  </data>
+  <data name="Pin_WrongLast" xml:space="preserve">
+    <value>Błędny PIN. Pozostała 1 próba.</value>
+  </data>
+  <data name="Result_Confirming" xml:space="preserve">
+    <value>Potwierdzamy wypłatę</value>
+  </data>
+  <data name="Result_ConfirmingLong" xml:space="preserve">
+    <value>To trwa dłużej niż zwykle. Możesz zamknąć aplikację, wynik będzie w historii.</value>
+  </data>
+  <data name="Result_ConfirmingText" xml:space="preserve">
+    <value>To może potrwać chwilę. Kwota jest zablokowana na rachunku. Nie skanuj kodu ponownie.</value>
+  </data>
+  <data name="Result_CurrencyMismatch" xml:space="preserve">
+    <value>Inna waluta rachunku</value>
+  </data>
+  <data name="Result_CurrencyMismatchText" xml:space="preserve">
+    <value>Ten rachunek ma inną walutę niż wypłata. Zacznij od nowa i wybierz właściwy rachunek.</value>
+  </data>
+  <data name="Result_Declined" xml:space="preserve">
+    <value>Wypłata odrzucona</value>
+  </data>
+  <data name="Result_DeclinedByCustomer" xml:space="preserve">
+    <value>Odrzucona przez Ciebie</value>
+  </data>
+  <data name="Result_DeclinedText" xml:space="preserve">
+    <value>Nic nie pobrano z rachunku.</value>
+  </data>
+  <data name="Result_Expired" xml:space="preserve">
+    <value>Czas minął</value>
+  </data>
+  <data name="Result_ExpiredText" xml:space="preserve">
+    <value>Czas na potwierdzenie minął. Nic nie pobrano. Zacznij wypłatę od nowa na bankomacie.</value>
+  </data>
+  <data name="Result_InsufficientFunds" xml:space="preserve">
+    <value>Za mało środków</value>
+  </data>
+  <data name="Result_InsufficientFundsText" xml:space="preserve">
+    <value>Wypłata została odrzucona, nic nie pobrano. Wybierz na bankomacie niższą kwotę i zeskanuj nowy kod.</value>
+  </data>
+  <data name="Result_PaidOut" xml:space="preserve">
+    <value>Wypłacono gotówkę</value>
+  </data>
+  <data name="Result_PaidOutText" xml:space="preserve">
+    <value>Kwotę pobrano z rachunku.</value>
+  </data>
+  <data name="Result_PartlyPaidOut" xml:space="preserve">
+    <value>Wypłacono część kwoty</value>
+  </data>
+  <data name="Result_PartlyPaidOutText" xml:space="preserve">
+    <value>Bankomat nie wydał pozostałych {0}. Ta kwota jest znów dostępna.</value>
+  </data>
+  <data name="Result_Released" xml:space="preserve">
+    <value>Nie wypłacono gotówki</value>
+  </data>
+  <data name="Result_ReleasedText" xml:space="preserve">
+    <value>Nic nie pobrano. Kwota {0} jest znów dostępna na rachunku.</value>
+  </data>
+  <data name="Result_TakeCash" xml:space="preserve">
+    <value>Odbierz gotówkę z bankomatu</value>
+  </data>
+  <data name="Result_TakeCashLong" xml:space="preserve">
+    <value>Jeśli bankomat nie wydał gotówki, nie ponawiaj wypłaty. Wyjaśniamy wynik, a kwota pozostaje zablokowana.</value>
+  </data>
+  <data name="Result_TakeCashText" xml:space="preserve">
+    <value>Bankomat przygotowuje gotówkę. Kwota jest zablokowana na rachunku.</value>
+  </data>
+  <data name="Scan_Again" xml:space="preserve">
+    <value>Zeskanuj ponownie</value>
+  </data>
+  <data name="Scan_Code" xml:space="preserve">
+    <value>Kod z bankomatu</value>
+  </data>
+  <data name="Scan_Continue" xml:space="preserve">
+    <value>Dalej</value>
+  </data>
+  <data name="Scan_NoCamera" xml:space="preserve">
+    <value>Aparat jest niedostępny. Wklej kod.</value>
+  </data>
+  <data name="Scan_OrPaste" xml:space="preserve">
+    <value>albo wklej kod</value>
+  </data>
+  <data name="Scan_Point" xml:space="preserve">
+    <value>Skieruj aparat na kod na ekranie bankomatu.</value>
+  </data>
+  <data name="Scan_Reading" xml:space="preserve">
+    <value>Odczytujemy kod</value>
+  </data>
+  <data name="Scan_ReadingText" xml:space="preserve">
+    <value>To może potrwać do minuty.</value>
+  </data>
+  <data name="Scan_Title" xml:space="preserve">
+    <value>Wypłata kodem QR</value>
+  </data>
+  <data name="Scan_cashbridge_unavailable" xml:space="preserve">
+    <value>Nie udało się odczytać kodu, bo usługa nie odpowiada. Spróbuj ponownie za chwilę.</value>
+  </data>
+  <data name="Scan_qr_invalid" xml:space="preserve">
+    <value>To nie jest kod wypłaty z bankomatu. Sprawdź, czy został skopiowany w całości.</value>
+  </data>
+  <data name="Scan_session_already_claimed" xml:space="preserve">
+    <value>Ten kod został już użyty. Pokaż na bankomacie nowy.</value>
+  </data>
+  <data name="Scan_session_expired" xml:space="preserve">
+    <value>Ten kod wygasł. Pokaż na bankomacie nowy i zeskanuj go.</value>
+  </data>
+  <data name="Scan_session_not_found" xml:space="preserve">
+    <value>Nie znamy tego kodu. Zeskanuj kod z ekranu bankomatu.</value>
+  </data>
+  <data name="Scan_session_not_supported" xml:space="preserve">
+    <value>Tej operacji nie można wykonać w tej aplikacji.</value>
+  </data>
+  <data name="Scan_too_many_failed_claims" xml:space="preserve">
+    <value>Za dużo błędnych kodów. Spróbuj ponownie za minutę.</value>
+  </data>
+  <data name="Withdrawals_Empty" xml:space="preserve">
+    <value>Nie masz jeszcze wypłat.</value>
+  </data>
+  <data name="Withdrawals_Of" xml:space="preserve">
+    <value>z</value>
+  </data>
+  <data name="Withdrawals_Title" xml:space="preserve">
+    <value>Wypłaty</value>
+  </data>
+  <data name="Withdrawals_Today" xml:space="preserve">
+    <value>dziś</value>
+  </data>
+  <data name="Withdrawals_Yesterday" xml:space="preserve">
+    <value>wczoraj</value>
+  </data>
+</root>

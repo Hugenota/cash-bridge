@@ -1,0 +1,9 @@
+@page "/not-found"
+@layout MainLayout
+@inject IStringLocalizer<BankTexts> Texts
+
+<PageTitle>@Texts["NotFound_Title"] · Demo Bank</PageTitle>
+
+<h1>@Texts["NotFound_Title"]</h1>
+<p>@Texts["NotFound_Text"]</p>
+<ButtonLink Href="/">@Texts["Payment_BackToAccount"]</ButtonLink>

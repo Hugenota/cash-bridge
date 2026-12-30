@@ -12,7 +12,10 @@ public static class AccessPolicies
     /// <summary>A provider only, scope <c>partner.transactions</c>.</summary>
     public const string Provider = "provider";
 
-    /// <summary>A device, scope <c>device.operate</c>.</summary>
+    /// <summary>
+    /// A device, scope <c>device.operate</c>, also when it is suspended. Meant for the result of an operation that has
+    /// already started. Everything else needs the policy of an active device from the module Devices.
+    /// </summary>
     public const string Device = "device";
 
     /// <summary>Any employee signed in to the BackOffice, scope <c>admin</c>.</summary>

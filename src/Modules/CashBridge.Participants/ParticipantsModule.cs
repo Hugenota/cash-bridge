@@ -16,6 +16,7 @@ public static class ParticipantsModule
     {
         services.AddModuleDatabase<ParticipantsDbContext>(ParticipantsDbContext.Schema);
         services.AddScoped<IParticipantDirectory, ParticipantDirectory>();
+        services.AddScoped<IDeviceClients, DeviceClients>();
         services.AddIdentity(IdentitySettings.Read(configuration, environment.IsDevelopment()), environment.IsDevelopment());
 
         return services;

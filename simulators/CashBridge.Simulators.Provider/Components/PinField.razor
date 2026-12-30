@@ -1,0 +1,48 @@
+@implements IAsyncDisposable
+@inject IJSRuntime Script
+@inject IStringLocalizer<BankTexts> Texts
+
+<RadzenSecurityCode @ref="_field" Count="4" Type="SecurityCodeType.Password" Gap="0.75rem" AriaLabel="PIN"
+                    InputAriaLabelFormat="@Texts["Pin_Digit"]" Value="@Value" ValueChanged="@((string value) => ValueChanged.InvokeAsync(value))" />
+
+@code {
+  private RadzenSecurityCode _field = default!;
+  private IJSObjectReference? _module;
+
+  [Parameter, EditorRequired]
+  public string Value { get; set; } = string.Empty;
+
+  [Parameter]
+  public EventCallback<string> ValueChanged { get; set; }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      _module = await Script.InvokeAsync<IJSObjectReference>("import", "./Components/PinField.razor.js");
+      await _module.InvokeVoidAsync("prepare", _field.Element);
+    }
+
+    if (_module is not null)
+    {
+      await _module.InvokeVoidAsync("clearEmpty", _field.Element);
+    }
+  }
+
+  public async ValueTask DisposeAsync()
+  {
+    try
+    {
+      if (_module is not null)
+      {
+        await _module.DisposeAsync();
+      }
+    }
+    catch (JSDisconnectedException)
+    {
+      // The page is closed, so there is nothing to release.
+    }
+
+    GC.SuppressFinalize(this);
+  }
+}

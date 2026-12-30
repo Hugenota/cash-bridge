@@ -31,6 +31,17 @@ public sealed class MoneyDisplayTests : UiTestContext
     public void UnknownCurrency_displayed_showsItsCode() =>
         Display(100, "USD").ShouldBe("1.00\u00a0USD");
 
+    [Theory]
+    [InlineData("en", 100_000, "1,000\u00a0z\u0142")]
+    [InlineData("pl", 100_000, "1\u00a0000\u00a0z\u0142")]
+    [InlineData("en", 100_050, "1,000.50\u00a0z\u0142")]
+    public void ShortAmount_formatted_dropsOnlyZeroDecimals(string language, long minorUnits, string expected)
+    {
+        UseLanguage(language);
+
+        MoneyDisplay.FormatShort(minorUnits, "PLN").ShouldBe(expected);
+    }
+
     private string Display(long minorUnits, string currency) =>
         Render<MoneyDisplay>(parameters => parameters
             .Add(money => money.MinorUnits, minorUnits)

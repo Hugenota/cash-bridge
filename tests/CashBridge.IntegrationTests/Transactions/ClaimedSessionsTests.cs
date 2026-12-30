@@ -4,6 +4,7 @@ using CashBridge.Sessions.Contracts;
 using CashBridge.SharedKernel;
 using CashBridge.SharedKernel.Persistence;
 using CashBridge.Transactions;
+using CashBridge.Transactions.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 

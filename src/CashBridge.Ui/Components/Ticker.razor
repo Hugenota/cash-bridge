@@ -1,0 +1,54 @@
+@implements IDisposable
+@inject ILogger<Ticker> Logger
+@inject TimeProvider Clock
+
+@* Shows nothing. Runs OnTick in every period, but only on a live screen: not while the server prepares the first response. *@
+
+@code {
+  private ITimer? _timer;
+  private bool _busy;
+
+  [Parameter, EditorRequired]
+  public TimeSpan Period { get; set; }
+
+  [Parameter, EditorRequired]
+  public EventCallback OnTick { get; set; }
+
+  protected override void OnAfterRender(bool firstRender)
+  {
+    if (firstRender)
+    {
+      _timer = Clock.CreateTimer(_ => InvokeAsync(TickAsync), null, Period, Period);
+    }
+  }
+
+  public void Dispose()
+  {
+    _timer?.Dispose();
+    _timer = null;
+  }
+
+  private async Task TickAsync()
+  {
+    // A slow tick is not joined by the next one, and nothing runs after the screen was closed.
+    if (_busy || _timer is null)
+    {
+      return;
+    }
+
+    _busy = true;
+    try
+    {
+      await OnTick.InvokeAsync();
+    }
+    catch (Exception exception)
+    {
+      // The next tick tries again. Passing it on would end the whole screen because of one lost read.
+      LogFailed(Logger, exception);
+    }
+    finally
+    {
+      _busy = false;
+    }
+  }
+}

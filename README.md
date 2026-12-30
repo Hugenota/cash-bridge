@@ -46,12 +46,16 @@ dotnet user-secrets set "CashBridge:ClientSecret" "<DEMO_BANK_CLIENT_SECRET>" --
 
 The demo bank opens two accounts, PLN and EUR, with the PIN 1234. The accounts are fictional.
 
+The provider simulator is also the application of the bank's customer. Open it on a phone or in a narrow window next to the ATM. It reads the QR code with the camera, or you can paste the code. Browsers allow the camera only on `localhost` and over HTTPS. The camera uses [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0), stored in the repository with its license.
+
 | Application | Command | Address |
 |---|---|---|
 | API | `dotnet run --project src/CashBridge.Api` | http://localhost:5100 |
 | BackOffice | `dotnet run --project src/CashBridge.BackOffice` | http://localhost:5200 |
 | Provider simulator | `dotnet run --project simulators/CashBridge.Simulators.Provider` | http://localhost:5300 |
 | Device simulator | `dotnet run --project simulators/CashBridge.Simulators.Device` | http://localhost:5400 |
+
+The device simulator is an ATM. An administrator adds it with `POST /admin/devices` and gets a one-time code from `POST /admin/devices/{id}/registration-code`. Start the simulator with that code in `Device:RegistrationCode` (or `DEVICE_REGISTRATION_CODE` in `.env`). A new code replaces a revoked key. The simulator creates its private key and keeps it, together with its journal, outside the repository. Open it in a browser window next to the bank's application: the screen of the ATM has a service panel beside it, where you can register the device, load the cassettes, and read the journal. In Development it can also be operated without a screen under `/service`.
 
 Every commit on `main` that passes the vulnerability scan is also published as four container images, tagged with the full commit SHA:
 

@@ -1,0 +1,14 @@
+@page "/payments/{PaymentId:guid}"
+
+@* The key gives every payment a screen of its own. Otherwise a step in the history of the browser from one payment to
+   another would keep the amount, the PIN and the unfinished work of the previous one. *@
+<PaymentScreen @key="PaymentId" PaymentId="PaymentId" Step="@Step" />
+
+@code {
+  [Parameter]
+  public Guid PaymentId { get; set; }
+
+  /// <summary>"pin" opens the second step of the consent. It is in the address, so the back button of the browser works.</summary>
+  [SupplyParameterFromQuery]
+  private string? Step { get; set; }
+}

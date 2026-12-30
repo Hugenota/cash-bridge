@@ -1,0 +1,22 @@
+@* The main message of a screen: an icon in a circle, a heading and a description. *@
+<div class="result">
+  <div class="result-icon result-@Tone.ToString().ToLowerInvariant()" aria-hidden="true">
+    <RadzenIcon Icon="@Icon" />
+  </div>
+  <h1 tabindex="-1">@Heading</h1>
+  @ChildContent
+</div>
+
+@code {
+  [Parameter, EditorRequired]
+  public string Icon { get; set; } = string.Empty;
+
+  [Parameter, EditorRequired]
+  public ResultTone Tone { get; set; }
+
+  [Parameter, EditorRequired]
+  public string Heading { get; set; } = string.Empty;
+
+  [Parameter]
+  public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,492 @@
+/* The screen of the ATM with a service panel next to it. Sizes follow the distance from which people look at an ATM. */
+.stage {
+  align-items: start;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 57.5rem);
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.atm {
+  background: var(--rz-base-background-color);
+  border: 0.625rem solid #2b2b2b;
+  border-radius: 1rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  font-size: 1.375rem;
+  line-height: 1.5;
+  min-height: 39.625rem;
+  overflow: hidden;
+}
+
+.atm-header {
+  align-items: center;
+  background: var(--rz-header-background-color);
+  color: var(--rz-header-color);
+  display: flex;
+  gap: 1rem;
+  padding: 0.75rem 1.75rem;
+}
+
+.atm-header p {
+  display: grid;
+  flex: 1;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.atm-header strong {
+  font-size: 1.25rem;
+}
+
+.atm .atm-header .language-switch a {
+  font-size: 1.25rem;
+  height: 3.5rem;
+  width: 3.5rem;
+}
+
+/* The default focus color equals the header background in the light theme. */
+.atm-header :focus-visible {
+  outline: 2px solid var(--rz-header-color) !important;
+  outline-offset: 2px;
+}
+
+.atm-screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 2rem 2.5rem;
+}
+
+.atm .atm-screen h1 {
+  font-size: 2.375rem;
+  line-height: 1.2;
+  margin: 0 0 1.25rem;
+}
+
+.atm-screen p {
+  margin: 0;
+}
+
+.amount {
+  display: block;
+  font-size: 3.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.secondary {
+  color: var(--rz-text-secondary-color);
+}
+
+.atm-screen .rz-button.rz-button-md {
+  font-size: 1.5rem;
+  min-height: 4rem;
+}
+
+.atm-screen .push-down,
+.atm-screen > .buttons {
+  margin-top: auto;
+}
+
+.buttons {
+  display: grid;
+  gap: 1rem;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.atm-screen > .buttons {
+  padding-top: 1.5rem;
+}
+
+.amounts {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 1.5rem;
+}
+
+/* The device offers only what it can pay, so the number of buttons varies. The last one fills its row. */
+.amounts > :last-child:nth-child(3n + 1) {
+  grid-column: span 3;
+}
+
+.amounts > :last-child:nth-child(3n + 2) {
+  grid-column: span 2;
+}
+
+.atm-screen .amounts .rz-button.rz-button-md {
+  font-size: 1.75rem;
+  min-height: 5.25rem;
+}
+
+.messages .result p {
+  margin-top: 1rem;
+}
+
+.messages .result-icon {
+  height: 6rem;
+  margin-top: 0;
+  width: 6rem;
+}
+
+.atm .messages .result h1 {
+  margin-bottom: 0.5rem;
+}
+
+/* Without buttons the message is in the middle. */
+.messages:last-child:has(.result) {
+  margin-block: auto;
+}
+
+.atm-screen .reconnecting {
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+.scan {
+  display: grid;
+  flex: 1;
+  gap: 2.5rem;
+  grid-template-columns: 20.625rem minmax(0, 1fr);
+}
+
+.scan-code {
+  text-align: center;
+}
+
+.scan-code .time-left {
+  color: var(--rz-text-secondary-color);
+  margin-top: 1rem;
+}
+
+.scan-code .countdown {
+  color: var(--rz-text-color);
+}
+
+.qr {
+  background: #fff;
+  border-radius: 0.5rem;
+  display: flex;
+  margin: 0 auto;
+  max-width: 20.625rem;
+  min-width: 15rem;
+}
+
+.qr svg {
+  display: block;
+  height: auto;
+  width: 100%;
+}
+
+.scan-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.atm .scan-text h1 {
+  margin-bottom: 0.5rem;
+}
+
+.scan-text .amount {
+  font-size: 3rem;
+}
+
+.scan-text ol {
+  line-height: 1.75;
+  margin: 1.25rem 0 1.5rem;
+  padding-left: 1.75rem;
+}
+
+.scan-text .buttons {
+  margin-top: auto;
+}
+
+.atm .rz-progressbar,
+.panel .rz-progressbar {
+  border-radius: 0.25rem;
+  height: 0.5rem;
+  overflow: hidden;
+}
+
+.entry {
+  display: grid;
+  flex: 1;
+  column-gap: 2.5rem;
+  grid-template: auto auto 1fr auto / minmax(0, 1fr) 20.625rem;
+}
+
+.entry > * {
+  grid-column: 1;
+}
+
+.entry-value {
+  border: 2px solid var(--rz-primary);
+  border-radius: var(--rz-border-radius);
+  display: block;
+  font-size: 2.5rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  padding: 0.5rem 1rem;
+  text-align: right;
+}
+
+.nearest {
+  padding-top: 1rem;
+}
+
+.nearest .buttons {
+  margin-top: 1rem;
+}
+
+/* In the middle of the first line of its text. */
+.atm-screen .notice .rzi {
+  margin-top: 0.28rem;
+}
+
+.number {
+  white-space: nowrap;
+}
+
+.entry-back .rz-button {
+  width: 100%;
+}
+
+.entry .keypad {
+  align-content: stretch;
+  display: grid;
+  gap: 0.625rem;
+  grid-area: 1 / 2 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.keypad .rz-button.rz-button-md {
+  font-size: 1.75rem;
+  min-height: 6.25rem;
+  padding-inline: 0;
+}
+
+.keypad .rz-button.rz-button-md.delete {
+  font-size: 1.125rem;
+}
+
+.keypad .rzi {
+  font-size: 1.75rem;
+}
+
+.panel {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.panel-card.rz-card {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  padding: 1.25rem;
+}
+
+.panel-card h2 {
+  margin: 0;
+}
+
+.panel-card h2:focus,
+.panel-card p:focus {
+  outline: none;
+}
+
+.panel-card p {
+  margin: 0.5rem 0 0.75rem;
+}
+
+.panel-card > [role="status"]:last-child p {
+  margin-bottom: 0;
+}
+
+/* The button is higher than the heading, but must not move it down. */
+.panel-title {
+  align-items: center;
+  margin-block: -0.5rem;
+  display: flex;
+  justify-content: space-between;
+}
+
+.panel-card label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.panel-card .rz-textbox {
+  height: 2.75rem;
+  margin-bottom: 0.875rem;
+  width: 100%;
+}
+
+.panel-card .field-error {
+  margin-top: -0.375rem;
+}
+
+.panel-card .rz-button {
+  width: 100%;
+}
+
+.panel-card .rz-button.rz-appearance-toggle,
+.panel-title .rz-button {
+  width: auto;
+}
+
+.panel table {
+  border-collapse: collapse;
+  margin-top: 0.5rem;
+  width: 100%;
+}
+
+.panel th,
+.panel td {
+  border-bottom: 1px solid var(--rz-base-300);
+  font-variant-numeric: tabular-nums;
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.panel .journal td:nth-child(2) {
+  white-space: normal;
+  width: 100%;
+}
+
+.panel .cassettes td:nth-child(2) {
+  width: 50%;
+}
+
+.panel .end {
+  padding-right: 0;
+  text-align: right;
+}
+
+@media (min-width: 85rem) {
+  .stage {
+    grid-template-columns: 57.5rem 23.75rem;
+  }
+}
+
+@media (max-width: 43.7rem) {
+  .stage {
+    padding: 0 0 1rem;
+  }
+
+  .atm {
+    border: 0;
+    border-radius: 0;
+    font-size: 1.125rem;
+    min-height: 100dvh;
+  }
+
+  .panel {
+    padding-inline: 1rem;
+  }
+
+  .atm-header {
+    padding: 0.5rem 1rem;
+  }
+
+  .atm-header p {
+    font-size: 0.9375rem;
+  }
+
+  .atm-header strong {
+    font-size: 1.0625rem;
+  }
+
+  .atm .atm-header .language-switch a {
+    font-size: 1rem;
+    height: 2.75rem;
+    width: 2.75rem;
+  }
+
+  .atm-screen {
+    padding: 1.5rem 1rem;
+  }
+
+  .atm .atm-screen h1 {
+    font-size: 1.75rem;
+  }
+
+  .amount,
+  .scan-text .amount {
+    font-size: 2.75rem;
+  }
+
+  .atm-screen .rz-button.rz-button-md,
+  .atm-screen .amounts .rz-button.rz-button-md {
+    font-size: 1.25rem;
+    min-height: 3.5rem;
+  }
+
+  .amounts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .amounts > :last-child:nth-child(n) {
+    grid-column: auto;
+  }
+
+  .amounts > :last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+
+  .scan {
+    gap: 1.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .qr {
+    max-width: 16rem;
+  }
+
+  .atm-screen .notice .rzi {
+    margin-top: 0.1rem;
+  }
+
+  /* Nothing here may stretch or move while the customer types, or the finger hits another digit. */
+  .entry {
+    align-content: start;
+    grid-template: none / minmax(0, 1fr);
+  }
+
+  /* Room for the longest hint, three lines with the buttons, also when there is none. */
+  .nearest {
+    box-sizing: border-box;
+    min-height: 10.75rem;
+  }
+
+  .entry .keypad {
+    grid-area: auto;
+    margin-top: 1rem;
+    order: 1;
+  }
+
+  .entry-back {
+    margin-top: 0.5rem;
+    order: 2;
+  }
+
+  .keypad .rz-button.rz-button-md {
+    min-height: 3.75rem;
+  }
+}
+
+/* Two long texts do not fit next to each other on a phone. */
+@media (max-width: 30rem) {
+  .atm-screen > .buttons {
+    grid-auto-flow: row;
+  }
+}

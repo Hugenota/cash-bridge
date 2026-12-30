@@ -69,13 +69,6 @@ internal sealed class SessionService(SessionsDbContext context, TimeProvider clo
         }
 
         var now = clock.GetUtcNow();
-        var minute = FailedClaims.MinuteOf(now);
-        if (await context.Set<FailedClaims>().AnyAsync(
-            c => c.ProviderId == providerId && c.Minute == minute && c.Count >= FailedClaims.LimitPerMinute, cancellationToken))
-        {
-            return TooManyFailures;
-        }
-
         var tokenHash = QrToken.Hash(token);
         var claim = new SessionClaim
         {
@@ -110,8 +103,40 @@ internal sealed class SessionService(SessionsDbContext context, TimeProvider clo
             }
         }
 
-        return await CountFailureAsync(providerId, minute, cancellationToken) > FailedClaims.LimitPerMinute ? TooManyFailures : NotFound;
+        // Only unknown tokens are limited. Otherwise one customer with forged codes could cut off a whole bank.
+        var failures = await CountFailureAsync(providerId, FailedClaims.MinuteOf(now), cancellationToken);
+
+        return failures > FailedClaims.LimitPerMinute ? TooManyFailures : NotFound;
     }
+
+    public async Task<SessionState?> FindAsync(DeviceId deviceId, SessionId sessionId, CancellationToken cancellationToken)
+    {
+        var session = await context.Sessions.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == sessionId && s.DeviceId == deviceId, cancellationToken);
+
+        return session is null
+            ? null
+            : new SessionState(
+                session.Id,
+                session.Status is SessionStatus.Open && session.ExpiresAt > clock.GetUtcNow(),
+                session.ExpiresAt,
+                session.Claim is null ? null : session.ToClaimed());
+    }
+
+    public async Task<SessionClaimed?> FindLastClaimAsync(DeviceId deviceId, CancellationToken cancellationToken)
+    {
+        var session = await context.Sessions.AsNoTracking()
+            .Where(s => s.DeviceId == deviceId && s.Status == SessionStatus.Claimed)
+            .OrderByDescending(s => s.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return session?.ToClaimed();
+    }
+
+    public Task CloseAsync(DeviceId deviceId, SessionId sessionId, CancellationToken cancellationToken) =>
+        context.Sessions
+            .Where(s => s.Id == sessionId && s.DeviceId == deviceId && s.Status == SessionStatus.Open)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.Status, SessionStatus.Closed), cancellationToken);
 
     private static Result<SessionClaimed> ExplainRefusal(QrSession session, SessionClaim attempt)
     {

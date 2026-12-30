@@ -1,0 +1,28 @@
+label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.or-paste {
+  text-align: center;
+}
+
+form {
+  margin-bottom: 0.75rem;
+}
+
+form ::deep .rz-textbox {
+  height: 3.25rem;
+  margin-bottom: 1rem;
+  width: 100%;
+}
+
+form ::deep .rz-textbox[aria-invalid],
+form ::deep .rz-textbox[aria-invalid]:focus {
+  border: 2px solid var(--rz-danger);
+}
+
+form ::deep .rz-textbox:focus-visible {
+  outline: 2px solid var(--rz-primary);
+  outline-offset: 2px;
+}
