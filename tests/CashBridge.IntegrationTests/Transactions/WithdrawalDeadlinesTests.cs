@@ -86,7 +86,9 @@ public sealed class WithdrawalDeadlinesTests(PostgresFixture postgres) : Transac
         var (id, _) = await AuthorizedAsync("hold-1");
         await SettleAsync();
         await ClaimCommandAsync(id);
-        Api.Clock.Advance(TimeSpan.FromSeconds(30));
+        // The clock stands still, because moving it would deliver the message.
+        await EndTimeAsync(id);
+        (await StatusAsync(id)).ShouldBe("Authorized");
 
         await Server.Services.GetRequiredService<WithdrawalDeadlines>().RunDueAsync(CancellationToken);
 
@@ -106,8 +108,7 @@ public sealed class WithdrawalDeadlinesTests(PostgresFixture postgres) : Transac
             await SettleAsync();
             BankServer.Movements.Clear();
             // The deadline of the platform has passed, but the command can still be taken.
-            await QueryAsync(context => context.Withdrawals.Where(w => w.Id == new TransactionId(id))
-                .ExecuteUpdateAsync(set => set.SetProperty(w => w.DeadlineAt, Api.Clock.GetUtcNow()), CancellationToken));
+            await EndTimeAsync(id);
             var deadlines = Server.Services.GetRequiredService<WithdrawalDeadlines>();
 
             var claim = ClaimCommandAsync(id);
@@ -125,6 +126,21 @@ public sealed class WithdrawalDeadlinesTests(PostgresFixture postgres) : Transac
     }
 
     [Fact]
+    public async Task ParallelWorkers_atOneDeadline_makeOneStep()
+    {
+        var (id, _) = await AuthorizedAsync("hold-1");
+        await SettleAsync();
+        await ClaimCommandAsync(id);
+        await SettleAsync();
+        await EndTimeAsync(id);
+        var deadlines = Server.Services.GetRequiredService<WithdrawalDeadlines>();
+
+        await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => deadlines.RunDueAsync(CancellationToken)));
+
+        (await StatusAsync(id)).ShouldBe("DispenseUnknown");
+    }
+
+    [Fact]
     public async Task OneDeadline_failing_doesNotStopTheOthers()
     {
         var (broken, _) = await ClaimedAsync();
@@ -132,8 +148,7 @@ public sealed class WithdrawalDeadlinesTests(PostgresFixture postgres) : Transac
         await QueryAsync(context => context.Withdrawals.ExecuteUpdateAsync(
             set => set.SetProperty(w => w.DeviceId, DeviceId.New()).SetProperty(w => w.DeadlineAt, Api.Clock.GetUtcNow().AddSeconds(-1)), CancellationToken));
         var (id, _) = await ClaimedAsync();
-        await QueryAsync(context => context.Withdrawals.Where(w => w.Id == new TransactionId(id))
-            .ExecuteUpdateAsync(set => set.SetProperty(w => w.DeadlineAt, Api.Clock.GetUtcNow()), CancellationToken));
+        await EndTimeAsync(id);
 
         await Server.Services.GetRequiredService<WithdrawalDeadlines>().RunDueAsync(CancellationToken);
 
@@ -187,6 +202,9 @@ public sealed class WithdrawalDeadlinesTests(PostgresFixture postgres) : Transac
     }
 
     private static string TokenOf(ApiAnswer opened) => opened.Body.GetProperty("qrContent").GetString()![ApiFactory.QrPrefix.Length..];
+
+    private Task<int> EndTimeAsync(Guid id) => QueryAsync(context => context.Withdrawals.Where(w => w.Id == new TransactionId(id))
+        .ExecuteUpdateAsync(set => set.SetProperty(w => w.DeadlineAt, Api.Clock.GetUtcNow()), CancellationToken));
 
     private async Task WaitAsync(int seconds)
     {
