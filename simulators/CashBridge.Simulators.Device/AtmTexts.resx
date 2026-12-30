@@ -51,6 +51,9 @@
   <data name="Consent_Cancel" xml:space="preserve">
     <value>Cancel withdrawal</value>
   </data>
+  <data name="Consent_Checking" xml:space="preserve">
+    <value>Checking your consent…</value>
+  </data>
   <data name="Consent_TimeLeft" xml:space="preserve">
     <value>Stay at the ATM. Time left: {0}</value>
   </data>
@@ -207,6 +210,9 @@
   <data name="Scan_Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="Scan_Checking" xml:space="preserve">
+    <value>Checking the code…</value>
+  </data>
   <data name="Scan_QrCode" xml:space="preserve">
     <value>QR code for a withdrawal of {0}</value>
   </data>
@@ -290,9 +296,6 @@
   </data>
   <data name="Time_Announcement" xml:space="preserve">
     <value>{0} seconds left</value>
-  </data>
-  <data name="Time_Checking" xml:space="preserve">
-    <value>Checking the code…</value>
   </data>
   <data name="Transaction" xml:space="preserve">
     <value>Transaction number: {0}</value>

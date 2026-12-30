@@ -51,6 +51,9 @@
   <data name="Consent_Cancel" xml:space="preserve">
     <value>Anuluj wypłatę</value>
   </data>
+  <data name="Consent_Checking" xml:space="preserve">
+    <value>Sprawdzamy zgodę…</value>
+  </data>
   <data name="Consent_TimeLeft" xml:space="preserve">
     <value>Zostań przy bankomacie. Pozostało {0}</value>
   </data>
@@ -207,6 +210,9 @@
   <data name="Scan_Cancel" xml:space="preserve">
     <value>Anuluj</value>
   </data>
+  <data name="Scan_Checking" xml:space="preserve">
+    <value>Sprawdzamy kod…</value>
+  </data>
   <data name="Scan_QrCode" xml:space="preserve">
     <value>Kod QR do wypłaty {0}</value>
   </data>
@@ -290,9 +296,6 @@
   </data>
   <data name="Time_Announcement" xml:space="preserve">
     <value>Pozostało {0} sekund</value>
-  </data>
-  <data name="Time_Checking" xml:space="preserve">
-    <value>Sprawdzamy kod…</value>
   </data>
   <data name="Transaction" xml:space="preserve">
     <value>Numer transakcji: {0}</value>

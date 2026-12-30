@@ -4,6 +4,7 @@ using Bunit;
 using CashBridge.IntegrationTests.Infrastructure;
 using DeviceSimulator::CashBridge.Simulators.Device.Cash;
 using Microsoft.Data.Sqlite;
+using Radzen.Blazor;
 
 namespace CashBridge.IntegrationTests.DeviceSimulator;
 
@@ -29,10 +30,12 @@ public sealed class AtmPanelTests(PostgresFixture postgres) : AtmScreenTest(post
         Open();
         SeeHeading("ATM temporarily out of service");
         See(Panel, "Not registered Enter the code from the administrator.");
+        CassetteRows()[0].ShouldBe($"500{Zl} 0");
 
         await RegisterAsync("wrong-code");
         See(Panel, "The code was not accepted. Check it or ask for a new one.");
         Page.Find("#registration-code").GetAttribute("value").ShouldBe("wrong-code");
+        FocusCalls.ShouldBe([Page.FindComponent<RadzenTextBox>().Instance.Element.Id]);
 
         await RegisterAsync(await CreateCodeAsync(DeviceId));
         await StepAsync();

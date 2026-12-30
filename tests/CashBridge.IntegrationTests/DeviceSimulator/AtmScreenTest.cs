@@ -24,6 +24,11 @@ public abstract class AtmScreenTest(PostgresFixture postgres) : AtmTest(postgres
 
     private protected BunitJSModuleInterop Focus { get; private set; } = null!;
 
+    /// <summary>The references of elements that a component gave the focus to.</summary>
+    private protected IEnumerable<string> FocusCalls => _browser.JSInterop.Invocations
+        .Where(call => call.Identifier == "Blazor._internal.domWrapper.focus")
+        .Select(call => ((ElementReference)call.Arguments[0]!).Id);
+
     async ValueTask IAsyncDisposable.DisposeAsync()
     {
         await _browser.DisposeAsync();

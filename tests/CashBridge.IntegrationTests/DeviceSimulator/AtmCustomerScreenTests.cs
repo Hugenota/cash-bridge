@@ -91,6 +91,10 @@ public sealed class AtmCustomerScreenTests(PostgresFixture postgres) : AtmScreen
         await StepAsync();
         SeeHeading("Confirm the withdrawal in the app");
         See(Customer, "Time left: 1:40");
+
+        Wait(101);
+        SeeHeading("Confirm the withdrawal in the app");
+        See(Customer, "Checking your consent\u2026");
     }
 
     [Fact]
@@ -278,6 +282,53 @@ public sealed class AtmCustomerScreenTests(PostgresFixture postgres) : AtmScreen
             await StepAsync();
             SeeHeading("How much do you want to withdraw?");
         }
+    }
+
+    [Fact]
+    public async Task Refusal_shown_disappearsWithTheNextAction()
+    {
+        await OpenRegisteredAsync();
+        Sessions.IsBusy = true;
+        await PressAsync($"100{Zl}");
+        TextOf(".notice").ShouldContain("The previous withdrawal is still finishing.");
+
+        await PressAsync("Other amount");
+        Page.FindAll(".notice").ShouldBeEmpty();
+        await PressAsync("Back");
+        Page.FindAll(".notice").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task TypedAmount_refused_isExplainedOnTheFirstScreen()
+    {
+        await OpenRegisteredAsync();
+        Sessions.IsBusy = true;
+        await PressAsync("Other amount");
+        await PressAsync("5");
+        await PressAsync("0");
+
+        await PressAsync("Confirm amount");
+
+        SeeHeading("How much do you want to withdraw?");
+        TextOf(".notice").ShouldContain("The previous withdrawal is still finishing.");
+    }
+
+    // The next customer must not find the amount of the previous one.
+    [Fact]
+    public async Task OtherAmount_leftAlone_isForgottenAfterAMinute()
+    {
+        await OpenRegisteredAsync();
+        await PressAsync("Other amount");
+        Wait(50);
+        await PressAsync("7");
+        Wait(59);
+        SeeHeading("Enter amount");
+
+        Wait(2);
+
+        SeeHeading("How much do you want to withdraw?");
+        await PressAsync("Other amount");
+        TextOf("output").ShouldBe($"0{Zl}");
     }
 
     // The browser takes the focus away from a button that is disabled during the call.

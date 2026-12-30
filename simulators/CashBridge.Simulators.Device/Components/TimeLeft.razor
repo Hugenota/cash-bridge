@@ -6,7 +6,7 @@
 <p class="time-left" aria-hidden="@(Left == 0 ? null : "true")">
   @if (Left == 0)
   {
-    @Texts["Time_Checking"]
+    @TextAtTheEnd
   }
   else
   {
@@ -31,6 +31,10 @@
   /// <summary>A sentence with the time in place of {0}.</summary>
   [Parameter, EditorRequired]
   public string Text { get; set; } = string.Empty;
+
+  /// <summary>Instead of the time, when nothing is left of it.</summary>
+  [Parameter, EditorRequired]
+  public string TextAtTheEnd { get; set; } = string.Empty;
 
   /// <summary>Adds a bar, full at the beginning of this time.</summary>
   [Parameter]

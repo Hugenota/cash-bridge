@@ -246,6 +246,15 @@
   margin-top: 1rem;
 }
 
+/* In the middle of the first line of its text. */
+.atm-screen .notice .rzi {
+  margin-top: 0.28rem;
+}
+
+.number {
+  white-space: nowrap;
+}
+
 .entry-back .rz-button {
   width: 100%;
 }
@@ -443,8 +452,20 @@
     max-width: 16rem;
   }
 
+  .atm-screen .notice .rzi {
+    margin-top: 0.1rem;
+  }
+
+  /* Nothing here may stretch or move while the customer types, or the finger hits another digit. */
   .entry {
+    align-content: start;
     grid-template: none / minmax(0, 1fr);
+  }
+
+  /* Room for the longest hint, three lines with the buttons, also when there is none. */
+  .nearest {
+    box-sizing: border-box;
+    min-height: 10.75rem;
   }
 
   .entry .keypad {

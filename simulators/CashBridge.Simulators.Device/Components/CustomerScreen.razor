@@ -17,17 +17,23 @@
     @switch (View.Screen)
     {
       case AtmScreen.ChooseAmount when _isTyping:
-        <AmountEntry Currency="@View.Currency" Busy="_isBusy" OnConfirmed="StartAsync" OnBack="() => _isTyping = false" />
+        <AmountEntry Currency="@View.Currency" Busy="_isBusy" OnConfirmed="StartAsync" OnBack="() => ShowEntry(false)" />
         break;
 
       case AtmScreen.ChooseAmount:
         <h1 tabindex="-1">@Texts["Amount_Title"]</h1>
+        <div role="status">
+          @if (_problem is not null)
+          {
+            <Notice Icon="info">@Texts[_problem]</Notice>
+          }
+        </div>
         <div class="amounts">
           @foreach (var amount in View.QuickAmounts)
           {
             <RadzenButton @key="amount" Variant="Variant.Outlined" Disabled="_isBusy" Text="@MoneyDisplay.FormatShort(amount, View.Currency)" Click="() => StartAsync(amount)" />
           }
-          <RadzenButton Variant="Variant.Outlined" Disabled="_isBusy" Text="@Texts["Amount_Other"]" Click="() => _isTyping = true" />
+          <RadzenButton Variant="Variant.Outlined" Disabled="_isBusy" Text="@Texts["Amount_Other"]" Click="() => ShowEntry(true)" />
         </div>
         <p class="secondary push-down">@Texts["Amount_Hint"]</p>
         break;
@@ -39,7 +45,7 @@
               @* Always black on white, also in the dark theme, because phones read it best. *@
               <RadzenQRCode Value="@View.QrContent" Size="100%" Foreground="#000000" Background="#ffffff" aria-hidden="true" />
             </div>
-            <TimeLeft Until="View.ExpiresAt!.Value" Text="@Texts["Scan_TimeLeft"]" Total="SessionTime" />
+            <TimeLeft Until="View.ExpiresAt!.Value" Text="@Texts["Scan_TimeLeft"]" TextAtTheEnd="@Texts["Scan_Checking"]" Total="SessionTime" />
           </div>
           <div class="scan-text">
             <h1 tabindex="-1">@Texts["Scan_Title"]</h1>
@@ -59,10 +65,6 @@
 
     @* Always present, so that screen readers announce what appears in it. *@
     <div class="messages" role="status">
-      @if (_problem is not null)
-      {
-        <p>@Texts[_problem]</p>
-      }
       @if (View.IsReconnecting && View.Screen is AtmScreen.ScanCode)
       {
         <p class="reconnecting">@Texts["Reconnecting"]</p>
@@ -72,7 +74,7 @@
         case AtmScreen.WaitForConsent:
           <ResultBlock Icon="smartphone" Tone="ResultTone.Info" Heading="@Texts["Consent_Title"]">
             <strong class="amount">@Amount</strong>
-            <TimeLeft Until="View.ExpiresAt!.Value" Text="@Texts["Consent_TimeLeft"]" />
+            <TimeLeft Until="View.ExpiresAt!.Value" Text="@Texts["Consent_TimeLeft"]" TextAtTheEnd="@Texts["Consent_Checking"]" />
             @if (View.IsReconnecting)
             {
               <p class="reconnecting">@Texts["Reconnecting"]</p>
@@ -178,7 +180,8 @@
 
   private string Amount => MoneyDisplay.Format(View.Amount!.Value, View.Currency);
 
-  private string Transaction => Texts["Transaction", View.TransactionId?.ToString()[..ShortNumberLength] ?? string.Empty];
+  private RenderFragment Transaction =>
+    @<Phrase Text="@Texts["Transaction"]"><span class="number">@View.TransactionId?.ToString()[..ShortNumberLength]</span></Phrase>;
 
   private bool IsCancelDisabled => _isBusy || !View.CanCancel;
 
@@ -215,6 +218,8 @@
     }
   }
 
+  private void ShowEntry(bool isTyping) => (_isTyping, _problem) = (isTyping, null);
+
   private Task StartAsync(long amount) => RunAsync(async () =>
   {
     _problem = null;
@@ -227,6 +232,7 @@
         StartAnswer.NotPossible => "Amount_NotStarted",
         _ => null,
       };
+      _isTyping &= _problem is null;
       // The browser took the focus away from the button while it was disabled.
       _focused = _problem is null ? _focused : null;
     }

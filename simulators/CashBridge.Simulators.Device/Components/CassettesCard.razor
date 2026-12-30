@@ -12,10 +12,14 @@
       </tr>
     </thead>
     <tbody>
+      @{
+        // Before the first loading there is nothing to warn about.
+        var isLoaded = View.Cassettes.Any();
+      }
       @foreach (var (denomination, capacity) in View.Capacity)
       {
         var count = View.Cassettes[denomination];
-        var isLow = count < capacity * LowShare;
+        var isLow = isLoaded && count < capacity * LowShare;
         <tr @key="denomination">
           <td>@MoneyDisplay.FormatShort(denomination, View.Currency)</td>
           <td>

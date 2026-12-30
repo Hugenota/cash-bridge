@@ -1,4 +1,5 @@
 @inject AtmEngine Engine
+@inject TimeProvider Clock
 @inject IStringLocalizer<AtmTexts> Texts
 
 @* Also takes keys: from the heading, which has the focus at the beginning, and from the buttons. The browser presses a
@@ -39,13 +40,18 @@
     <RadzenButton Icon="check" Disabled="!CanConfirm" Click="ConfirmAsync" aria-label="@Texts["Entry_Confirm"]" />
   </div>
 </div>
+<Ticker Period="TimeSpan.FromSeconds(1)" OnTick="LeaveWhenIdleAsync" />
 
 @code {
+  /// <summary>The next customer must not find the amount of one who has left.</summary>
+  private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
+
   private const long Limit = 1_000_000;
 
   /// <summary>Whole units of the currency, because there are no smaller notes.</summary>
   private long _units;
   private AmountCheck? _check;
+  private DateTimeOffset _usedAt;
 
   [Parameter, EditorRequired]
   public string Currency { get; set; } = string.Empty;
@@ -64,6 +70,8 @@
 
   private bool CanConfirm => _check is { IsPossible: true } && !Busy;
 
+  protected override void OnInitialized() => _usedAt = Clock.GetUtcNow();
+
   // Again after every change of the device, because the cassettes may have changed too.
   protected override void OnParametersSet() => Check();
 
@@ -78,6 +86,7 @@
 
   private void Type(string key)
   {
+    _usedAt = Clock.GetUtcNow();
     if (key == "Backspace")
     {
       _units /= 10;
@@ -89,6 +98,9 @@
 
     Check();
   }
+
+  private Task LeaveWhenIdleAsync() =>
+    !Busy && Clock.GetUtcNow() - _usedAt >= Patience ? OnBack.InvokeAsync() : Task.CompletedTask;
 
   private void Check() => _check = _units == 0 ? null : Engine.Check(Amount);
 

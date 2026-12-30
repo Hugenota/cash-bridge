@@ -32,7 +32,7 @@
       <form @onsubmit="RegisterAsync">
         <label for="registration-code">@Texts["Register_Code"]</label>
         @* No name, because a browser puts named fields of a form in the address when the page is not live yet. *@
-        <RadzenTextBox id="registration-code" @bind-Value="_code" MaxLength="200" autocomplete="off" spellcheck="false"
+        <RadzenTextBox @ref="_codeField" id="registration-code" @bind-Value="_code" MaxLength="200" autocomplete="off" spellcheck="false"
                        aria-invalid="@(_registrationError is null ? null : "true")"
                        aria-describedby="@(_registrationError is null ? null : "registration-error")" />
         @if (_registrationError is not null)
@@ -54,6 +54,7 @@
 
   /// <summary>The last count could not be explained by the withdrawal.</summary>
   private bool _isCountWrong;
+  private RadzenTextBox? _codeField;
   private string? _code;
   private string? _registrationError;
 
@@ -131,6 +132,12 @@
     catch (PlatformUnavailableException)
     {
       _registrationError = "Register_NoAnswer";
+    }
+
+    if (_registrationError is not null && _codeField is not null)
+    {
+      // The browser took the focus away from the button while it was disabled.
+      await _codeField.Element.FocusAsync();
     }
   });
 
