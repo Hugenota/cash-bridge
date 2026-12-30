@@ -14,4 +14,11 @@ public interface IDispenseCommands
     /// Only the answer <see cref="WithdrawalAnswer.Withdrawn"/> proves that no cash will be paid out.
     /// </summary>
     Task<WithdrawalAnswer> WithdrawAsync(DispenseOrder order, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ends a command that a device took over without ever reporting a result. Call it before funds are released, after a
+    /// person has decided that no cash came out. The device can no longer get it by repeating its claim. A result that comes
+    /// later still raises its event, because it is a proof. Changes nothing for an unknown command.
+    /// </summary>
+    Task CloseAsync(Guid commandId, CancellationToken cancellationToken);
 }

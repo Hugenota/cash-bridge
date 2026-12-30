@@ -78,6 +78,22 @@ public sealed class CommandClaimTests(PostgresFixture postgres) : CommandTest(po
         (await EventsAsync(order)).Count.ShouldBe(2);
     }
 
+    /// <summary>A person has decided that nothing came out, so the money goes back to the customer.</summary>
+    [Fact]
+    public async Task Claim_repeatedAfterTheCommandWasClosed_isRefused()
+    {
+        var order = await ClaimedOrderAsync();
+        await CommandsAsync(commands => commands.CloseAsync(order.CommandId, CancellationToken));
+        await CommandsAsync(commands => commands.CloseAsync(order.CommandId, CancellationToken));
+        await CommandsAsync(commands => commands.CloseAsync(Guid.CreateVersion7(), CancellationToken));
+
+        await ShouldBeRefusedAsync(await ClaimAsync(order.CommandId), HttpStatusCode.Conflict, "command_expired");
+
+        // A result that comes later is still a proof.
+        (await ReportAsync(order)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await EventsAsync(order)).ShouldBe(["devices.dispense_claimed", "devices.dispense_reported 50000"]);
+    }
+
     [Fact]
     public async Task Command_claimedByManyAttemptsAtOnce_isTakenOverOnce()
     {

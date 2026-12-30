@@ -21,6 +21,8 @@ internal sealed class DispenseResult
 
     public required Money Dispensed { get; init; }
 
+    public required long? RetractedMinorUnits { get; init; }
+
     public required bool IsBinding { get; init; }
 
     public required DateTimeOffset ReceivedAt { get; init; }
