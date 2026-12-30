@@ -2,6 +2,7 @@ using CashBridge.Simulators.Device;
 using CashBridge.Simulators.Device.Cash;
 using CashBridge.Simulators.Device.Components;
 using CashBridge.Simulators.Device.Engine;
+using CashBridge.Simulators.Device.Failures;
 using CashBridge.Simulators.Device.Journal;
 using CashBridge.Simulators.Device.Platform;
 using Microsoft.AspNetCore.Diagnostics;
@@ -19,16 +20,20 @@ builder.Services.AddSingleton(options);
 builder.Services.AddSingleton(_ => new IdentityStore(directory));
 builder.Services.AddSingleton(services => new DeviceJournal(
     Path.Combine(directory, "journal.db"), services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IdentityStore>().Current));
+builder.Services.AddSingleton<DeviceFailures>();
+builder.Services.AddTransient<FailureHandler>();
 builder.Services.AddSingleton<ICashDispenser>(services =>
-    new SimulatedDispenser(directory, options.Cassettes, options.TimePerNote, services.GetRequiredService<TimeProvider>()));
+    new SimulatedDispenser(directory, options.Cassettes, options.TimePerNote,
+        services.GetRequiredService<DeviceFailures>(), services.GetRequiredService<TimeProvider>()));
 
 builder.Services.AddSingleton<ServerClock>();
 builder.Services.AddTransient<ServerClockHandler>();
 builder.Services.AddSingleton<DeviceTokens>();
 builder.Services.AddTransient<DeviceTokenHandler>();
 builder.Services.AddSingleton<PlatformClient>();
-AddPlatformClient(DeviceTokens.HttpClientName).AddHttpMessageHandler<ServerClockHandler>();
-AddPlatformClient(PlatformClient.HttpClientName).AddHttpMessageHandler<DeviceTokenHandler>().AddHttpMessageHandler<ServerClockHandler>();
+AddPlatformClient(DeviceTokens.HttpClientName).AddHttpMessageHandler<FailureHandler>().AddHttpMessageHandler<ServerClockHandler>();
+AddPlatformClient(PlatformClient.HttpClientName).AddHttpMessageHandler<FailureHandler>()
+    .AddHttpMessageHandler<DeviceTokenHandler>().AddHttpMessageHandler<ServerClockHandler>();
 
 builder.Services.AddSingleton<AtmEngine>();
 builder.Services.AddHostedService<AtmWorker>();
@@ -51,7 +56,8 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.Use((context, next) =>
 {
     // Scripts read these answers, so they must not turn into pages.
-    if (context.Request.Path.StartsWithSegments("/service") && context.Features.Get<IStatusCodePagesFeature>() is { } pages)
+    if ((context.Request.Path.StartsWithSegments("/service") || context.Request.Path.StartsWithSegments(FailureEndpoints.Path))
+        && context.Features.Get<IStatusCodePagesFeature>() is { } pages)
     {
         pages.Enabled = false;
     }
@@ -65,6 +71,11 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check 
 if (app.Environment.IsDevelopment())
 {
     app.MapService();
+}
+
+if (app.Configuration.GetValue<bool>(FailureEndpoints.Setting))
+{
+    app.MapFailures();
 }
 
 app.MapStaticAssets();

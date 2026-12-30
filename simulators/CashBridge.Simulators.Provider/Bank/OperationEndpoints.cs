@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
+using CashBridge.Simulators.Provider.Failures;
 
 namespace CashBridge.Simulators.Provider.Bank;
 
@@ -27,17 +28,63 @@ internal static class OperationEndpoints
 
         var operations = app.MapGroup(Path + "/{id:guid}");
 
-        operations.MapPut("", async (Guid id, OperationRequest? request, OperationProcessor processor, CancellationToken cancellationToken) =>
-            request?.ToOrder() is not { } order
-                ? Results.BadRequest()
-                : await processor.ProcessAsync(id, order, cancellationToken) is { } operation
-                    ? Results.Ok(OperationResponse.From(operation))
-                    : Results.Conflict());
+        operations.MapPut("", PerformAsync);
 
-        operations.MapGet("", async (Guid id, OperationProcessor processor, CancellationToken cancellationToken) =>
-            await processor.FindAsync(id, cancellationToken) is { } operation
+        operations.MapGet("", async (
+            Guid id, OperationProcessor processor, BankFailures failures, TimeProvider clock, HttpContext http, CancellationToken cancellationToken) =>
+        {
+            if (failures.IsSilent)
+            {
+                return await SayNothingAsync(http, clock, cancellationToken);
+            }
+
+            return await processor.FindAsync(id, cancellationToken) is { } operation
                 ? Results.Ok(OperationResponse.From(operation))
-                : Results.NotFound());
+                : Results.NotFound();
+        });
+    }
+
+    private static async Task<IResult> PerformAsync(
+        Guid id,
+        OperationRequest? request,
+        OperationProcessor processor,
+        BankFailures failures,
+        TimeProvider clock,
+        HttpContext http,
+        CancellationToken cancellationToken)
+    {
+        if (request?.ToOrder() is not { } order)
+        {
+            return Results.BadRequest();
+        }
+
+        var timeout = failures.TakeTimeout();
+        if (timeout is { IsPerformed: false })
+        {
+            return await SayNothingAsync(http, clock, cancellationToken);
+        }
+
+        var operation = await processor.ProcessAsync(id, order, cancellationToken);
+        if (timeout is not null)
+        {
+            return await SayNothingAsync(http, clock, cancellationToken);
+        }
+
+        if (failures.Take(BankFailure.Slow) is { } slow)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(slow.Seconds ?? 3), clock, cancellationToken);
+        }
+
+        return operation is null ? Results.Conflict() : Results.Ok(OperationResponse.From(operation));
+    }
+
+    /// <summary>Keeps the connection open until the client gives up, as a server does that is stuck.</summary>
+    private static async Task<IResult> SayNothingAsync(HttpContext http, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        await Task.Delay(TimeSpan.FromMinutes(1), clock, cancellationToken).ContinueWith(
+            _ => http.Abort(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+
+        return Results.Empty;
     }
 
     private static bool HasKey(HttpRequest request, byte[] expected) =>

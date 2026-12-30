@@ -1,10 +1,11 @@
+using CashBridge.Simulators.Provider.Failures;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace CashBridge.Simulators.Provider.Bank;
 
 /// <summary>Performs operations ordered by CashBridge, each at most once.</summary>
-internal sealed class OperationProcessor(IDbContextFactory<BankDbContext> contexts, TimeProvider clock)
+internal sealed class OperationProcessor(IDbContextFactory<BankDbContext> contexts, BankFailures failures, TimeProvider clock)
 {
     /// <summary>Returns the first result of this operation, also when it is repeated. Null means that the identifier belongs to another order.</summary>
     public async Task<Operation?> ProcessAsync(Guid id, OperationOrder order, CancellationToken cancellationToken)
@@ -39,7 +40,10 @@ internal sealed class OperationProcessor(IDbContextFactory<BankDbContext> contex
         }
 
         var now = clock.GetUtcNow();
-        var rejection = order.Type == "credit"
+        // Recorded like any other refusal, so the bank repeats it whenever it is asked again.
+        var rejection = order.Type == "capture" && failures.Take(BankFailure.RejectCapture) is not null
+            ? "refused_by_bank"
+            : order.Type == "credit"
             ? Credit(account, order)
             : await UseHoldAsync(db, account, order, now, cancellationToken);
         var operation = Operation.Record(id, order, rejection, now);
