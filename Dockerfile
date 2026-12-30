@@ -12,8 +12,10 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:d423e62cc9
 WORKDIR /app
 EXPOSE 8080
 
+# "docker compose build" builds all images at once. NuGet cannot share its package folder between containers,
+# so only one of them may use the cache at a time.
 FROM source AS api-publish
-RUN --mount=type=cache,target=/root/.nuget/packages \
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet publish src/CashBridge.Api -c Release -o /app
 
 FROM runtime AS api
@@ -21,7 +23,7 @@ COPY --from=api-publish /app .
 ENTRYPOINT ["dotnet", "CashBridge.Api.dll"]
 
 FROM source AS backoffice-publish
-RUN --mount=type=cache,target=/root/.nuget/packages \
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet publish src/CashBridge.BackOffice -c Release -o /app
 
 FROM runtime AS backoffice
@@ -29,7 +31,7 @@ COPY --from=backoffice-publish /app .
 ENTRYPOINT ["dotnet", "CashBridge.BackOffice.dll"]
 
 FROM source AS provider-simulator-publish
-RUN --mount=type=cache,target=/root/.nuget/packages \
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet publish simulators/CashBridge.Simulators.Provider -c Release -o /app
 
 FROM runtime AS provider-simulator
@@ -37,7 +39,7 @@ COPY --from=provider-simulator-publish /app .
 ENTRYPOINT ["dotnet", "CashBridge.Simulators.Provider.dll"]
 
 FROM source AS device-simulator-publish
-RUN --mount=type=cache,target=/root/.nuget/packages \
+RUN --mount=type=cache,target=/root/.nuget/packages,sharing=locked \
     dotnet publish simulators/CashBridge.Simulators.Device -c Release -o /app
 RUN mkdir /data
 
