@@ -34,11 +34,15 @@ internal sealed class DispenseOrders(IDispenseCommands commands) : IIntegrationE
             return withdrawal.Cancel(actor, now);
         }
 
-        var order = new DispenseOrder(
-            withdrawal.CommandId!.Value, withdrawal.Id, withdrawal.DeviceId, withdrawal.Amount, withdrawal.ClaimDeadline!.Value);
-
-        return await commands.WithdrawAsync(order, cancellationToken) is WithdrawalAnswer.Withdrawn
+        return await TakeBackAsync(withdrawal, cancellationToken) is WithdrawalAnswer.Withdrawn
             ? withdrawal.ReverseUnclaimed(actor, now)
             : AlreadyClaimed;
     }
+
+    /// <summary>Makes sure that the device can no longer take over the command of an authorized withdrawal.</summary>
+    public Task<WithdrawalAnswer> TakeBackAsync(WithdrawalTransaction withdrawal, CancellationToken cancellationToken) =>
+        commands.WithdrawAsync(
+            new DispenseOrder(
+                withdrawal.CommandId!.Value, withdrawal.Id, withdrawal.DeviceId, withdrawal.Amount, withdrawal.ClaimDeadline!.Value),
+            cancellationToken);
 }

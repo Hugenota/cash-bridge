@@ -18,6 +18,8 @@ public static class DevicesModule
         services.AddScoped<DeviceRegistry>();
         services.AddScoped<DispenseCommands>();
         services.AddScoped<IDispenseCommands>(provider => provider.GetRequiredService<DispenseCommands>());
+        services.AddScoped<DeviceJournals>();
+        services.AddScoped<IDeviceJournals>(provider => provider.GetRequiredService<DeviceJournals>());
         services.AddSignalR();
         services.AddSingleton<CommandBell>().AddHostedService(provider => provider.GetRequiredService<CommandBell>());
         services.AddSingleton<DeviceConnections>().AddHostedService(provider => provider.GetRequiredService<DeviceConnections>());
@@ -33,6 +35,7 @@ public static class DevicesModule
         AdminEndpoints.Map(endpoints);
         DeviceEndpoints.Map(endpoints);
         CommandEndpoints.Map(endpoints);
+        JournalEndpoints.Map(endpoints);
         endpoints.MapHub<DeviceHub>("/hubs/device").RequireAuthorization(DevicePolicies.ActiveDevice);
 
         return endpoints;

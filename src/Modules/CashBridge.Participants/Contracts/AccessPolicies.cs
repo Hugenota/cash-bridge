@@ -23,4 +23,10 @@ public static class AccessPolicies
 
     /// <summary>An employee with the role Admin, scope <c>admin</c>.</summary>
     public const string AdminManage = "admin.manage";
+
+    /// <summary>
+    /// An employee with the role Operations, scope <c>admin</c>. The role Admin is not enough: whoever gives the access
+    /// does not decide about funds.
+    /// </summary>
+    public const string AdminDecide = "admin.decide";
 }

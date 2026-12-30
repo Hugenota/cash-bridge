@@ -64,7 +64,7 @@ public sealed class AdminTransactionsTests(PostgresFixture postgres) : Transacti
 
         details.EnumerateObject().Select(field => field.Name).ShouldBe(
         [
-            "id", "status", "amount", "dispensedAmount", "deviceId", "providerId", "createdAt", "expiresAt", "holdReference", "commandId",
+            "id", "status", "amount", "dispensedAmount", "retractedAmount", "deviceId", "providerId", "createdAt", "expiresAt", "holdReference", "commandId",
             "claimDeadline", "providerOperationId", "providerAttempts", "nextProviderAttemptAt", "reconciliationReason", "history",
         ]);
         details.GetProperty("id").GetGuid().ShouldBe(id);
@@ -78,7 +78,7 @@ public sealed class AdminTransactionsTests(PostgresFixture postgres) : Transacti
         history.Select(entry => entry.GetProperty("name").GetString()).ShouldBe(["authorized", "command_withdrawn", "provider_confirmed"]);
         history.Select(entry => entry.GetProperty("sequence").GetInt32()).ShouldBe([1, 2, 3]);
         history[0].EnumerateObject().Select(field => field.Name).ShouldBe(
-            ["sequence", "name", "from", "to", "actor", "occurredAt", "amount", "reason"]);
+            ["sequence", "name", "from", "to", "actor", "occurredAt", "amount", "reason", "retracted", "journalSequence"]);
         history[0].GetProperty("actor").GetString().ShouldBe($"client:{TestIdentity.BankClientId}");
 
         var item = (await ReadAsync("")).GetProperty("items").EnumerateArray().ShouldHaveSingleItem();
