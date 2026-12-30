@@ -12,7 +12,8 @@ public sealed class AccessControlTests(PostgresFixture postgres) : IdentityTest(
 {
     /// <summary>Every new public endpoint must be added here on purpose.</summary>
     private static readonly string[] PublicEndpoints =
-        ["/health/live", "/health/ready", "/connect/token", "/connect/authorize", "/connect/logout", "/login"];
+        ["/health/live", "/health/ready", "/connect/token", "/connect/authorize", "/connect/logout", "/login",
+        "/v1/device/registration"];
 
     [Fact]
     public async Task EveryEndpoint_calledWithoutToken_isRefusedUnlessPublicOnPurpose()
@@ -37,8 +38,12 @@ public sealed class AccessControlTests(PostgresFixture postgres) : IdentityTest(
     public async Task EveryEndpointOfAnotherKindOfClient_calledByPartner_isForbidden()
     {
         var token = await TokenAsync(Client, TestIdentity.BankClientId, TestIdentity.BankSecret);
-        var foreign = Endpoints().Where(e => e.Path.StartsWith("/admin", StringComparison.Ordinal) || e.Path.StartsWith("/device", StringComparison.Ordinal)).ToList();
-        foreign.ShouldNotBeEmpty();
+        var foreign = Endpoints()
+            .Where(e => e.Path.StartsWith("/admin", StringComparison.Ordinal) || e.Path.StartsWith("/v1/device", StringComparison.Ordinal))
+            .Where(e => !PublicEndpoints.Contains(e.Path))
+            .ToList();
+        foreign.ShouldContain(e => e.Path.StartsWith("/admin", StringComparison.Ordinal));
+        foreign.ShouldContain(e => e.Path.StartsWith("/v1/device", StringComparison.Ordinal));
 
         foreach (var (method, path, _) in foreign)
         {
@@ -47,10 +52,20 @@ public sealed class AccessControlTests(PostgresFixture postgres) : IdentityTest(
         }
     }
 
-    [Fact]
-    public async Task EndpointWithoutPolicy_called_isClosedToEveryone()
+    /// <summary>Asking only for "any valid token" would let a bank into a page for employees, so it is closed as well.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EndpointWithoutPolicy_called_isClosedToEveryone(bool authorizationWithoutName)
     {
-        await using var host = Host(endpoints: app => app.MapGet("/probe/forgotten", () => "secret"));
+        await using var host = Host(endpoints: app =>
+        {
+            var endpoint = app.MapGet("/probe/forgotten", () => "secret");
+            if (authorizationWithoutName)
+            {
+                endpoint.RequireAuthorization();
+            }
+        });
         using var client = host.CreateClient();
         var token = await TokenAsync(client, TestIdentity.BankClientId, TestIdentity.BankSecret);
 
@@ -100,6 +115,24 @@ public sealed class AccessControlTests(PostgresFixture postgres) : IdentityTest(
 
         statuses.Count(status => status == HttpStatusCode.Unauthorized).ShouldBe(30);
         statuses[^1].ShouldBe(HttpStatusCode.TooManyRequests);
+        using var health = await SendAsync(Client, HttpMethod.Get, "/health/live", token: null);
+        health.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>These are answered before the limit of all requests, or are needed by it, so they have limits of their own.</summary>
+    [Theory]
+    [InlineData("/connect/authorize", 600)]
+    [InlineData("/.well-known/openid-configuration", 600)]
+    [InlineData("/health/ready", 60)]
+    public async Task ManyAnonymousRequestsFromOneAddress_sent_areLimited(string path, int limit)
+    {
+        var statuses = await Task.WhenAll(Enumerable.Range(0, limit + 5).Select(async _ =>
+        {
+            using var response = await SendAsync(Client, HttpMethod.Get, path, token: null);
+            return response.StatusCode;
+        }));
+
+        statuses.Count(status => status == HttpStatusCode.TooManyRequests).ShouldBe(5);
         using var health = await SendAsync(Client, HttpMethod.Get, "/health/live", token: null);
         health.StatusCode.ShouldBe(HttpStatusCode.OK);
     }

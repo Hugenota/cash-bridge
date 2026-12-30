@@ -1,3 +1,4 @@
+using CashBridge.Participants.Identity;
 using CashBridge.SharedKernel.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,8 @@ internal sealed class ParticipantsDbContext(DbContextOptions<ParticipantsDbConte
     public DbSet<Participant> Participants => Set<Participant>();
 
     public DbSet<AdminAction> AdminActions => Set<AdminAction>();
+
+    public DbSet<UsedClientAssertion> UsedClientAssertions => Set<UsedClientAssertion>();
 
     public DbSet<IdentityUser<Guid>> Users => Set<IdentityUser<Guid>>();
 
@@ -37,6 +40,15 @@ internal sealed class ParticipantsDbContext(DbContextOptions<ParticipantsDbConte
             action.Property(a => a.Actor);
             action.Property(a => a.Action);
             action.Property(a => a.Target);
+        });
+
+        modelBuilder.Entity<UsedClientAssertion>(assertion =>
+        {
+            assertion.ToTable("used_client_assertions");
+            assertion.HasKey(a => new { a.ClientId, a.Jti });
+            assertion.Property(a => a.ClientId).HasMaxLength(100);
+            assertion.Property(a => a.Jti).HasMaxLength(UsedClientAssertion.MaxJtiLength);
+            assertion.HasIndex(a => a.ExpiresAt);
         });
 
         // Only the parts of ASP.NET Core Identity that the platform uses: no external logins, contact data or second factor.

@@ -15,7 +15,7 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 namespace CashBridge.Participants.Identity;
 
 /// <summary>
-/// The endpoints of the OAuth 2.0 and OpenID Connect server. OpenIddict has already checked the client, its secret, the
+/// The endpoints of the OAuth 2.0 and OpenID Connect server. OpenIddict has already checked the client, its secret or its signature, the
 /// address, the scopes and the code. These methods only decide whose token it will be.
 /// </summary>
 internal static class ConnectEndpoints
@@ -45,7 +45,9 @@ internal static class ConnectEndpoints
         var request = http.GetOpenIddictServerRequest()!;
         if (request.IsClientCredentialsGrantType())
         {
-            return await IssuePartnerTokenAsync(request, context, cancellationToken);
+            return request.HasScope(AccessScopes.DeviceOperate)
+                ? IssueDeviceToken(request)
+                : await IssuePartnerTokenAsync(request, context, cancellationToken);
         }
 
         // The code or the refresh token says who signed in. The role is read again, because it may have changed.
@@ -84,6 +86,19 @@ internal static class ConnectEndpoints
         identity.SetClaim(Claims.Subject, request.ClientId)
             .SetClaim(ParticipantClaims.ParticipantId, participant.Id.Value.ToString())
             .SetClaim(IdentityServices.ParticipantType, participant.Type.ToString())
+            .SetScopes(request.GetScopes())
+            .SetResources(IdentityServices.Audience)
+            .SetDestinations(static _ => [Destinations.AccessToken]);
+
+        return Results.SignIn(new ClaimsPrincipal(identity), null, Scheme);
+    }
+
+    /// <summary>Only devices are registered with this scope, and the identifier of a device is its <c>client_id</c>.</summary>
+    private static IResult IssueDeviceToken(OpenIddictRequest request)
+    {
+        var identity = NewIdentity();
+        identity.SetClaim(Claims.Subject, request.ClientId)
+            .SetClaim(DeviceClaims.DeviceId, request.ClientId)
             .SetScopes(request.GetScopes())
             .SetResources(IdentityServices.Audience)
             .SetDestinations(static _ => [Destinations.AccessToken]);
