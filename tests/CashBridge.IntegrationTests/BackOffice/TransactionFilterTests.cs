@@ -33,6 +33,19 @@ public sealed class TransactionFilterTests
     [InlineData("?from=2026-12-24&to=2026-12-25")]
     public void Address_withUnknownValues_givesTheUsualList(string query) => TransactionFilter.Parse(query).ShouldBe(new TransactionFilter());
 
+    /// <summary>There is no day after it, and an exception would close the whole screen.</summary>
+    [Theory]
+    [InlineData("?period=custom&from=2026-12-01&to=9999-12-31")]
+    [InlineData("?period=custom&from=9999-12-31&to=9999-12-31")]
+    [InlineData("?period=custom&from=0001-01-01&to=0001-01-01")]
+    public void Address_withTheEdgeOfTheCalendar_stillGivesRequests(string address)
+    {
+        var filter = TransactionFilter.Parse(address);
+
+        Should.NotThrow(() => filter.ToApiQuery(Now, null));
+        Should.NotThrow(() => filter.ToPeriodQuery(Now));
+    }
+
     [Theory]
     [InlineData("", "?from=2026-12-29T12:04:41Z&sort=createdAt&direction=desc&page=1&pageSize=25")]
     [InlineData("?period=7d", "?from=2026-12-23T12:04:41Z&sort=createdAt&direction=desc&page=1&pageSize=25")]
