@@ -313,6 +313,9 @@ namespace CashBridge.Transactions.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_withdrawals_session_id");
 
+                    b.HasIndex("CreatedAt", "Id")
+                        .HasDatabaseName("ix_withdrawals_created_at_id");
+
                     b.HasIndex("ProviderId", "HoldReference")
                         .IsUnique()
                         .HasDatabaseName("ix_withdrawals_hold")
