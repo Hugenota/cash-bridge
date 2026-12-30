@@ -16,6 +16,7 @@ public sealed class BankPageTests(PostgresFixture postgres) : BankTest(postgres)
     [InlineData("/withdrawals", HttpStatusCode.OK)]
     [InlineData("/payments/019b6a00-0000-7000-8000-000000000001", HttpStatusCode.NotFound)]
     [InlineData("/no-such-page", HttpStatusCode.NotFound)]
+    [InlineData("/demo", HttpStatusCode.NotFound)]
     [InlineData("/Error", HttpStatusCode.OK)]
     public async Task Page_opened_statesOnceThatFundsAreSimulatedAndAllowsOnlyOwnScripts(string path, HttpStatusCode expected)
     {
@@ -25,6 +26,21 @@ public sealed class BankPageTests(PostgresFixture postgres) : BankTest(postgres)
         response.StatusCode.ShouldBe(expected);
         Regex.Count(html, "Funds are simulated").ShouldBe(1);
         response.Headers.GetValues("Content-Security-Policy").Single().ShouldContain("script-src 'self' 'nonce-");
+    }
+
+    // Anybody who sees the button can press it, so it must not be there by default.
+    [Fact]
+    public async Task Failures_notAllowed_leaveNoTrace()
+    {
+        using var account = await GetAsync("/");
+        using var demo = await GetAsync("/demo");
+        using var unknown = await GetAsync("/no-such-page");
+
+        (await account.Content.ReadAsStringAsync(CancellationToken)).ShouldNotContain("/demo");
+        var page = await demo.Content.ReadAsStringAsync(CancellationToken);
+        page.ShouldNotContain("Failures");
+        page.ShouldContain("Page not found");
+        (await unknown.Content.ReadAsStringAsync(CancellationToken)).ShouldContain("Page not found");
     }
 
     // CashBridge reads these answers, so they must stay as they were before the bank had pages.

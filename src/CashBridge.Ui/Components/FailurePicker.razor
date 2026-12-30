@@ -1,0 +1,145 @@
+@inject IJSRuntime JavaScript
+@inject IStringLocalizer<UiTexts> Texts
+
+@* Prepares one failure of a simulator at a time, and shows the one that is ready or lasts now. *@
+
+<div class="@(IsActive ? "failure tone-attention" : null)">
+  @* Always on the page, because a screen reader announces only changes of an element that it knows. *@
+  <div role="status">
+    @if (_state.Progress is { } progress)
+    {
+      <strong><RadzenIcon Icon="@progress.Icon" aria-hidden="true" />@progress.Heading</strong>
+      <p>@progress.Text</p>
+    }
+    else if (IsActive)
+    {
+      foreach (var choice in Choices.Where(IsArmed))
+      {
+        <strong><RadzenIcon Icon="error" aria-hidden="true" />@Texts["Failure_Ready", choice.Title]</strong>
+        <p>@choice.Text</p>
+      }
+      <p>@OnceText</p>
+    }
+  </div>
+  @if (_state.Progress?.Until is { } until)
+  {
+    @* Outside the status, so that nobody has to listen to every second. *@
+    <Countdown Until="until" />
+  }
+  @if (IsActive)
+  {
+    <RadzenButton @ref="_end" Variant="Variant.Outlined" Text="@(_state.Progress?.EndText ?? Texts["Failure_TurnOff"])" Click="TurnOffAsync" />
+  }
+</div>
+
+@if (_state.Progress is null)
+{
+  <ul class="failure-list">
+    @foreach (var choice in Choices.Where(choice => !IsArmed(choice)))
+    {
+      @* The button covers the whole row, but its name is short. The text next to it is its description. *@
+      <li @key="choice.Name">
+        <RadzenIcon Icon="@choice.Icon" aria-hidden="true" />
+        <div>
+          <button type="button" aria-describedby="failure-@choice.Name" @onclick="() => Choose(choice)"><span class="visually-hidden">@($"{Texts["Failure_Prepare"]} ")</span>@choice.Title</button>
+          <p id="failure-@choice.Name">@choice.Text</p>
+        </div>
+        <RadzenIcon Icon="add_circle" aria-hidden="true" />
+      </li>
+    }
+  </ul>
+}
+<Ticker Period="TimeSpan.FromSeconds(1)" OnTick="RefreshAsync" />
+
+@code {
+  private FailureState _state = new([], null);
+  private RadzenButton? _end;
+  private bool _isChosen;
+
+  [Parameter, EditorRequired]
+  public IReadOnlyList<FailureChoice> Choices { get; set; } = [];
+
+  /// <summary>Tells that a prepared failure happens only once.</summary>
+  [Parameter, EditorRequired]
+  public string OnceText { get; set; } = string.Empty;
+
+  [Parameter, EditorRequired]
+  public Func<FailureState> Read { get; set; } = null!;
+
+  [Parameter, EditorRequired]
+  public Action<string> Arm { get; set; } = null!;
+
+  /// <summary>Forgets what is prepared, and ends what lasts.</summary>
+  [Parameter, EditorRequired]
+  public Action Clear { get; set; } = null!;
+
+  /// <summary>The button that ends a failure had the focus and is gone, so the screen has to give the focus to something else.</summary>
+  [Parameter, EditorRequired]
+  public EventCallback OnEnded { get; set; }
+
+  private bool IsActive => IsActiveIn(_state);
+
+  protected override void OnParametersSet() => Refresh();
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (_isChosen && _end is not null)
+    {
+      _isChosen = false;
+      await _end.Element.FocusAsync();
+    }
+  }
+
+  private bool IsActiveIn(FailureState state) => state.Progress is not null || Choices.Any(choice => state.Armed.Contains(choice.Name));
+
+  private bool IsArmed(FailureChoice choice) => _state.Armed.Contains(choice.Name);
+
+  private void Refresh() => _state = Read();
+
+  private async Task RefreshAsync()
+  {
+    // Asked while the button is still on the page, because its focus is lost together with it.
+    if (IsActive && !IsActiveIn(Read()) && await HasFocusAsync())
+    {
+      await OnEnded.InvokeAsync();
+    }
+
+    Refresh();
+  }
+
+  private async Task<bool> HasFocusAsync()
+  {
+    try
+    {
+      await using var module = await JavaScript.InvokeAsync<IJSObjectReference>(
+        "import", "./_content/CashBridge.Ui/Components/FailurePicker.razor.js");
+
+      return await module.InvokeAsync<bool>("hasFocus", _end!.Element);
+    }
+    catch (JSDisconnectedException)
+    {
+      // The page was closed in the meantime.
+      return false;
+    }
+  }
+
+  private void Choose(FailureChoice choice)
+  {
+    // The withdrawal could begin after the last refresh, and clearing would end the failure that the person waits for.
+    if (Read().Progress is null)
+    {
+      Clear();
+      Arm(choice.Name);
+    }
+
+    _isChosen = true;
+    Refresh();
+  }
+
+  private async Task TurnOffAsync()
+  {
+    Clear();
+    Refresh();
+    await OnEnded.InvokeAsync();
+  }
+}

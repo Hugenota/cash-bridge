@@ -1,5 +1,6 @@
 @page "/"
 @layout AtmLayout
+@inject IConfiguration Configuration
 @inject IStringLocalizer<AtmTexts> Texts
 
 <PageTitle>@Texts["App_Title"]</PageTitle>
@@ -8,6 +9,10 @@
   <CustomerScreen />
   <aside class="panel" aria-label="@Texts["Panel_Note"]">
     <StatusCard />
+    @if (Configuration.GetValue<bool>(FailureEndpoints.Setting))
+    {
+      <FailuresCard />
+    }
     <CassettesCard />
     <JournalCard />
   </aside>

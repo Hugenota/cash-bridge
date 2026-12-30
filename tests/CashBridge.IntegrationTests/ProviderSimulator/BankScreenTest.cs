@@ -4,6 +4,7 @@ using System.Globalization;
 using Bunit;
 using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ProviderSimulator::CashBridge.Simulators.Provider.Components;
 
@@ -45,6 +46,8 @@ public abstract class BankScreenTest(PostgresFixture postgres) : BankTest(postgr
         _browser.Services.AddSingleton<TimeProvider>(Clock);
         _browser.Services.AddCashBridgeUi();
         _browser.Services.AddSingleton(Payments);
+        _browser.Services.AddSingleton(Prepared);
+        _browser.Services.AddSingleton(Bank.Services.GetRequiredService<IConfiguration>());
         _browser.JSInterop.Mode = JSRuntimeMode.Loose;
         _browser.Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         BunitContext.DefaultWaitTimeout = TimeSpan.FromSeconds(10);
