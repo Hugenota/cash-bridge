@@ -103,8 +103,11 @@ internal sealed class WithdrawalTransaction : AggregateRoot
     };
 
     /// <summary>What a partner sees. Nobody can authorize after the deadline, even though nothing has been saved then.</summary>
-    public WithdrawalStatus StatusAt(DateTimeOffset now) =>
-        Status is WithdrawalStatus.AwaitingAuthorization && ExpiresAt <= now ? WithdrawalStatus.Expired : Status;
+    public WithdrawalStatus StatusAt(DateTimeOffset now) => StatusAt(Status, ExpiresAt, now);
+
+    /// <summary>The same rule for a query that does not load the whole withdrawal.</summary>
+    public static WithdrawalStatus StatusAt(WithdrawalStatus status, DateTimeOffset expiresAt, DateTimeOffset now) =>
+        status is WithdrawalStatus.AwaitingAuthorization && expiresAt <= now ? WithdrawalStatus.Expired : status;
 
     /// <summary>
     /// The provider holds the funds. A late authorization also saves the expiration, although it returns a refusal.

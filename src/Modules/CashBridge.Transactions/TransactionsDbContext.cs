@@ -44,6 +44,7 @@ internal sealed class TransactionsDbContext(DbContextOptions<TransactionsDbConte
                 .HasFilter("status IN ('AwaitingAuthorization', 'Authorized', 'Dispensing', 'DispenseUnknown')");
             withdrawal.HasIndex(w => w.NextProviderAttemptAt).HasFilter("next_provider_attempt_at IS NOT NULL");
             withdrawal.HasIndex(w => w.DeadlineAt).HasFilter("deadline_at IS NOT NULL");
+            withdrawal.HasIndex(w => new { w.CreatedAt, w.Id });
             withdrawal.Property(w => w.ReconciliationReason).HasConversion<string>();
 
             // One hold pays for one withdrawal. Otherwise the mistake would come out after the cash is gone.
