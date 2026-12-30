@@ -10,6 +10,7 @@ public static class IdempotencyExtensions
     /// <summary>
     /// Requires an <c>Idempotency-Key</c> header. The endpoint runs inside a transaction of
     /// <typeparamref name="TContext"/>, so it must save its changes and must not start its own transaction.
+    /// It may call one other module at a time, which uses a second database connection.
     /// </summary>
     public static RouteHandlerBuilder RequireIdempotency<TContext>(this RouteHandlerBuilder endpoint)
         where TContext : ModuleDbContext =>

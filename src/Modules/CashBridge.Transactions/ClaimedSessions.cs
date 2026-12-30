@@ -25,7 +25,8 @@ internal sealed class ClaimedSessions(ISessions sessions, TransactionsDbContext 
     public Task HandleAsync(SessionClaimed integrationEvent, CancellationToken cancellationToken) =>
         EnsureCreatedAsync(integrationEvent, cancellationToken);
 
-    private async Task<WithdrawalTransaction> EnsureCreatedAsync(SessionClaimed claim, CancellationToken cancellationToken)
+    /// <summary>Returns the withdrawal of a claim and creates it when it is missing.</summary>
+    public async Task<WithdrawalTransaction> EnsureCreatedAsync(SessionClaimed claim, CancellationToken cancellationToken)
     {
         // The request and the event may arrive at the same moment.
         await context.Database.LockAsync($"transactions:{claim.TransactionId.Value}", cancellationToken);

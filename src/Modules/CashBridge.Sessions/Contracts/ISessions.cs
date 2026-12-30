@@ -29,4 +29,13 @@ public interface ISessions
     /// </returns>
     Task<Result<SessionClaimed>> ClaimAsync(
         string token, ParticipantId providerId, string customerRef, string claimKey, CancellationToken cancellationToken);
+
+    /// <summary>Returns a session of this device, or null. A session of another device looks like a missing one.</summary>
+    Task<SessionState?> FindAsync(DeviceId deviceId, SessionId sessionId, CancellationToken cancellationToken);
+
+    /// <summary>Returns the newest claim at this device, or null when nobody has claimed anything there yet.</summary>
+    Task<SessionClaimed?> FindLastClaimAsync(DeviceId deviceId, CancellationToken cancellationToken);
+
+    /// <summary>Disables the QR code, unless it has already been claimed.</summary>
+    Task CloseAsync(DeviceId deviceId, SessionId sessionId, CancellationToken cancellationToken);
 }

@@ -31,7 +31,7 @@ public abstract class DeviceTest(PostgresFixture postgres) : IdentityTest(postgr
     public new async ValueTask InitializeAsync()
     {
         await base.InitializeAsync();
-        Server = Host(endpoints: app =>
+        Server = Host(Settings(), app =>
         {
             app.MapPost(NewWork, () => Results.Ok()).RequireAuthorization(DevicePolicies.ActiveDevice);
             app.MapPost(Result, () => Results.Ok()).RequireAuthorization(AccessPolicies.Device);
@@ -39,6 +39,9 @@ public abstract class DeviceTest(PostgresFixture postgres) : IdentityTest(postgr
         _server = Server;
         Caller = Browser(Server);
     }
+
+    /// <summary>The settings of the main host.</summary>
+    protected virtual Dictionary<string, string?> Settings() => Extras();
 
     /// <summary>Sends the next requests to another host. The caller disposes it.</summary>
     protected void UseServer(WebApplicationFactory<Program> server)
