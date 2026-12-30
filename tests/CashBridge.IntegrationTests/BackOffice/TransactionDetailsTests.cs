@@ -50,6 +50,19 @@ public sealed class TransactionDetailsTests : TransactionScreenTest
         ]));
     }
 
+    // The bank can send any text, and the API passes it on unchanged.
+    [Fact]
+    public void ReferenceFromBank_withMarkup_isShownAsPlainText()
+    {
+        const string Reference = "<img src=x onerror=alert(1)><b>hold</b>&amp;";
+        Add(First, "Authorized")["holdReference"] = Reference;
+
+        Open($"/transactions/{First}");
+
+        Screen.WaitForAssertion(() => Screen.FindAll(".panel dd").Select(value => value.TextContent).ShouldContain(Reference));
+        Screen.FindAll(".panel img").ShouldBeEmpty();
+    }
+
     [Theory]
     [InlineData(2, null)]
     [InlineData(3, "The bank is not responding. Next attempt at 12:05:30 UTC.")]
