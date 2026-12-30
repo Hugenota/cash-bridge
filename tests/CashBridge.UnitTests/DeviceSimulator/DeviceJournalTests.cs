@@ -219,6 +219,31 @@ public sealed class DeviceJournalTests : IDisposable
         opened.List(null, 10).Count.ShouldBeGreaterThanOrEqualTo(4);
     }
 
+    /// <summary>SQLite keeps a value of any type in any column.</summary>
+    [Theory]
+    [InlineData("UPDATE entries SET bytes = 'text' WHERE sequence = 4")]
+    [InlineData("UPDATE entries SET bytes = 5 WHERE sequence = 4")]
+    [InlineData("UPDATE entries SET signature = 5 WHERE sequence = 4")]
+    [InlineData("UPDATE entries SET signature = x'' WHERE sequence = 4")]
+    [InlineData("UPDATE entries SET key_id = x'00' WHERE sequence = 4")]
+    [InlineData("UPDATE public_keys SET public_key = 'text'")]
+    [InlineData("UPDATE head SET signature = 'text'")]
+    [InlineData("UPDATE head SET sequence = 'text'")]
+    public void ValueOfAnotherType_writtenByHand_breaksTheJournal(string change)
+    {
+        using (var journal = Open())
+        {
+            WriteWithdrawal(journal);
+        }
+
+        Change(change);
+
+        using var opened = OpenAs(_identity);
+
+        opened.BrokenAt.ShouldNotBeNull();
+        opened.State.ShouldBe(new JournalState());
+    }
+
     [Fact]
     public void Entries_withoutTheKeyOfTheDevice_areNotTrusted()
     {
