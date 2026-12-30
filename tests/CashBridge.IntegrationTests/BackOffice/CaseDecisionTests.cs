@@ -211,7 +211,7 @@ public sealed class CaseDecisionTests : CaseScreenTest
         await FillAsync("#reason", Why);
         await SubmitAsync();
 
-        See($"Proposal rejected 12:02:16 UTC \u00b7 olga: {Why}");
+        See($"Proposal rejected 12:02:16 UTC \u00b7 olga {Why}");
         Steps.ShouldHaveSingleItem().Body.GetProperty("reason").GetString().ShouldBe(Why);
     }
 
@@ -231,6 +231,33 @@ public sealed class CaseDecisionTests : CaseScreenTest
 
         See(expected);
         See("ATM journal");
+    }
+
+    // The second character turns the direction of writing around, so without a separate element it could rearrange the text next to it.
+    [Fact]
+    public void WordsOfAPerson_withMarkupAndDirection_stayPlainAndSeparate()
+    {
+        const string Words = "<b>Take\u202e 600</b> <img src=x onerror=alert(1)>";
+        AddCase("Proposed")["proposals"] = new[] { Proposal("Rejected", endedBy: "8", endReason: Words), Proposal(text: Words) };
+
+        Open(CaseAddress);
+
+        See($"Justification {Words}");
+        Screen.Find("section[aria-labelledby=case-decision] bdi").TextContent.ShouldBe(Words);
+        Screen.Find("section[aria-labelledby=case-history] bdi").TextContent.ShouldBe(Words);
+        Screen.FindAll("main img").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Open")]
+    [InlineData("Proposed")]
+    public void Case_beforeTheDecision_tellsHowLongItWaits(string status)
+    {
+        AddCase(status)["proposals"] = status == "Open" ? [] : new[] { Proposal() };
+
+        Open(CaseAddress);
+
+        See("1 Sample Street, Warsaw Waiting for 17 min");
     }
 
     [Fact]
@@ -254,6 +281,7 @@ public sealed class CaseDecisionTests : CaseScreenTest
 
         See("Closed by the system Result Paid out 600.00\u00a0z\u0142 Evidence journal entry no. 42 Closed 12:03:40 UTC The ATM signature is valid");
         See("Closed from the journal 12:03:40 UTC \u00b7 system");
+        SeeNo("Waiting for");
     }
 
     [Fact]

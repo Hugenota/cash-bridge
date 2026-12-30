@@ -20,7 +20,7 @@ public sealed class CaseEvidenceTests : CaseScreenTest
 
         Open(CaseAddress);
 
-        See("Case 019b6a4f-7c21 The report and the journal of the ATM show different amounts \u00b7 1 Sample Street, Warsaw Awaiting decision");
+        See("Case 019b6a4f-7c21 The report and the journal of the ATM show different amounts \u00b7 1 Sample Street, Warsaw Waiting for 17 min Awaiting decision");
         Cards.ShouldBe(
         [
             "CashBridge Difference 600.00\u00a0z\u0142 paid out per the ATM report Ordered 600.00\u00a0z\u0142 Report from 11:45:48 UTC",

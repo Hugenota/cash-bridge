@@ -68,13 +68,13 @@ internal static class CaseHistory
         // An approval that came to nothing is still an approval.
         if (proposal.EndedByName is { } person)
         {
-            var (title, detail) = proposal.Status switch
+            var title = proposal.Status switch
             {
-                ProposalStatus.Withdrawn => ("Case_Withdrawn", person),
-                ProposalStatus.Rejected => ("Case_Rejected", $"{person}: {proposal.EndReason}"),
-                _ => ("Case_Approved", person),
+                ProposalStatus.Withdrawn => "Case_Withdrawn",
+                ProposalStatus.Rejected => "Case_Rejected",
+                _ => "Case_Approved",
             };
-            yield return new(ResultTone.Info, endedAt, texts[title], detail);
+            yield return new(ResultTone.Info, endedAt, texts[title], person) { Quote = proposal.EndReason };
         }
 
         if (proposal.Status == ProposalStatus.Outdated)

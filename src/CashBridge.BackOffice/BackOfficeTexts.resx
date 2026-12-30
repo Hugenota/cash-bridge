@@ -105,6 +105,9 @@
   <data name="Case_Untitled" xml:space="preserve">
     <value>Case</value>
   </data>
+  <data name="Case_Waiting" xml:space="preserve">
+    <value>Waiting for {0}</value>
+  </data>
   <data name="Case_Withdrawn" xml:space="preserve">
     <value>Proposal withdrawn</value>
   </data>

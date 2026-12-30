@@ -10,7 +10,7 @@
   }
 </dl>
 <h3>@Texts["Proposal_Justification"]</h3>
-<p class="text">@Proposal.Justification</p>
+<p class="text"><bdi>@Proposal.Justification</bdi></p>
 @if (Case.Status != CaseStatus.Closed)
 {
   <Notice Icon="info" Tone="ResultTone.Info">@Texts.Effect(Proposal.Decision, Proposal.Dispensed, Case.Amount)</Notice>

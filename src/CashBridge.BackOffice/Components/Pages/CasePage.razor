@@ -15,6 +15,10 @@
     <div>
       <h1>@Title</h1>
       <p>@Texts.Reason(details.Reason) · @_names.AtmName(details.DeviceId)</p>
+      @if (details.Status != CaseStatus.Closed)
+      {
+        <p>@Texts["Case_Waiting", Texts.Duration(Clock.GetUtcNow() - details.OpenedAt)]</p>
+      }
     </div>
     <CaseBadge Status="details.Status" />
   </div>

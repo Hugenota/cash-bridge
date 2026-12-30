@@ -16,6 +16,10 @@ else
           <div class="timeline-detail">
             <Moment Time="entry.OccurredAt" OnlyTimeToday="true" />@(entry.Detail is null ? null : $" \u00b7 {entry.Detail}")
           </div>
+          @if (entry.Quote is not null)
+          {
+            <bdi class="timeline-detail">@entry.Quote</bdi>
+          }
         </RadzenTimelineItem>
       }
     </Items>

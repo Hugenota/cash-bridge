@@ -77,12 +77,12 @@ public abstract class CaseScreenTest(string role = "Operations") : TransactionSc
     };
 
     private protected static object Proposal(
-        string status = "Waiting", string author = "8", string decision = "CashDispensed", long? dispensed = 30_000, string? endedBy = null, string? endReason = null) => new
+        string status = "Waiting", string author = "8", string decision = "CashDispensed", long? dispensed = 30_000, string? endedBy = null, string? endReason = null, string text = Why) => new
         {
             id = "019b6a51-0000-7000-8000-0000000000d1",
             decision,
             dispensed = dispensed is { } amount ? Money(amount) : null,
-            justification = Why,
+            justification = text,
             status,
             authorId = author,
             authorName = author == Employee ? "olga" : "mark",
