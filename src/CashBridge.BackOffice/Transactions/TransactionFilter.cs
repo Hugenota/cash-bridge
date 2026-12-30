@@ -160,6 +160,8 @@ public sealed partial record TransactionFilter
     {
         Period.Week => [FromTime(now.AddDays(-7))],
         Period.Month => [FromTime(now.AddDays(-30))],
+        // The calendar ends here, so there is nothing to leave out.
+        Period.Custom when To == DateOnly.MaxValue => [FromTime(StartOf(From!.Value))],
         Period.Custom => [FromTime(StartOf(From!.Value)), $"to={Format(StartOf(To!.Value.AddDays(1)))}"],
         _ => [FromTime(now.AddDays(-1))],
     };

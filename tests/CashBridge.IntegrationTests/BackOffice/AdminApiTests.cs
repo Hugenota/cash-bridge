@@ -21,6 +21,8 @@ public sealed class AdminApiTests(PostgresFixture postgres) : BackOfficeTest(pos
     [InlineData("?state=in-progress&period=7d")]
     [InlineData("?state=completed&period=30d&page=3")]
     [InlineData("?state=no-payout&period=custom&from=2026-12-01&to=2026-12-01")]
+    [InlineData("?period=custom&from=0001-01-01&to=9999-12-31")]
+    [InlineData("?period=custom&from=9999-12-31&to=9999-12-31")]
     [InlineData("?" + FirstPage)]
     [InlineData("?number=019b6a4f-7c21")]
     [InlineData("?number=019b6a4f-7c21-7d3e-9a10-5b2f6c8e4d17&" + FirstPage)]
