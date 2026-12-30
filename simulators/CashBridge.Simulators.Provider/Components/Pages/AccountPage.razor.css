@@ -18,3 +18,18 @@
 .pending strong {
   display: block;
 }
+
+.demo {
+  align-items: center;
+  align-self: flex-start;
+  color: var(--rz-text-secondary-color);
+  display: inline-flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  min-height: 2.75rem;
+  text-decoration: none;
+}
+
+.demo:hover {
+  text-decoration: underline;
+}

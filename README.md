@@ -60,6 +60,8 @@ The provider simulator is also the application of the bank's customer. Open it o
 
 The device simulator is an ATM. An administrator adds it with `POST /admin/devices` and gets a one-time code from `POST /admin/devices/{id}/registration-code`. Start the simulator with that code in `Device:RegistrationCode` (or `DEVICE_REGISTRATION_CODE` in `.env`). A new code replaces a revoked key. The simulator creates its private key and keeps it, together with its journal, outside the repository. Open it in a browser window next to the bank's application: the screen of the ATM has a service panel beside it, where you can register the device, load the cassettes, and read the journal. In Development it can also be operated without a screen under `/service`.
 
+With `Demo:Failures=true`, a person can prepare one failure for the next withdrawal: in the service panel of the ATM, or on the `/demo` page of the bank. Anybody who opens a simulator with this setting can do it, so leave it off on a public address.
+
 Every commit on `main` that passes the vulnerability scan is also published as four container images, tagged with the full commit SHA:
 
 ```bash

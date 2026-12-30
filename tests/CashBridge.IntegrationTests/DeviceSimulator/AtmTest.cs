@@ -11,6 +11,7 @@ using CashBridge.IntegrationTests.Infrastructure;
 using CashBridge.SharedKernel;
 using DeviceSimulator::CashBridge.Simulators.Device.Cash;
 using DeviceSimulator::CashBridge.Simulators.Device.Engine;
+using DeviceSimulator::CashBridge.Simulators.Device.Failures;
 using DeviceSimulator::CashBridge.Simulators.Device.Platform;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -56,6 +57,8 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
     private protected Guid DeviceId { get; private set; }
 
     private protected AtmEngine Atm { get; private set; } = null!;
+
+    private protected DeviceFailures Failures => GetService<DeviceFailures>();
 
     private protected AtmView View => Atm.Current;
 
@@ -144,6 +147,9 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
     private protected void LoseJournal() => _device!.Services.GetRequiredService<DeviceJournal>().Dispose();
 
     /// <summary>Loads pages of the running device.</summary>
+    private protected T GetService<T>()
+        where T : notnull => _device!.Services.GetRequiredService<T>();
+
     private protected HttpClient CreateBrowser() => _device!.CreateClient();
 
     private protected Task StepAsync() => Atm.StepAsync(CancellationToken);

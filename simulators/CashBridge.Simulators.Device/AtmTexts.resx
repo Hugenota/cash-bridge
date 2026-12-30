@@ -117,6 +117,72 @@
   <data name="Expired_Title" xml:space="preserve">
     <value>The code has expired</value>
   </data>
+  <data name="Failure_CashRetracted" xml:space="preserve">
+    <value>Cash taken back</value>
+  </data>
+  <data name="Failure_CashRetractedText" xml:space="preserve">
+    <value>The customer leaves the cash and the ATM takes it back. A person has to decide.</value>
+  </data>
+  <data name="Failure_DisconnectAfterDispense" xml:space="preserve">
+    <value>Lost connection</value>
+  </data>
+  <data name="Failure_DisconnectAfterDispenseText" xml:space="preserve">
+    <value>Cash comes out, then the ATM is offline for 2 minutes. Until then CashBridge does not know the result.</value>
+  </data>
+  <data name="Failure_DuplicateResult" xml:space="preserve">
+    <value>Duplicate result</value>
+  </data>
+  <data name="Failure_DuplicateResultText" xml:space="preserve">
+    <value>Cash comes out and the ATM reports it twice. It must count once.</value>
+  </data>
+  <data name="Failure_JamBeforeDispense" xml:space="preserve">
+    <value>Cash jam</value>
+  </data>
+  <data name="Failure_JamBeforeDispenseText" xml:space="preserve">
+    <value>No cash comes out. The bank releases the hold.</value>
+  </data>
+  <data name="Failure_LateResult" xml:space="preserve">
+    <value>Late result</value>
+  </data>
+  <data name="Failure_LateResultText" xml:space="preserve">
+    <value>Cash comes out, but its report waits 100 seconds.</value>
+  </data>
+  <data name="Failure_PartialDispense" xml:space="preserve">
+    <value>Partial payout</value>
+  </data>
+  <data name="Failure_PartialDispenseText" xml:space="preserve">
+    <value>Only part of the amount comes out, up to half. The customer pays only for that part.</value>
+  </data>
+  <data name="Failures_Intro" xml:space="preserve">
+    <value>Demo panel. Choose what goes wrong in the next withdrawal.</value>
+  </data>
+  <data name="Failures_Offline" xml:space="preserve">
+    <value>The ATM is offline</value>
+  </data>
+  <data name="Failures_OfflineForATime" xml:space="preserve">
+    <value>The cash is out, but CashBridge does not know it yet. The connection comes back by itself.</value>
+  </data>
+  <data name="Failures_OfflineWithoutEnd" xml:space="preserve">
+    <value>The cash is out, but CashBridge does not know it yet. The ATM stays offline until you reconnect it.</value>
+  </data>
+  <data name="Failures_Once" xml:space="preserve">
+    <value>It happens once. Then the ATM works normally again.</value>
+  </data>
+  <data name="Failures_Reconnect" xml:space="preserve">
+    <value>Reconnect now</value>
+  </data>
+  <data name="Failures_ResultWaits" xml:space="preserve">
+    <value>The result waits</value>
+  </data>
+  <data name="Failures_ResultWaitsText" xml:space="preserve">
+    <value>The cash is out. The ATM is online, but holds back its report.</value>
+  </data>
+  <data name="Failures_SendResult" xml:space="preserve">
+    <value>Send the result now</value>
+  </data>
+  <data name="Failures_Title" xml:space="preserve">
+    <value>Failures</value>
+  </data>
   <data name="Finish" xml:space="preserve">
     <value>Finish</value>
   </data>

@@ -7,6 +7,10 @@ namespace CashBridge.IntegrationTests.DeviceSimulator;
 /// <summary>What the browser gets from the server, before the screen is live.</summary>
 public sealed class AtmPageTests(PostgresFixture postgres) : AtmTest(postgres)
 {
+    private bool _usesRealDispenser;
+
+    private protected override bool UsesRealDispenser => _usesRealDispenser;
+
     [Theory]
     [InlineData("/", HttpStatusCode.OK)]
     [InlineData("/no-such-page", HttpStatusCode.NotFound)]
@@ -72,6 +76,22 @@ public sealed class AtmPageTests(PostgresFixture postgres) : AtmTest(postgres)
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await response.Content.ReadAsStringAsync(CancellationToken)).ShouldBeEmpty();
+    }
+
+    // Anybody who sees the button can press it, so it must not be there by default.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Failures_offered_onlyWhenTheSettingAllowsThem(bool isAllowed)
+    {
+        _usesRealDispenser = isAllowed;
+        await StartAsync();
+
+        using var response = await GetAsync("/");
+        var html = await response.Content.ReadAsStringAsync(CancellationToken);
+
+        html.Contains("Cash jam", StringComparison.Ordinal).ShouldBe(isAllowed);
+        html.Contains("Failures", StringComparison.Ordinal).ShouldBe(isAllowed);
     }
 
     private async Task<HttpResponseMessage> GetAsync(string path)

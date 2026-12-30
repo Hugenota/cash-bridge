@@ -81,3 +81,15 @@ main {
   margin-bottom: 1rem;
   padding: 1rem;
 }
+
+.screen h1:has(+ .lead) {
+  margin-bottom: 0.5rem;
+}
+
+.screen ul.failure-list {
+  background: var(--rz-base-background-color);
+  border: 1px solid var(--cb-border);
+  border-radius: var(--rz-card-border-radius);
+  margin-top: 0.75rem;
+  padding: 0.25rem 1rem;
+}

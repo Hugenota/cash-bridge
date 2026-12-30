@@ -1,0 +1,65 @@
+@page "/demo"
+@inject BankFailures Failures
+@inject IConfiguration Configuration
+@inject IStringLocalizer<BankTexts> Texts
+@inject NavigationManager Navigation
+
+@if (!_isAllowed)
+{
+  return;
+}
+
+<PageTitle>@Texts["Failures_Title"] · Demo Bank</PageTitle>
+<ScreenBack Href="@(Account is null ? "/" : $"/?account={Uri.EscapeDataString(Account)}")" />
+<h1 tabindex="-1" @ref="_heading">@Texts["Failures_Title"]</h1>
+<p class="secondary lead">@Texts["Failures_Intro"]</p>
+<FailurePicker Choices="_choices" OnceText="@Texts["Failures_Once"]" Read="Read" Arm="Arm" Clear="Failures.Clear"
+               OnTurnedOff="async () => await _heading.FocusAsync()" />
+
+@code {
+  private ElementReference _heading;
+  private IReadOnlyList<FailureChoice> _choices = [];
+  private bool _isAllowed;
+
+  /// <summary>The account to go back to.</summary>
+  [SupplyParameterFromQuery]
+  private string? Account { get; set; }
+
+  protected override void OnInitialized()
+  {
+    _isAllowed = Configuration.GetValue<bool>(FailureEndpoints.Setting);
+    if (!_isAllowed)
+    {
+      Navigation.NotFound();
+
+      return;
+    }
+
+    _choices =
+    [
+      Describe(BankFailure.Timeout, "volume_off"),
+      Describe(BankFailure.RejectCapture, "block"),
+      Describe(BankFailure.DuplicateCallback, "content_copy"),
+      Describe(BankFailure.Slow, "hourglass_top"),
+    ];
+  }
+
+  private FailureChoice Describe(BankFailure failure, string icon) =>
+    new(failure.ToString(), icon, Texts[$"Failure_{failure}"], Texts[$"Failure_{failure}Text"]);
+
+  private FailureState Read() => new([.. Failures.Armed.Keys], Failures.IsSilent
+    ? new FailureProgress("volume_off", Texts["Failures_Silent"], Texts["Failures_SilentText"], Texts["Failures_AnswerAgain"])
+    : null);
+
+  // Without a time, CashBridge repairs a missing answer by itself and nobody would see anything.
+  private void Arm(string name)
+  {
+    var failure = Enum.Parse<BankFailure>(name);
+    Failures.Arm(failure, new FailureSettings(IsPerformed: null, NewKey: null, Seconds: failure switch
+    {
+      BankFailure.Timeout => 60,
+      BankFailure.Slow => 3,
+      _ => null,
+    }));
+  }
+}

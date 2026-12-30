@@ -27,6 +27,15 @@
   <data name="DarkTheme" xml:space="preserve">
     <value>Dark theme</value>
   </data>
+  <data name="Failure_Prepare" xml:space="preserve">
+    <value>Prepare:</value>
+  </data>
+  <data name="Failure_Ready" xml:space="preserve">
+    <value>Ready: {0}</value>
+  </data>
+  <data name="Failure_TurnOff" xml:space="preserve">
+    <value>Turn off</value>
+  </data>
   <data name="LightTheme" xml:space="preserve">
     <value>Light theme</value>
   </data>

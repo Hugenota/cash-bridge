@@ -1,0 +1,102 @@
+.failure {
+  border-radius: var(--rz-border-radius);
+  box-shadow: inset 0 0 0 1px var(--rz-warning);
+  margin-bottom: 0.25rem;
+  padding: 0.875rem;
+  position: relative;
+}
+
+.failure strong {
+  align-items: center;
+  display: flex;
+  font-weight: 600;
+  gap: 0.5rem;
+}
+
+.failure p {
+  margin: 0.25rem 0 0.375rem;
+}
+
+/* At the end of the line of the heading, which leaves room for it. */
+.failure:has(.countdown) strong {
+  padding-right: 3rem;
+}
+
+.failure ::deep .countdown {
+  position: absolute;
+  right: 0.875rem;
+  top: 0.875rem;
+}
+
+.failure ::deep .rz-button {
+  background: var(--rz-base-background-color);
+  margin-top: 0.5rem;
+  width: 100%;
+}
+
+.failure-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.failure-list li {
+  border-radius: var(--rz-border-radius);
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  margin-inline: -0.5rem;
+  padding: 0.75rem 0.5rem;
+  position: relative;
+}
+
+.failure-list li:hover {
+  background: var(--cb-subtle);
+}
+
+.failure-list li + li::before {
+  border-top: 1px solid var(--cb-border);
+  content: "";
+  inset: 0 0.5rem auto;
+  position: absolute;
+}
+
+.failure-list button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+  text-align: left;
+}
+
+.failure-list button::after {
+  border-radius: var(--rz-border-radius);
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+.failure-list button:focus-visible {
+  outline: none;
+}
+
+.failure-list button:focus-visible::after {
+  outline: 2px solid var(--rz-primary);
+  outline-offset: -2px;
+}
+
+.failure-list p {
+  margin: 0;
+}
+
+.failure-list p,
+.failure-list ::deep .rzi {
+  color: var(--rz-text-secondary-color);
+}
+
+.failure-list ::deep .rzi:last-child {
+  color: var(--rz-primary);
+}
