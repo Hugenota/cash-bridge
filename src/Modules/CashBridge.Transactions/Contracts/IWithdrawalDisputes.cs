@@ -19,7 +19,8 @@ public interface IWithdrawalDisputes
 
 /// <summary>
 /// <paramref name="Version"/> changes with every line of the history. Every dispute up to the line
-/// <paramref name="SettledSequence"/> is settled. <paramref name="Dispensed"/> is null as long as nobody
+/// <paramref name="SettledSequence"/> is settled. <paramref name="IsClaimed"/> tells whether the device took the command
+/// over, so cash may have come out. <paramref name="Dispensed"/> is null as long as nobody
 /// knows it, and so is <paramref name="Captured"/>. <paramref name="Held"/> is what the provider held when it was last
 /// known: a provider does not tell when a hold ends by itself. <paramref name="Refusal"/> is the code of its last refusal.
 /// </summary>
@@ -32,6 +33,7 @@ public sealed record DisputedWithdrawal(
     DeviceId DeviceId,
     ParticipantId ProviderId,
     Guid? CommandId,
+    bool IsClaimed,
     string? HoldReference,
     Money? Dispensed,
     Money? Retracted,

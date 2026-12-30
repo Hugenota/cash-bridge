@@ -18,18 +18,26 @@ internal sealed class CaseKeeper(ReconciliationDbContext context, IWithdrawalDis
 {
     public async Task HandleAsync(WithdrawalDisputed integrationEvent, CancellationToken cancellationToken)
     {
-        if (await context.FindOpenForUpdateAsync(integrationEvent.TransactionId, cancellationToken) is { } open)
+        var open = await context.FindOpenForUpdateAsync(integrationEvent.TransactionId, cancellationToken);
+        var withdrawal = await FindAsync(integrationEvent.TransactionId, cancellationToken);
+        if (withdrawal.SettledSequence >= integrationEvent.Sequence)
         {
-            open.Add(integrationEvent);
-
             return;
         }
 
-        var withdrawal = await FindAsync(integrationEvent.TransactionId, cancellationToken);
-        if (withdrawal.SettledSequence < integrationEvent.Sequence)
+        if (open is null)
         {
             // When another event opens the case at the same moment, the index refuses this one and it comes again.
             context.Add(ReconciliationCase.Open(withdrawal, integrationEvent));
+        }
+        else if (open.TransactionSequence <= withdrawal.SettledSequence)
+        {
+            // This belongs to the next case. The open one is settled, and the message that closes it is late.
+            throw new InvalidOperationException($"Case {open.Id} has to be closed first.");
+        }
+        else
+        {
+            open.Add(integrationEvent);
         }
     }
 

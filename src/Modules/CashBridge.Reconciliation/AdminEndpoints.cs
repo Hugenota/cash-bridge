@@ -146,9 +146,10 @@ internal static class AdminEndpoints
             found.DecisionId,
             found.JournalSequence,
             found.Status is CaseStatus.Open ? ReconciliationCase.AllowedDecisions(seen.Status) : [],
-            new PlatformView(seen.Status.ToString(), seen.CommandId, seen.Dispensed, seen.Retracted),
+            new PlatformView(seen.Status.ToString(), seen.CommandId, seen.IsClaimed, seen.Dispensed, seen.Retracted),
             journal is null ? null : new JournalView(
                 journal.IsIntact,
+                seen.IsClaimed && journal.Entries.Count == 0,
                 [.. journal.Entries.Select(entry => new JournalEntryView(
                     entry.Sequence, entry.Type, entry.Dispensed, entry.Retracted, entry.ReceivedAt))]),
             new BankView(seen.HoldReference, seen.Held, seen.Captured, seen.Refusal),
@@ -208,9 +209,13 @@ internal static class AdminEndpoints
         IReadOnlyList<EvidenceView> Evidence,
         IReadOnlyList<ProposalView> Proposals);
 
-    private sealed record PlatformView(string TransactionStatus, Guid? CommandId, Money? Dispensed, Money? Retracted);
+    private sealed record PlatformView(string TransactionStatus, Guid? CommandId, bool IsClaimed, Money? Dispensed, Money? Retracted);
 
-    private sealed record JournalView(bool IsIntact, IReadOnlyList<JournalEntryView> Entries);
+    /// <summary>
+    /// <paramref name="IsTraceMissing"/>: the device took the command over, but its journal says nothing about it. The entries
+    /// are late, or the journal is an old copy. Either way it is no proof that the cash stayed inside.
+    /// </summary>
+    private sealed record JournalView(bool IsIntact, bool IsTraceMissing, IReadOnlyList<JournalEntryView> Entries);
 
     private sealed record JournalEntryView(long Sequence, string Type, Money? Dispensed, Money? Retracted, DateTimeOffset ReceivedAt);
 

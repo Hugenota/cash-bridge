@@ -53,11 +53,12 @@ internal sealed partial class DispenseProgress(
         integrationEvent.TransactionId,
         async (withdrawal, now) =>
         {
-            if (withdrawal.Status is Contracts.WithdrawalStatus.Authorized)
+            // Cash may already be out, so nobody may pay it out again while a person decides.
+            if (withdrawal.Status is Contracts.WithdrawalStatus.Authorized
+                && await orders.TakeBackAsync(withdrawal, cancellationToken) is WithdrawalAnswer.AlreadyClaimed)
             {
-                // Cash may already be out, so nobody may pay it out again while a person decides. When the device has taken
-                // the command over in the meantime, its result still comes and is added to the evidence.
-                await orders.TakeBackAsync(withdrawal, cancellationToken);
+                // Only the message about it is late. The result still comes and is added to the evidence.
+                withdrawal.StartDispensing(Actor(integrationEvent.DeviceId), now, times.Value);
             }
 
             withdrawal.ContradictDispense(

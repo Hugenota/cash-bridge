@@ -6,6 +6,7 @@ using CashBridge.IntegrationTests.Transactions;
 using CashBridge.Reconciliation;
 using CashBridge.SharedKernel;
 using CashBridge.SharedKernel.Persistence;
+using CashBridge.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -237,6 +238,80 @@ public sealed class ReconciliationTests(PostgresFixture postgres) : Transactions
     }
 
     [Fact]
+    public async Task Decision_approvedBeforeAnotherResultArrived_isNotCarriedOut()
+    {
+        var order = await ClaimedAsync("hold-1");
+        await ResultAsync(order, 50_001);
+        var proposed = (await ProposeAsync(await OnlyCaseAsync(), "CashDispensed", 50_000)).Body;
+        (await StepAsync("oskar", proposed, "approve")).Status.ShouldBe(HttpStatusCode.OK);
+        await SendResultAsync(order, 20_000);
+        await Server.Services.GetRequiredService<OutboxDispatcher<CashBridge.Devices.DevicesDbContext>>().DispatchBatchAsync(CancellationToken);
+
+        await SettleAsync();
+
+        BankServer.Movements.ShouldBeEmpty();
+        (await TransactionAsync(order)).ShouldBe("ReconciliationRequired");
+        var reopened = await OnlyCaseAsync();
+        reopened.GetProperty("status").GetString().ShouldBe("Open");
+        reopened.GetProperty("proposals")[0].GetProperty("status").GetString().ShouldBe("Outdated");
+        reopened.GetProperty("evidence").GetArrayLength().ShouldBe(2);
+    }
+
+    /// <summary>The messages about one transaction may change their order when a delivery fails.</summary>
+    [Fact]
+    public async Task LateResult_heardBeforeTheSettlement_getsItsOwnCase()
+    {
+        var order = await SilentAsync();
+        var first = (await ProposeAsync(await OnlyCaseAsync(), "NothingDispensed", null)).Body;
+        (await StepAsync("oskar", first, "approve")).Status.ShouldBe(HttpStatusCode.OK);
+        await Server.Services.GetRequiredService<OutboxDispatcher<ReconciliationDbContext>>().DispatchBatchAsync(CancellationToken);
+        await ExecuteAsync("UPDATE transactions.outbox_messages SET status = 'Dead' WHERE event_name = 'transactions.dispute_settled'");
+        await SettleAsync();
+        await SendResultAsync(order, 50_000);
+        await Server.Services.GetRequiredService<OutboxDispatcher<CashBridge.Devices.DevicesDbContext>>().DispatchBatchAsync(CancellationToken);
+        await Server.Services.GetRequiredService<OutboxDispatcher<TransactionsDbContext>>().DispatchBatchAsync(CancellationToken);
+
+        await ExecuteAsync("""
+            UPDATE transactions.outbox_messages SET status = 'Pending', next_attempt_at = next_attempt_at - interval '1 hour'
+            WHERE status <> 'Processed'
+            """);
+        await SettleAsync();
+
+        var closed = (await ListAsync(closed: true)).ShouldHaveSingleItem();
+        closed.GetProperty("id").GetGuid().ShouldBe(first.GetProperty("id").GetGuid());
+        var late = await OnlyCaseAsync();
+        late.GetProperty("reason").GetString().ShouldBe("LateResult");
+        late.GetProperty("status").GetString().ShouldBe("Open");
+    }
+
+    [Fact]
+    public async Task Settlement_heardAfterANewerDispute_closesNothing()
+    {
+        var order = await ClaimedAsync("hold-1");
+        for (var deadline = 0; deadline < 2; deadline++)
+        {
+            await QueryAsync(context => context.Withdrawals.Where(w => w.Id == order.TransactionId)
+                .ExecuteUpdateAsync(set => set.SetProperty(w => w.DeadlineAt, Api.Clock.GetUtcNow()), CancellationToken));
+            await Server.Services.GetRequiredService<WithdrawalDeadlines>().RunDueAsync(CancellationToken);
+        }
+
+        await SendResultAsync(order, 50_000);
+        await Server.Services.GetRequiredService<OutboxDispatcher<CashBridge.Devices.DevicesDbContext>>().DispatchBatchAsync(CancellationToken);
+        await ExecuteAsync("UPDATE transactions.outbox_messages SET status = 'Dead' WHERE status = 'Pending'");
+        await SettleAsync();
+        (await ListAsync(closed: false)).ShouldBeEmpty();
+        await ResultAsync(order, 30_000, HttpStatusCode.Conflict);
+
+        await ExecuteAsync("UPDATE transactions.outbox_messages SET status = 'Pending' WHERE status = 'Dead'");
+        await SettleAsync();
+
+        var opened = await OnlyCaseAsync();
+        opened.GetProperty("status").GetString().ShouldBe("Open");
+        opened.GetProperty("evidence").EnumerateArray().Select(entry => entry.GetProperty("reason").GetString())
+            .ShouldBe(["ContradictoryResult"]);
+    }
+
+    [Fact]
     public async Task Decision_deliveredTwice_movesTheFundsOnce()
     {
         var order = await SilentAsync();
@@ -270,6 +345,21 @@ public sealed class ReconciliationTests(PostgresFixture postgres) : Transactions
             .ShouldBe(["ReportMissing", "ImpossibleResult"]);
         changed.GetProperty("platform").GetProperty("dispensed").GetProperty("minorUnits").GetInt64().ShouldBe(50_001);
         CodeOf(await StepAsync("oskar", proposed, "approve")).ShouldBe("case_changed");
+    }
+
+    [Fact]
+    public async Task Proposal_replacedByAnother_cannotBeApprovedUnseen()
+    {
+        await SilentAsync();
+        var seen = (await ProposeAsync(await OnlyCaseAsync(), "CashDispensed", 50_000)).Body;
+        var free = (await StepAsync("olga", seen, "take-back")).Body;
+        (await ProposeAsync(free, "NothingDispensed", null)).Status.ShouldBe(HttpStatusCode.OK);
+
+        CodeOf(await StepAsync("oskar", seen, "approve")).ShouldBe("case_changed");
+        await SettleAsync();
+
+        (await OnlyCaseAsync()).GetProperty("status").GetString().ShouldBe("Proposed");
+        BankServer.Movements.ShouldBeEmpty();
     }
 
     // S-12
@@ -347,6 +437,9 @@ public sealed class ReconciliationTests(PostgresFixture postgres) : Transactions
         await SilentAsync();
         var opened = await OnlyCaseAsync();
         opened.GetProperty("journal").GetProperty("isIntact").GetBoolean().ShouldBeTrue();
+        // An old copy of the journal looks exactly like this, so it must not look like a proof that no cash came out.
+        opened.GetProperty("platform").GetProperty("isClaimed").GetBoolean().ShouldBeTrue();
+        opened.GetProperty("journal").GetProperty("isTraceMissing").GetBoolean().ShouldBeTrue();
         var proposed = (await ProposeAsync(opened, "NothingDispensed", null)).Body;
 
         (await SendAsync(HttpMethod.Post, "/v1/device/journal", new { entries = Array.Empty<object>(), brokenFrom = 3 }, Token)).Dispose();
@@ -379,6 +472,23 @@ public sealed class ReconciliationTests(PostgresFixture postgres) : Transactions
         var opened = await OnlyCaseAsync();
         opened.GetProperty("reason").GetString().ShouldBe("ContradictoryResult");
         opened.GetProperty("bank").GetProperty("held").GetProperty("minorUnits").GetInt64().ShouldBe(50_000);
+        opened.GetProperty("platform").GetProperty("isClaimed").GetBoolean().ShouldBeFalse();
+        opened.GetProperty("journal").GetProperty("isTraceMissing").GetBoolean().ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Command_takenRightAfterAResultWithoutClaim_isShownAsClaimed()
+    {
+        var order = await OrderedAsync("hold-1");
+        await SendResultAsync(order, 50_000);
+        using var claim = await ClaimAsync(order.CommandId);
+        claim.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await SettleAsync();
+
+        (await TransactionAsync(order)).ShouldBe("ReconciliationRequired");
+        (await OnlyCaseAsync()).GetProperty("platform").GetProperty("isClaimed").GetBoolean().ShouldBeTrue();
+        BankServer.Movements.ShouldBeEmpty();
     }
 
     [Theory]

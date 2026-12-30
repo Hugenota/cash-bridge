@@ -39,6 +39,7 @@ internal sealed class WithdrawalDisputes(
             withdrawal.DeviceId,
             withdrawal.ProviderId,
             withdrawal.CommandId,
+            withdrawal.History.Any(entry => entry.Name == WithdrawalTransaction.Claimed),
             withdrawal.HoldReference,
             withdrawal.DispensedAmount,
             withdrawal.RetractedAmount,

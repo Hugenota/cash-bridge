@@ -17,6 +17,9 @@ internal sealed class WithdrawalTransaction : AggregateRoot
     /// <summary>The name of the line in the history about a refusal of the provider.</summary>
     public const string Rejected = "provider_rejected";
 
+    /// <summary>The name of the line in the history about the command that the device has taken over.</summary>
+    public const string Claimed = "dispensing_started";
+
     public static readonly Error EvidenceChanged =
         new("evidence_changed", "Something has happened since the decision was proposed. Look at the evidence again.");
 
@@ -194,7 +197,7 @@ internal sealed class WithdrawalTransaction : AggregateRoot
 
     public Result StartDispensing(string actor, DateTimeOffset now, WithdrawalTimes times)
     {
-        var result = MoveFrom(WithdrawalStatus.Authorized, WithdrawalStatus.Dispensing, "dispensing_started", actor, now);
+        var result = MoveFrom(WithdrawalStatus.Authorized, WithdrawalStatus.Dispensing, Claimed, actor, now);
         if (result.IsSuccess)
         {
             DeadlineAt = now + times.Report;
@@ -239,7 +242,7 @@ internal sealed class WithdrawalTransaction : AggregateRoot
         if (Status is WithdrawalStatus.Authorized)
         {
             // The result may overtake the message that the command was claimed.
-            Move(WithdrawalStatus.Dispensing, "dispensing_started", actor, now);
+            Move(WithdrawalStatus.Dispensing, Claimed, actor, now);
         }
 
         // A late first report is as good as one in time. It is the answer that a person would look for.
