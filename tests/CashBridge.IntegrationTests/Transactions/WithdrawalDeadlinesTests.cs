@@ -6,6 +6,7 @@ using CashBridge.Transactions;
 using CashBridge.Transactions.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace CashBridge.IntegrationTests.Transactions;
@@ -196,9 +197,17 @@ public sealed class WithdrawalDeadlinesTests(PostgresFixture postgres) : Transac
     [InlineData("2.00:00:00")]
     public async Task WrongTime_configured_stopsTheStart(string time)
     {
-        await using var host = Api.WithWebHostBuilder(builder => builder.UseSetting("Transactions:Times:Report", time));
+        using var log = new RecordingLoggerProvider();
+        await using var host = Api.WithWebHostBuilder(builder => builder
+            .UseSetting("Transactions:Times:Report", time)
+            .ConfigureServices(services => services.AddLogging(logging => logging.AddProvider(log))));
 
-        Should.Throw<OptionsValidationException>(() => host.Services).Message.ShouldContain("Transactions:Times");
+        // The application may have ended before the test host asks for its services. Then the exception is another one, so
+        // the reason is read from the log.
+        Should.Throw<Exception>(() => host.Services);
+
+        log.Messages.ShouldContain(message => message.Contains(nameof(OptionsValidationException), StringComparison.Ordinal)
+            && message.Contains("Transactions:Times", StringComparison.Ordinal));
     }
 
     private static string TokenOf(ApiAnswer opened) => opened.Body.GetProperty("qrContent").GetString()![ApiFactory.QrPrefix.Length..];
