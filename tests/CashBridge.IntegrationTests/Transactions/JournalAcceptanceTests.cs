@@ -34,6 +34,42 @@ public sealed class JournalAcceptanceTests(PostgresFixture postgres) : Transacti
         BankServer.Movements.ShouldBe([movement]);
     }
 
+    // U-02, U-03 and S-01: the report never comes, and the journal comes only after one deadline or after both.
+    [Theory]
+    [InlineData(1, 30_000, "DispenseUnknown", "Completed", "capture hold-1 30000 PLN")]
+    [InlineData(2, 30_000, "ReconciliationRequired", "Completed", "capture hold-1 30000 PLN")]
+    [InlineData(1, 0, "DispenseUnknown", "Reversed", "release hold-1")]
+    [InlineData(2, 0, "ReconciliationRequired", "Reversed", "release hold-1")]
+    public async Task ReportLost_journalArrivesAfterTheDeadline_stillSettlesTheWithdrawal(
+        int deadlines, long dispensed, string waiting, string status, string movement)
+    {
+        var order = await TakenAsync("hold-1");
+        for (var deadline = 0; deadline < deadlines; deadline++)
+        {
+            // Moving the clock would end all tokens.
+            await QueryAsync(context => context.Withdrawals.Where(w => w.Id == order.TransactionId)
+                .ExecuteUpdateAsync(set => set.SetProperty(w => w.DeadlineAt, Api.Clock.GetUtcNow()), CancellationToken));
+            await SettleAsync();
+        }
+
+        (await StatusAsync(order.TransactionId.Value)).ShouldBe(waiting);
+        BankServer.Requests.ShouldBeEmpty();
+
+        var entries = Chain(Step(order, "ClaimAttempt"), Step(order, "DispenseIntent"), Entry(order, dispensed));
+        (await SendAsync(entries.Take(2))).Status.ShouldBe(HttpStatusCode.OK);
+        await SettleAsync();
+        (await StatusAsync(order.TransactionId.Value)).ShouldBe(waiting);
+
+        (await SendAsync(entries)).Status.ShouldBe(HttpStatusCode.OK);
+        await SettleAsync();
+        // The report was only late, and says the same.
+        (await ReportAsync(order.CommandId, entries[^1], Sign(entries[^1]))).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await SettleAsync();
+
+        (await StatusAsync(order.TransactionId.Value)).ShouldBe(status);
+        BankServer.Movements.ShouldBe([movement]);
+    }
+
     // S-02, S-04: an intent, or no word at all, is no proof.
     [Theory]
     [InlineData(true)]
