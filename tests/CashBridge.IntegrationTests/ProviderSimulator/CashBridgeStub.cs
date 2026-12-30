@@ -17,6 +17,9 @@ internal sealed class CashBridgeStub : HttpMessageHandler
 
     public string? Status { get; set; }
 
+    /// <summary>The only token that is accepted. A new value plays a restart that forgets the earlier tokens.</summary>
+    public string AccessToken { get; set; } = "test-access-token";
+
     public string TransactionId { get; } = Guid.CreateVersion7().ToString();
 
     public long Amount { get; set; } = 50_000;
@@ -49,17 +52,17 @@ internal sealed class CashBridgeStub : HttpMessageHandler
 
             return form.Contains($"client_secret={ClientSecret}", StringComparison.Ordinal)
                 && form.Contains("grant_type=client_credentials", StringComparison.Ordinal)
-                ? Json(new { access_token = "test-access-token", expires_in = 600, token_type = "Bearer" })
+                ? Json(new { access_token = AccessToken, expires_in = 600, token_type = "Bearer" })
                 : new HttpResponseMessage(HttpStatusCode.Unauthorized);
         }
 
-        if (request.Headers.Authorization?.ToString() != "Bearer test-access-token")
+        if (request.Headers.Authorization?.ToString() != $"Bearer {AccessToken}")
         {
-            return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+            return Problem(401, "unauthorized");
         }
 
         var key = request.Headers.TryGetValues("Idempotency-Key", out var values) ? values.Single() : null;
-        var body = request.Content is null ? null : await request.Content.ReadFromJsonAsync<JsonObject>(cancellationToken);
+        var body = request.Content is null ? null : JsonNode.Parse(await request.Content.ReadAsStringAsync(cancellationToken))!.AsObject();
         Requests.Enqueue((path, key, body));
 
         var action = path.Split('/')[^1];

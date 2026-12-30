@@ -10,9 +10,17 @@ internal sealed class AccessTokenSource(IHttpClientFactory httpClients, Platform
     public const string HttpClientName = "cashbridge-token";
     private static readonly TimeSpan Margin = TimeSpan.FromSeconds(30);
 
-    private (string Value, DateTimeOffset ValidUntil)? _token;
+    // A class, because many requests read it while one of them replaces it.
+    private KnownToken? _token;
 
-    public void Forget() => _token = null;
+    /// <summary>Only the refused token, because another request may have brought a new one in the meantime.</summary>
+    public void Forget(string token)
+    {
+        if (_token is { } known && known.Value == token)
+        {
+            Interlocked.CompareExchange(ref _token, null, known);
+        }
+    }
 
     public async Task<string> GetAsync(CancellationToken cancellationToken)
     {
@@ -34,9 +42,16 @@ internal sealed class AccessTokenSource(IHttpClientFactory httpClients, Platform
         response.EnsureSuccessStatusCode();
         var token = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken)
             ?? throw new HttpRequestException("The token response is empty.");
-        _token = (token.AccessToken, requestedAt + TimeSpan.FromSeconds(token.ExpiresIn) - Margin);
+        _token = new KnownToken(token.AccessToken, requestedAt + TimeSpan.FromSeconds(token.ExpiresIn) - Margin);
 
         return token.AccessToken;
+    }
+
+    private sealed class KnownToken(string value, DateTimeOffset validUntil)
+    {
+        public string Value => value;
+
+        public DateTimeOffset ValidUntil => validUntil;
     }
 
     private sealed record TokenResponse(
@@ -44,17 +59,37 @@ internal sealed class AccessTokenSource(IHttpClientFactory httpClients, Platform
         [property: JsonPropertyName("expires_in")] int ExpiresIn);
 }
 
+/// <summary>
+/// CashBridge can refuse a token before its time, for example after a restart with new keys. Then the same request is sent
+/// once more with a new token.
+/// </summary>
 internal sealed class AccessTokenHandler(AccessTokenSource tokens) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await tokens.GetAsync(cancellationToken));
-        var response = await base.SendAsync(request, cancellationToken);
+        var token = await tokens.GetAsync(cancellationToken);
+        var response = await SendAsync(request, token, cancellationToken);
+        if (response.StatusCode != HttpStatusCode.Unauthorized)
+        {
+            return response;
+        }
+
+        response.Dispose();
+        tokens.Forget(token);
+        token = await tokens.GetAsync(cancellationToken);
+        response = await SendAsync(request, token, cancellationToken);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            tokens.Forget();
+            tokens.Forget(token);
         }
 
         return response;
+    }
+
+    private Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, string token, CancellationToken cancellationToken)
+    {
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        return base.SendAsync(request, cancellationToken);
     }
 }

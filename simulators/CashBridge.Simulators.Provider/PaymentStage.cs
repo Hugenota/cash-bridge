@@ -14,6 +14,7 @@ internal enum PaymentStage
     Released,
     Declined,
     DeclinedByCustomer,
+    Cancelled,
 }
 
 internal static class PaymentStages
@@ -25,6 +26,7 @@ internal static class PaymentStages
         PaymentStatus.Returned or PaymentStatus.Refused => PaymentStage.Released,
         PaymentStatus.Declined when payment.DeclineReason == DeclineReason.Customer => PaymentStage.DeclinedByCustomer,
         PaymentStatus.Declined => PaymentStage.Declined,
+        PaymentStatus.Cancelled => PaymentStage.Cancelled,
         _ => PaymentStage.InProgress,
     };
 
@@ -35,7 +37,7 @@ internal static class PaymentStages
         PaymentStage.PaidOut or PaymentStage.PartlyPaidOut => TransactionStatus.Completed,
         PaymentStage.Declined => TransactionStatus.Declined,
         PaymentStage.Released => TransactionStatus.Reversed,
-        PaymentStage.DeclinedByCustomer => TransactionStatus.Cancelled,
+        PaymentStage.DeclinedByCustomer or PaymentStage.Cancelled => TransactionStatus.Cancelled,
         PaymentStage.Expired => TransactionStatus.Expired,
         _ => TransactionStatus.Authorized,
     };

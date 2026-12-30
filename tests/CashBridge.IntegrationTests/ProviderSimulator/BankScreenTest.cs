@@ -31,6 +31,11 @@ public abstract class BankScreenTest(PostgresFixture postgres) : BankTest(postgr
 
     protected string Path => new Uri(Navigation.Uri).PathAndQuery;
 
+    /// <summary>The references of elements that a component gave the focus to.</summary>
+    private protected IEnumerable<string> FocusedElements => _browser.JSInterop.Invocations
+        .Where(call => call.Identifier == "Blazor._internal.domWrapper.focus")
+        .Select(call => ((ElementReference)call.Arguments[0]!).Id);
+
     private NavigationManager Navigation => _browser.Services.GetRequiredService<NavigationManager>();
 
     public override async ValueTask InitializeAsync()

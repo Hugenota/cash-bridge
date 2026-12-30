@@ -45,6 +45,9 @@
   <data name="Label_AwaitingConsent" xml:space="preserve">
     <value>Awaiting consent</value>
   </data>
+  <data name="Label_Cancelled" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
   <data name="Label_Declined" xml:space="preserve">
     <value>Declined</value>
   </data>
@@ -131,6 +134,12 @@
   </data>
   <data name="Pin_WrongLast" xml:space="preserve">
     <value>Wrong PIN. 1 attempt left.</value>
+  </data>
+  <data name="Result_Cancelled" xml:space="preserve">
+    <value>Withdrawal cancelled</value>
+  </data>
+  <data name="Result_CancelledText" xml:space="preserve">
+    <value>The withdrawal was cancelled at the ATM. Nothing was taken from your account.</value>
   </data>
   <data name="Result_Confirming" xml:space="preserve">
     <value>Confirming the withdrawal</value>

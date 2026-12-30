@@ -50,6 +50,18 @@ public sealed class AccountScreenTests(PostgresFixture postgres) : BankScreenTes
         await PassTimeUntilAsync(() => Screen.FindAll(".pending").Count == 0, "no pending consent");
     }
 
+    [Fact]
+    public async Task ConsentLeft_cancelledAtTheAtm_isNoLongerOffered()
+    {
+        await Payments.ScanAsync(Account, Qr, CancellationToken);
+        Open($"/?account={Account}");
+        Screen.WaitForElement(".pending");
+        CashBridge.Status = "Cancelled";
+
+        await SeeLaterAsync("Cancelled");
+        await PassTimeUntilAsync(() => Screen.FindAll(".pending").Count == 0, "no pending consent");
+    }
+
     [Theory]
     [InlineData("en", "Europe/Warsaw", "today, 13:00", "yesterday, 13:00", "30 Dec 2025, 13:00")]
     [InlineData("pl", "Europe/Warsaw", "dzi\u015b, 13:00", "wczoraj, 13:00", "30 gru 2025, 13:00")]

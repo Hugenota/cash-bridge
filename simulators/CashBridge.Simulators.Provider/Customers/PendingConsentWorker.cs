@@ -11,6 +11,7 @@ internal sealed partial class PendingConsentWorker(
             try
             {
                 await payments.SettlePendingAsync(stoppingToken);
+                await payments.CloseCancelledAsync(stoppingToken);
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
@@ -19,6 +20,6 @@ internal sealed partial class PendingConsentWorker(
         }
     }
 
-    [LoggerMessage(LogLevel.Error, "Pending consents were not sent, the next attempt follows")]
+    [LoggerMessage(LogLevel.Error, "Open payments were not settled, the next attempt follows")]
     private partial void LogFailure(Exception exception);
 }

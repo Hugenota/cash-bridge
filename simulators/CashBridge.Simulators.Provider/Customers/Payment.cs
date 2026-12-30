@@ -19,6 +19,9 @@ internal enum PaymentStatus
     /// <summary>CashBridge did not accept the consent, for example because it came too late.</summary>
     Refused,
 
+    /// <summary>The withdrawal was cancelled at the device before the customer decided. No funds were held.</summary>
+    Cancelled,
+
     /// <summary>The funds were taken. Seen only in <see cref="PaymentView"/>, because it follows from the hold.</summary>
     Completed,
 
@@ -73,7 +76,7 @@ internal sealed class Payment
     /// <summary>Set only for <see cref="PaymentStatus.Declined"/>.</summary>
     public DeclineReason? DeclineReason { get; private set; }
 
-    /// <summary>When the bank last asked about a consent that has no answer yet.</summary>
+    /// <summary>When the bank last asked CashBridge about the payment: about a consent without an answer, or about a cancellation.</summary>
     public DateTimeOffset? CheckedAt { get; private set; }
 
     public Guid? HoldId { get; private set; }
@@ -104,6 +107,8 @@ internal sealed class Payment
     public void Authorize(Hold hold) => (Status, Hold) = (PaymentStatus.Authorizing, hold);
 
     public void Decline(DeclineReason reason) => (Status, DeclineReason) = (PaymentStatus.Declined, reason);
+
+    public void Cancel() => Status = PaymentStatus.Cancelled;
 
     public void Approve() => Status = PaymentStatus.Approved;
 

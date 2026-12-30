@@ -1,9 +1,12 @@
 extern alias ProviderSimulator;
 
+using System.Net;
 using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ProviderSimulator::CashBridge.Simulators.Provider.Bank;
 using ProviderSimulator::CashBridge.Simulators.Provider.Customers;
+using ProviderSimulator::CashBridge.Simulators.Provider.Platform;
 
 namespace CashBridge.IntegrationTests.ProviderSimulator;
 
@@ -377,6 +380,161 @@ public sealed class PaymentTests(PostgresFixture postgres) : BankTest(postgres)
         await Payments.ApproveAsync(payment, Pin, CancellationToken);
 
         CashBridge.CountOf("/connect/token").ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task AccessToken_forgottenByCashBridge_isReplacedWithoutTheCustomerNoticing()
+    {
+        var account = await OpenAccountAsync(100_000);
+        await Payments.ScanAsync(account, QrPrefix + new string('x', 43), CancellationToken);
+        CashBridge.AccessToken = "token-after-restart";
+
+        var outcome = await Payments.ScanAsync(account, Qr, CancellationToken);
+
+        outcome.ErrorCode.ShouldBeNull();
+        CashBridge.CountOf("/connect/token").ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Consent_repeatedWithNewToken_isTheSameRequest()
+    {
+        var account = await OpenAccountAsync(100_000);
+        var payment = await ScanAsync(account);
+        CashBridge.OtherAnswers["authorize"] = new([new HttpResponseMessage(HttpStatusCode.Unauthorized)]);
+
+        (await Payments.ApproveAsync(payment, Pin, CancellationToken)).Payment!.Status.ShouldBe(PaymentStatus.Approved);
+
+        var sent = CashBridge.Requests.Where(request => request.Path.EndsWith("authorize", StringComparison.Ordinal)).ToList();
+        sent.Count.ShouldBe(2);
+        sent[1].IdempotencyKey.ShouldBe(sent[0].IdempotencyKey);
+        sent[1].Body!.ToJsonString().ShouldBe(sent[0].Body!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task AccessToken_refusedLate_doesNotDropTheNewOne()
+    {
+        var tokens = Bank.Services.GetRequiredService<AccessTokenSource>();
+        var old = await tokens.GetAsync(CancellationToken);
+        tokens.Forget(old);
+        CashBridge.AccessToken = "token-after-restart";
+        var renewed = await tokens.GetAsync(CancellationToken);
+
+        tokens.Forget(old);
+
+        (await tokens.GetAsync(CancellationToken)).ShouldBe(renewed);
+        CashBridge.CountOf("/connect/token").ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Request_refusedWithEveryToken_isRepeatedOnceWithTheSameKey()
+    {
+        var account = await OpenAccountAsync(100_000);
+        var payment = await ScanAsync(account);
+        CashBridge.OtherAnswers["decline"] = new([Unauthorized(), Unauthorized(), Unauthorized()]);
+
+        await Payments.DeclineAsync(payment, CancellationToken);
+
+        var sent = CashBridge.Requests.Where(request => request.Path.EndsWith("decline", StringComparison.Ordinal)).ToList();
+        sent.Count.ShouldBe(2);
+        sent[1].IdempotencyKey.ShouldBe(sent[0].IdempotencyKey);
+
+        static HttpResponseMessage Unauthorized() => new(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Withdrawal_cancelledAtTheAtm_isClosedInTheBackground()
+    {
+        var account = await OpenAccountAsync(100_000);
+        var payment = await ScanAsync(account);
+        CashBridge.Status = "Cancelled";
+
+        Clock.AdvanceAndSettle(TimeSpan.FromSeconds(5));
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(20));
+        while ((await Payments.GetPaymentAsync(payment, limit.Token))!.Status != PaymentStatus.Cancelled)
+        {
+            await Task.Yield();
+        }
+
+        (await Payments.ApproveAsync(payment, Pin, CancellationToken)).ErrorCode.ShouldBe("payment_closed");
+        (await GetAccountAsync(account)).Holds.ShouldBeEmpty();
+        CashBridge.CountOf("authorize").ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("AwaitingAuthorization")]
+    [InlineData("Expired")]
+    [InlineData("SomethingNew")]
+    [InlineData(null)]
+    public async Task PaymentWaitingForConsent_notCancelled_staysOpen(string? status)
+    {
+        var account = await OpenAccountAsync(100_000);
+        var payment = await ScanAsync(account);
+        CashBridge.Status = status;
+
+        await Payments.CloseCancelledAsync(CancellationToken);
+
+        (await GetStoredAsync(payment)).Status.ShouldBe(PaymentStatus.AwaitingConsent);
+    }
+
+    [Fact]
+    public async Task ManyPaymentsWaitingForConsent_cashBridgeSilent_areNotAllAsked()
+    {
+        var account = await OpenAccountAsync(100_000);
+        await ScanAsync(account);
+        Clock.Advance(TimeSpan.FromSeconds(1));
+        await using (var db = await OpenDbAsync())
+        {
+            db.AddRange(Enumerable.Range(0, 3).Select(_ => Payment.Scanned(
+                account, Guid.CreateVersion7(), 100, "PLN", "Operator", "Address", Clock.GetUtcNow().AddMinutes(1), Clock.GetUtcNow())));
+            await db.SaveChangesAsync(CancellationToken);
+        }
+
+        CashBridge.LostAnswers[CashBridge.TransactionId] = 1;
+        var before = CashBridge.Requests.Count;
+
+        await Payments.CloseCancelledAsync(CancellationToken);
+
+        // The first scanned is asked first, and its missing answer ends this round.
+        (CashBridge.Requests.Count - before).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ConsentGiven_whileTheCancellationIsRead_isNotOverwritten()
+    {
+        var account = await OpenAccountAsync(100_000);
+        var payment = await ScanAsync(account);
+        CashBridge.Status = "Cancelled";
+        Task closing;
+        await using (var db = await OpenDbAsync())
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken);
+            var owner = (await db.LockAccountAsync(account, CancellationToken))!;
+            closing = Payments.CloseCancelledAsync(CancellationToken);
+            await Task.Delay(300, CancellationToken);
+            (await db.Payments.SingleAsync(row => row.Id == payment, CancellationToken)).Authorize(Hold.Place(owner, 50_000, Clock.GetUtcNow()));
+            await db.SaveChangesAsync(CancellationToken);
+            await transaction.CommitAsync(CancellationToken);
+        }
+
+        await closing;
+
+        (await GetStoredAsync(payment)).Status.ShouldBe(PaymentStatus.Authorizing);
+        (await GetAccountAsync(account)).Holds.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ConsentTimeOver_notAskedAbout()
+    {
+        await ScanAsync(await OpenAccountAsync(100_000));
+        Clock.Advance(TimeSpan.FromMinutes(2));
+        await Payments.CloseCancelledAsync(CancellationToken);
+        var asked = CashBridge.CountOf(CashBridge.TransactionId);
+
+        await Payments.CloseCancelledAsync(CancellationToken);
+
+        CashBridge.CountOf(CashBridge.TransactionId).ShouldBe(asked);
     }
 
     [Fact]

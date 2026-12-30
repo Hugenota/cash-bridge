@@ -133,8 +133,13 @@ else if (_stage == PaymentStage.AwaitingConsent)
         <p>@Texts["Result_DeclinedText"]</p>
       </ResultBlock>
       break;
+    case PaymentStage.Cancelled:
+      <ResultBlock @ref="_closed" Icon="do_not_disturb_on" Tone="ResultTone.Closed" Heading="@Texts["Result_Cancelled"]">
+        <p>@Texts["Result_CancelledText"]</p>
+      </ResultBlock>
+      break;
     case PaymentStage.Expired:
-      <ResultBlock Icon="do_not_disturb_on" Tone="ResultTone.Closed" Heading="@Texts["Result_Expired"]">
+      <ResultBlock @ref="_closed" Icon="do_not_disturb_on" Tone="ResultTone.Closed" Heading="@Texts["Result_Expired"]">
         <p>@Texts["Result_ExpiredText"]</p>
       </ResultBlock>
       break;
@@ -170,6 +175,8 @@ else if (_stage == PaymentStage.AwaitingConsent)
   private bool _busy;
   private bool _left;
   private bool _wasClosed;
+  private ResultBlock? _closed;
+  private bool _focusClosed;
   private string _pin = string.Empty;
   private int _pinAttempt;
   private int? _pinAttemptsLeft;
@@ -203,11 +210,22 @@ else if (_stage == PaymentStage.AwaitingConsent)
     _accountName = (await Payments.GetAccountsAsync(CancellationToken.None)).Single(account => account.Id == _payment.AccountId).Name;
   }
 
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (_focusClosed && _closed is not null)
+    {
+      _focusClosed = false;
+      await _closed.FocusAsync();
+    }
+  }
+
   public void Dispose() => _left = true;
 
   private async Task LoadAsync()
   {
-    if (await Payments.GetPaymentAsync(PaymentId, CancellationToken.None) is { } payment)
+    if (await Payments.GetPaymentAsync(PaymentId, CancellationToken.None) is { } payment
+      // While the PIN is being checked, the answer to it decides what comes next.
+      && !(_busy && payment.Status == PaymentStatus.Cancelled))
     {
       Show(payment);
     }
@@ -221,7 +239,15 @@ else if (_stage == PaymentStage.AwaitingConsent)
       _statusSince = now;
     }
 
-    (_payment, _stage) = (payment, payment.GetStage(now));
+    var stage = payment.GetStage(now);
+    if (_payment is not null && _stage == PaymentStage.AwaitingConsent && stage is (PaymentStage.Cancelled or PaymentStage.Expired))
+    {
+      // Nobody pressed anything, and the element with the focus disappears.
+      _focusClosed = true;
+      _pin = string.Empty;
+    }
+
+    (_payment, _stage) = (payment, stage);
   }
 
   /// <summary>
@@ -275,7 +301,8 @@ else if (_stage == PaymentStage.AwaitingConsent)
     {
       var outcome = await action();
       Show(outcome.Payment!);
-      _wasClosed = outcome.ErrorCode == "payment_closed";
+      // A cancellation explains itself.
+      _wasClosed = outcome.ErrorCode == "payment_closed" && _stage != PaymentStage.Cancelled;
 
       return outcome;
     }

@@ -173,6 +173,50 @@ internal sealed class PaymentService(
         }
     }
 
+    /// <summary>
+    /// Closes payments whose withdrawal was cancelled at the device before the customer decided. The first missing answer
+    /// ends the round, because consents with funds on hold are more urgent than waiting for the next ones.
+    /// </summary>
+    public async Task CloseCancelledAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+        var now = clock.GetUtcNow();
+        var waiting = await db.Payments.AsNoTracking()
+            .Where(payment => payment.Status == PaymentStatus.AwaitingConsent && payment.ExpiresAt > now)
+            .OrderBy(payment => payment.CheckedAt ?? payment.CreatedAt)
+            .Select(payment => new { payment.Id, payment.TransactionId })
+            .Take(20)
+            .ToListAsync(cancellationToken);
+
+        foreach (var asked in waiting)
+        {
+            await db.Payments
+                .Where(payment => payment.Id == asked.Id)
+                .ExecuteUpdateAsync(update => update.SetProperty(payment => payment.CheckedAt, now), cancellationToken);
+            var status = await cashBridge.GetStatusAsync(asked.TransactionId, cancellationToken);
+            if (status is null)
+            {
+                return;
+            }
+
+            if (status == "Cancelled")
+            {
+                await ChangeAsync(asked.Id, (_, _, payment) => CancelAsync(payment), cancellationToken);
+            }
+        }
+
+        static Task<string?> CancelAsync(Payment payment)
+        {
+            // The customer may have decided while CashBridge was answering.
+            if (payment.Status == PaymentStatus.AwaitingConsent)
+            {
+                payment.Cancel();
+            }
+
+            return Task.FromResult<string?>(null);
+        }
+    }
+
     private async Task<string?> PlaceHoldAsync(
         BankDbContext db, Account account, Payment payment, string pin, CancellationToken cancellationToken)
     {
