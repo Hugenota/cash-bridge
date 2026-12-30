@@ -24,9 +24,10 @@ internal static class BackOfficeHost
         ["CashBridge:ClientSecret"] = TestIdentity.BackOfficeSecret,
     };
 
-    /// <param name="api">Receives everything that the BackOffice sends to the API.</param>
-    public static WebApplicationFactory<BackOffice::Program> Create(HttpMessageHandler api)
+    /// <param name="api">Receives everything that the BackOffice sends to the API. Without it there is no API.</param>
+    public static WebApplicationFactory<BackOffice::Program> Create(HttpMessageHandler? api = null)
     {
+        api ??= new NoApi();
         var factory = new WebApplicationFactory<BackOffice::Program>();
         // The cookies have the attribute "Secure".
         factory.ClientOptions.BaseAddress = new Uri(TestIdentity.BackOfficeAddress);
@@ -52,7 +53,7 @@ internal static class BackOfficeHost
 
     /// <summary>For tests about pages. Every request comes from the same employee, and there is no API.</summary>
     public static WebApplicationFactory<BackOffice::Program> CreateSignedIn() =>
-        Create(new NoApi()).WithWebHostBuilder(host => host.ConfigureTestServices(services => services
+        Create().WithWebHostBuilder(host => host.ConfigureTestServices(services => services
             .AddAuthentication(options => options.DefaultAuthenticateScheme = SignedIn.Scheme)
             .AddScheme<AuthenticationSchemeOptions, SignedIn>(SignedIn.Scheme, null)));
 

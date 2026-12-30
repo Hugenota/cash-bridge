@@ -1,6 +1,7 @@
 extern alias BackOffice;
 
 using System.Net;
+using CashBridge.IntegrationTests.BackOffice;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,7 +18,7 @@ public abstract class HealthEndpointTests<TProgram>
     [InlineData("/health/ready")]
     public async Task Healthy_probed_returns200(string path)
     {
-        await using var factory = new WebApplicationFactory<TProgram>();
+        await using var factory = CreateHost();
 
         (await ProbeAsync(factory, path)).ShouldBe(HttpStatusCode.OK);
     }
@@ -27,12 +28,14 @@ public abstract class HealthEndpointTests<TProgram>
     [InlineData("/health/ready", HttpStatusCode.ServiceUnavailable)]
     public async Task DependencyDown_probed_failsOnlyReadiness(string path, HttpStatusCode expected)
     {
-        await using var original = new WebApplicationFactory<TProgram>();
+        await using var original = CreateHost();
         await using var factory = original.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
             services.AddHealthChecks().AddCheck("dependency", () => HealthCheckResult.Unhealthy(), tags: ["ready"])));
 
         (await ProbeAsync(factory, path)).ShouldBe(expected);
     }
+
+    protected virtual WebApplicationFactory<TProgram> CreateHost() => new();
 
     private static async Task<HttpStatusCode> ProbeAsync(WebApplicationFactory<TProgram> factory, string path)
     {
@@ -43,4 +46,8 @@ public abstract class HealthEndpointTests<TProgram>
     }
 }
 
-public sealed class BackOfficeHealthTests : HealthEndpointTests<BackOffice::Program>;
+public sealed class BackOfficeHealthTests : HealthEndpointTests<BackOffice::Program>
+{
+    // It does not start without its settings.
+    protected override WebApplicationFactory<BackOffice::Program> CreateHost() => BackOfficeHost.Create();
+}

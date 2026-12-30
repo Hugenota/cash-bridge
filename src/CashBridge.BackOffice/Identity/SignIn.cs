@@ -1,4 +1,3 @@
-using System.Globalization;
 using CashBridge.BackOffice.Platform;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
@@ -109,7 +108,6 @@ internal static class SignIn
             }
 
             context.ProtocolMessage.IssuerAddress = new Uri(platform.PublicAddress, "connect/authorize").ToString();
-            context.ProtocolMessage.UiLocales = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
 
             return Task.CompletedTask;
         };

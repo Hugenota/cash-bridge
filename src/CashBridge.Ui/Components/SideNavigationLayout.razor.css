@@ -82,10 +82,17 @@
 }
 
 .side-settings {
-  display: flex;
-  justify-content: space-between;
   margin-top: auto;
-  padding: 1rem 0.25rem 0;
+  padding-top: 1rem;
+}
+
+/* In line with the navigation above. */
+.side-settings ::deep .rz-button {
+  padding-inline: 0.625rem;
+}
+
+.side-settings ::deep .rz-button-box {
+  gap: 0.625rem;
 }
 
 .side-account {

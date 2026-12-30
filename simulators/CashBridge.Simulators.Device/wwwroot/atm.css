@@ -45,12 +45,6 @@
   font-size: 1.25rem;
 }
 
-.atm .atm-header .language-switch a {
-  font-size: 1.25rem;
-  height: 3.5rem;
-  width: 3.5rem;
-}
-
 .atm-screen {
   display: flex;
   flex: 1;
@@ -398,12 +392,6 @@
 
   .atm-header strong {
     font-size: 1.0625rem;
-  }
-
-  .atm .atm-header .language-switch a {
-    font-size: 1rem;
-    height: 2.75rem;
-    width: 2.75rem;
   }
 
   .atm-screen {

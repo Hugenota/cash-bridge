@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CashBridge.ComponentTests;
 
-/// <summary>Renders components with the services that the applications register, in a chosen language.</summary>
+/// <summary>Renders components with the services that the applications register, in their only language.</summary>
 public abstract class UiTestContext : BunitContext
 {
     private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
@@ -14,13 +14,7 @@ public abstract class UiTestContext : BunitContext
     {
         Services.AddCashBridgeUi();
         JSInterop.Mode = JSRuntimeMode.Loose;
-        UseLanguage("en");
-    }
-
-    protected static void UseLanguage(string language)
-    {
-        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(language);
-        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
     }
 
     protected override void Dispose(bool disposing)

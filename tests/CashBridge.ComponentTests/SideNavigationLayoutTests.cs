@@ -1,22 +1,20 @@
+using AngleSharp.Dom;
 using Bunit;
 using CashBridge.Ui.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Radzen;
 
 namespace CashBridge.ComponentTests;
 
 public sealed class SideNavigationLayoutTests : UiTestContext
 {
-    [Theory]
-    [InlineData("en", "Demo version. Funds are simulated.")]
-    [InlineData("pl", "Wersja demonstracyjna. \u015arodki s\u0105 symulowane.")]
-    public void AnyScreen_displayed_statesThatFundsAreSimulated(string language, string expected)
+    [Fact]
+    public void AnyScreen_displayed_statesThatFundsAreSimulated()
     {
-        UseLanguage(language);
-
         var layout = Layout();
 
-        layout.FindAll("[role=note]").ShouldHaveSingleItem().TextContent.ShouldContain(expected);
+        layout.FindAll("[role=note]").ShouldHaveSingleItem().TextContent.ShouldContain("Demo version. Funds are simulated.");
         layout.Find("main #content").TextContent.ShouldBe("Screen");
     }
 
@@ -48,12 +46,23 @@ public sealed class SideNavigationLayoutTests : UiTestContext
     }
 
     [Fact]
-    public void LanguageAndTheme_displayed_areAvailableOnce()
+    public void ThemeButton_pressed_changesThemeAndNamesTheOtherOne()
     {
+        var themes = Services.GetRequiredService<ThemeService>();
+        themes.SetTheme(new ThemeOptions { Theme = "material", TriggerChange = false });
         var layout = Layout();
+        IElement Button() => layout.FindAll(".side-settings button").ShouldHaveSingleItem();
+        Button().TextContent.ShouldEndWith("Dark theme");
 
-        layout.FindAll(".language-switch").ShouldHaveSingleItem();
-        layout.FindAll("[aria-label='Dark theme']").ShouldHaveSingleItem();
+        Button().Click();
+
+        themes.Theme.ShouldBe("material-dark");
+        Button().TextContent.ShouldEndWith("Light theme");
+
+        Button().Click();
+
+        themes.Theme.ShouldBe("material");
+        Button().TextContent.ShouldEndWith("Dark theme");
     }
 
     private IRenderedComponent<SideNavigationLayout> Layout() =>

@@ -40,18 +40,6 @@ public sealed class SignInTests(PostgresFixture postgres) : BackOfficeTest(postg
     }
 
     [Theory]
-    [InlineData("en")]
-    [InlineData("pl")]
-    public async Task Login_started_asksForTheLanguageOfTheBackOffice(string language)
-    {
-        Employee.Cookies.Add(new Uri(Home), new Cookie(".AspNetCore.Culture", $"c%3D{language}%7Cuic%3D{language}"));
-
-        using var response = await Employee.SendAsync(HttpMethod.Get, new Uri(Home));
-
-        QueryHelpers.ParseQuery(response.Headers.Location!.Query)["ui_locales"].ToString().ShouldBe(language);
-    }
-
-    [Theory]
     [InlineData("")]
     [InlineData("component-preview")]
     [InlineData("transactions")]

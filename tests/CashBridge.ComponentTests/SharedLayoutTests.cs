@@ -1,7 +1,6 @@
 using Bunit;
 using CashBridge.Ui;
 using CashBridge.Ui.Components;
-using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Radzen;
 
@@ -9,18 +8,14 @@ namespace CashBridge.ComponentTests;
 
 public sealed class SharedLayoutTests : UiTestContext
 {
-    [Theory]
-    [InlineData("en", "Demo version. Funds are simulated.")]
-    [InlineData("pl", "Wersja demonstracyjna. \u015arodki s\u0105 symulowane.")]
-    public void AnyScreen_displayed_statesThatFundsAreSimulated(string language, string expected)
+    [Fact]
+    public void AnyScreen_displayed_statesThatFundsAreSimulated()
     {
-        UseLanguage(language);
-
         var layout = Render<UiLayout>(parameters => parameters
             .Add(shared => shared.Title, "Any application")
             .AddChildContent("<p id=\"content\">Screen</p>"));
 
-        layout.Find("[role=note]").TextContent.ShouldContain(expected);
+        layout.Find("[role=note]").TextContent.ShouldContain("Demo version. Funds are simulated.");
         layout.Find("header").TextContent.ShouldContain("Any application");
         layout.Find("main #content").TextContent.ShouldBe("Screen");
     }
@@ -55,25 +50,6 @@ public sealed class SharedLayoutTests : UiTestContext
 
         layout.FindAll("script").ShouldBeEmpty();
         layout.Find("header").TextContent.ShouldContain("<script>alert(1)</script>");
-    }
-
-    [Fact]
-    public void LanguageSwitch_displayed_marksCurrentLanguage()
-    {
-        UseLanguage("pl");
-
-        Render<LanguageSwitch>().Find("[aria-current=true]").TextContent.Trim().ShouldBe("PL");
-    }
-
-    [Fact]
-    public void LanguageSwitch_afterNavigation_returnsToTheNewPage()
-    {
-        var languageSwitch = Render<LanguageSwitch>();
-
-        Services.GetRequiredService<NavigationManager>().NavigateTo("transactions?page=2&sort=date");
-
-        languageSwitch.Find("a[lang=pl]").GetAttribute("href")
-            .ShouldBe("/language?culture=pl&returnUrl=%2Ftransactions%3Fpage%3D2%26sort%3Ddate");
     }
 
     // Radzen drops the contrast styles when only the theme name changes, and that also breaks the running page.
