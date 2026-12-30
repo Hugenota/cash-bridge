@@ -24,6 +24,7 @@
 .atm-header {
   align-items: center;
   background: var(--rz-header-background-color);
+  border-bottom: 1px solid var(--cb-border);
   color: var(--rz-header-color);
   display: flex;
   gap: 1rem;
@@ -42,18 +43,6 @@
 
 .atm-header strong {
   font-size: 1.25rem;
-}
-
-.atm .atm-header .language-switch a {
-  font-size: 1.25rem;
-  height: 3.5rem;
-  width: 3.5rem;
-}
-
-/* The default focus color equals the header background in the light theme. */
-.atm-header :focus-visible {
-  outline: 2px solid var(--rz-header-color) !important;
-  outline-offset: 2px;
 }
 
 .atm-screen {
@@ -350,7 +339,7 @@
 
 .panel th,
 .panel td {
-  border-bottom: 1px solid var(--rz-base-300);
+  border-bottom: 1px solid var(--cb-border);
   font-variant-numeric: tabular-nums;
   padding: 0.5rem 0.75rem 0.5rem 0;
   text-align: left;
@@ -403,12 +392,6 @@
 
   .atm-header strong {
     font-size: 1.0625rem;
-  }
-
-  .atm .atm-header .language-switch a {
-    font-size: 1rem;
-    height: 2.75rem;
-    width: 2.75rem;
   }
 
   .atm-screen {

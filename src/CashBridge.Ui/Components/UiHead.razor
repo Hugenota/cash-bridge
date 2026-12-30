@@ -1,9 +1,10 @@
 @* Rendered in the head element of every application. The theme comes from the cookie, so the first response already
    has the right colors and the page does not flash.
    Blazor creates the links of ThemeStyles again when the page becomes live, and for a moment there would be no styles.
-   The first two links stay. Every theme sets the same properties, so the later links win after a change of the theme. *@
+   The first three links stay. Every theme sets the same properties, so the later links win after a change of the theme. *@
 <link rel="stylesheet" href="@StylesOf("base")" />
 <link rel="stylesheet" href="@StylesOf("wcag")" />
+<link rel="stylesheet" href="@Assets[UiTheme.ColorsOf(Theme)]" />
 <ThemeStyles Theme="@Theme" @rendermode="RenderMode.InteractiveServer" />
 <link rel="stylesheet" href="@Assets["_content/CashBridge.Ui/ui.css"]" />
 <ImportMap nonce="@ContentSecurityPolicy.GetNonce(HttpContext)" />

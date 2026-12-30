@@ -30,8 +30,20 @@
   <data name="NotFound_Title" xml:space="preserve">
     <value>Page not found</value>
   </data>
+  <data name="Preview_Address" xml:space="preserve">
+    <value>1 Sample Street, Warsaw</value>
+  </data>
+  <data name="Preview_Amount" xml:space="preserve">
+    <value>Amount</value>
+  </data>
   <data name="Preview_Amounts" xml:space="preserve">
     <value>Amounts</value>
+  </data>
+  <data name="Preview_Atm" xml:space="preserve">
+    <value>ATM</value>
+  </data>
+  <data name="Preview_ClearFilters" xml:space="preserve">
+    <value>Clear filters</value>
   </data>
   <data name="Preview_Controls" xml:space="preserve">
     <value>Buttons and links</value>
@@ -42,11 +54,47 @@
   <data name="Preview_Disabled" xml:space="preserve">
     <value>Disabled button</value>
   </data>
+  <data name="Preview_EmptyStates" xml:space="preserve">
+    <value>Empty state and error</value>
+  </data>
   <data name="Preview_EmptyTimeline" xml:space="preserve">
     <value>Timeline without events</value>
   </data>
+  <data name="Preview_Field" xml:space="preserve">
+    <value>Sample field</value>
+  </data>
   <data name="Preview_Link" xml:space="preserve">
     <value>Sample link</value>
+  </data>
+  <data name="Preview_List" xml:space="preserve">
+    <value>Currency</value>
+  </data>
+  <data name="Preview_NothingFound" xml:space="preserve">
+    <value>No such transaction</value>
+  </data>
+  <data name="Preview_NothingFoundText" xml:space="preserve">
+    <value>Check the number or change the period.</value>
+  </data>
+  <data name="Preview_NoticeAttention" xml:space="preserve">
+    <value>The ATM has not sent a result. The amount stays on hold until we know how much it paid out.</value>
+  </data>
+  <data name="Preview_NoticeInfo" xml:space="preserve">
+    <value>The bank will take 300.00 PLN and release 300.00 PLN.</value>
+  </data>
+  <data name="Preview_NoticeNeutral" xml:space="preserve">
+    <value>This is your proposal, so somebody else must approve it.</value>
+  </data>
+  <data name="Preview_Notices" xml:space="preserve">
+    <value>Messages</value>
+  </data>
+  <data name="Preview_NotLoaded" xml:space="preserve">
+    <value>The transactions could not be loaded</value>
+  </data>
+  <data name="Preview_NotLoadedText" xml:space="preserve">
+    <value>The service is not responding. No data was lost.</value>
+  </data>
+  <data name="Preview_Operator" xml:space="preserve">
+    <value>Demo operator</value>
   </data>
   <data name="Preview_Primary" xml:space="preserve">
     <value>Primary button</value>
@@ -54,11 +102,38 @@
   <data name="Preview_Secondary" xml:space="preserve">
     <value>Secondary button</value>
   </data>
+  <data name="Preview_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Preview_Table" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="Preview_TileAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Preview_TileAttention" xml:space="preserve">
+    <value>Need attention</value>
+  </data>
+  <data name="Preview_TileCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="Preview_TileInProgress" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="Preview_TileNoPayout" xml:space="preserve">
+    <value>No payout</value>
+  </data>
+  <data name="Preview_Tiles" xml:space="preserve">
+    <value>Status filter</value>
+  </data>
   <data name="Preview_Timeline" xml:space="preserve">
     <value>Transaction timeline</value>
   </data>
   <data name="Preview_Title" xml:space="preserve">
     <value>Component preview</value>
+  </data>
+  <data name="Preview_Transaction" xml:space="preserve">
+    <value>Transaction</value>
   </data>
   <data name="Preview_Withdrawal" xml:space="preserve">
     <value>Withdrawal states</value>

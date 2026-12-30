@@ -1,6 +1,5 @@
 extern alias ProviderSimulator;
 
-using System.Globalization;
 using Bunit;
 using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -15,19 +14,17 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
     private static readonly TimeSpan Refresh = TimeSpan.FromSeconds(3);
 
     // Whoever got a photo of the code can notice that the ATM is somewhere else.
-    [Theory]
-    [InlineData("en", "Confirm only if you are standing at this ATM. A code sent by someone else is a scam.", "500.00\u00a0z\u0142")]
-    [InlineData("pl", "Potwierd\u017a tylko, je\u015bli stoisz przy tym bankomacie. Kod od innej osoby to pr\u00f3ba oszustwa.", "500,00\u00a0z\u0142")]
-    public async Task Consent_asked_showsAmountPlaceOperatorAndWarning(string language, string warning, string amount)
+    [Fact]
+    public async Task Consent_asked_showsAmountPlaceOperatorAndWarning()
     {
-        await OpenPaymentAsync(language: language);
+        await OpenPaymentAsync();
 
-        See(amount);
+        See("500.00\u00a0z\u0142");
         See("1 Test Street");
         See("Demo Operator");
         See("Test account");
         See("2:00");
-        TextOf("[role=note]:not(aside *) p").ShouldBe(warning);
+        TextOf("[role=note]:not(aside *) p").ShouldBe("Confirm only if you are standing at this ATM. A code sent by someone else is a scam.");
     }
 
     [Fact]
@@ -225,14 +222,11 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
     }
 
     [Theory]
-    [InlineData("", "en", "Withdrawal cancelled", "The withdrawal was cancelled at the ATM. Nothing was taken from your account.")]
-    [InlineData("?step=pin", "en", "Withdrawal cancelled", "The withdrawal was cancelled at the ATM. Nothing was taken from your account.")]
-    [InlineData("", "pl", "Wyp\u0142ata anulowana", "Wyp\u0142at\u0119 anulowano na bankomacie. Nic nie pobrano z rachunku.")]
-    public async Task Withdrawal_cancelledAtTheAtm_isExplainedWithoutButtonsToConfirm(string step, string language, string heading, string text)
+    [InlineData("", "Withdrawal cancelled", "The withdrawal was cancelled at the ATM. Nothing was taken from your account.")]
+    [InlineData("?step=pin", "Withdrawal cancelled", "The withdrawal was cancelled at the ATM. Nothing was taken from your account.")]
+    public async Task Withdrawal_cancelledAtTheAtm_isExplainedWithoutButtonsToConfirm(string step, string heading, string text)
     {
-        await OpenPaymentAsync(step, language);
-        // The test clock runs the timers in the language of the test and not of the page.
-        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+        await OpenPaymentAsync(step);
         See("1 Test Street");
         CashBridge.Status = "Cancelled";
 
@@ -312,10 +306,10 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
         await db.SaveChangesAsync(CancellationToken);
     }
 
-    private async Task<Guid> OpenPaymentAsync(string query = "", string language = "en")
+    private async Task<Guid> OpenPaymentAsync(string query = "")
     {
         var payment = (await Payments.ScanAsync(Account, Qr, CancellationToken)).Payment!.Id;
-        Open($"/payments/{payment}{query}", language);
+        Open($"/payments/{payment}{query}");
 
         return payment;
     }

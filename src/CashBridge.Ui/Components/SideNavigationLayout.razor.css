@@ -1,0 +1,175 @@
+.side {
+  background: var(--rz-base-background-color);
+  border: 0;
+  border-inline-end: 1px solid var(--cb-border);
+  color: var(--rz-text-color);
+  margin: 0;
+  padding: 0;
+}
+
+.side-content {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 1.25rem 0.75rem;
+}
+
+.brand {
+  align-items: center;
+  display: flex;
+  gap: 0.625rem;
+  padding: 0 0.5rem 1.5rem;
+}
+
+.brand-mark {
+  background: var(--rz-primary);
+  border-radius: 0.625rem;
+  color: var(--rz-on-primary);
+  display: grid;
+  height: 2.25rem;
+  place-items: center;
+  width: 2.25rem;
+}
+
+.brand-name {
+  flex: 1;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.brand-name small {
+  color: var(--rz-text-secondary-color);
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.side-navigation ::deep h2 {
+  color: var(--rz-text-secondary-color);
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin: 0;
+  padding: 0 0.625rem 0.375rem;
+}
+
+.side-navigation ::deep .side-navigation-item {
+  align-items: center;
+  border-radius: var(--rz-border-radius);
+  color: inherit;
+  display: flex;
+  font-weight: 500;
+  gap: 0.625rem;
+  margin-bottom: 0.125rem;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  text-decoration: none;
+}
+
+.side-navigation ::deep .side-navigation-item:hover {
+  background: var(--cb-subtle);
+}
+
+.side-navigation ::deep .side-navigation-item[aria-current] {
+  background: var(--rz-primary-lighter);
+  color: var(--rz-on-primary-lighter);
+  font-weight: 600;
+}
+
+.side-navigation ::deep .rzi {
+  font-size: 1.25rem;
+}
+
+.side-settings {
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+/* In line with the navigation above. */
+.side-settings ::deep .rz-button {
+  padding-inline: 0.625rem;
+}
+
+.side-settings ::deep .rz-button-box {
+  gap: 0.625rem;
+}
+
+.side-layout-body {
+  min-width: 0;
+}
+
+.top-bar {
+  align-items: center;
+  background: var(--rz-header-background-color);
+  border-bottom: 1px solid var(--cb-border);
+  color: var(--rz-header-color);
+  display: flex;
+  font-weight: 600;
+  gap: 0.5rem;
+  height: 3.5rem;
+  padding: 0 0.5rem;
+}
+
+.side-layout-main {
+  box-sizing: border-box;
+  max-width: 90rem;
+  padding: 1.75rem 2rem 2.5rem;
+}
+
+@media (width >= 64rem) {
+  .side-layout {
+    display: grid;
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    min-height: calc(100dvh - 2.0625rem);
+  }
+
+  /* Overrides the browser, which hides a popover until it is opened. */
+  .side {
+    display: block;
+    height: auto;
+    overflow: visible;
+    position: static;
+    width: auto;
+  }
+
+  /* The notice above is 2.0625rem high. */
+  .side-content {
+    height: calc(100dvh - 2.0625rem);
+    position: sticky;
+    top: 0;
+  }
+
+  .side-close,
+  .top-bar {
+    display: none;
+  }
+}
+
+@media (width < 64rem) {
+  .side {
+    height: 100dvh;
+    inset: 0 auto 0 0;
+    max-height: none;
+    transition: translate 0.2s ease-out;
+    width: min(20rem, calc(100vw - 3.5rem));
+  }
+
+  .side:popover-open {
+    @starting-style {
+      translate: -100%;
+    }
+  }
+
+  .side::backdrop {
+    background: rgb(10 16 30 / 55%);
+  }
+
+  .side-content {
+    min-height: 100%;
+  }
+
+  .side-layout-main {
+    padding: 1.25rem 1rem 2rem;
+  }
+}

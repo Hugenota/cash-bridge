@@ -58,9 +58,9 @@ public abstract class BankScreenTest(PostgresFixture postgres) : BankTest(postgr
         GC.SuppressFinalize(this);
     }
 
-    private protected void Open(string path, string language = "en")
+    private protected void Open(string path)
     {
-        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
         _browser.JSInterop.SetupModule("./Components/WithdrawalList.razor.js").Setup<string?>("getTimeZone").SetResult(TimeZone);
         Camera = _browser.JSInterop.SetupModule("./Components/ScanCamera.razor.js");
         Camera.Mode = JSRuntimeMode.Loose;

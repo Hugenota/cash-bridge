@@ -1,9 +1,70 @@
 @page "/component-preview"
 @inject IStringLocalizer<BackOfficeTexts> Texts
+@inject IStringLocalizer<UiTexts> SharedTexts
 
 <PageTitle>@Texts["Preview_Title"] · CashBridge BackOffice</PageTitle>
 
 <h1>@Texts["Preview_Title"]</h1>
+
+<div class="tiles" role="group" aria-label="@Texts["Preview_Tiles"]">
+  @foreach (var tile in Tiles)
+  {
+    <NumberTile Name="@Texts[tile.Name]" Value="tile.Value" Icon="@tile.Icon" Tone="tile.Tone" Selected="_selectedTile == tile.Name" OnClick="() => _selectedTile = tile.Name" />
+  }
+</div>
+
+<h2>@Texts["Preview_Table"]</h2>
+<RadzenCard class="card-flush">
+  <RadzenDataGrid TItem="SampleRow" Data="Rows" @bind-Value="_selectedRows" SelectionMode="DataGridSelectionMode.Single" AllowAlternatingRows="false" class="transaction-table">
+    <Columns>
+      <RadzenDataGridColumn Title="@Texts["Preview_Transaction"]" CssClass="cell-number">
+        <Template Context="row"><a href="component-preview">@row.Number</a><small>@row.Time UTC</small></Template>
+      </RadzenDataGridColumn>
+      <RadzenDataGridColumn Title="@Texts["Preview_Status"]" CssClass="cell-status" Width="16.5rem">
+        <Template Context="row"><StatusBadge Status="row.Status" /></Template>
+      </RadzenDataGridColumn>
+      <RadzenDataGridColumn Title="@Texts["Preview_Atm"]" CssClass="cell-place" WhiteSpace="WhiteSpace.Wrap">
+        <Template Context="row"><span>@Texts["Preview_Address"]</span><small>@Texts["Preview_Operator"]</small></Template>
+      </RadzenDataGridColumn>
+      <RadzenDataGridColumn Title="@Texts["Preview_Amount"]" CssClass="cell-amount" TextAlign="TextAlign.Right" Width="10rem">
+        <Template Context="row"><strong><MoneyDisplay MinorUnits="row.Amount" Currency="PLN" /></strong></Template>
+      </RadzenDataGridColumn>
+    </Columns>
+  </RadzenDataGrid>
+</RadzenCard>
+
+<h2>@Texts["Preview_Notices"]</h2>
+<div class="columns">
+  <Notice Icon="help">@Texts["Preview_NoticeAttention"]</Notice>
+  <Notice Icon="info" Tone="ResultTone.Info">@Texts["Preview_NoticeInfo"]</Notice>
+  <Notice Icon="group" Tone="ResultTone.Closed">@Texts["Preview_NoticeNeutral"]</Notice>
+</div>
+
+<h2>@Texts["Preview_EmptyStates"]</h2>
+<div class="columns">
+  <RadzenCard class="card-flush">
+    <EmptyState Icon="search_off" Heading="@Texts["Preview_NothingFound"]" Text="@Texts["Preview_NothingFoundText"]">
+      <RadzenButton Text="@Texts["Preview_ClearFilters"]" Variant="Variant.Outlined" />
+    </EmptyState>
+  </RadzenCard>
+  <RadzenCard class="card-flush">
+    <EmptyState Icon="cloud_off" Tone="ResultTone.Attention" Heading="@Texts["Preview_NotLoaded"]" Text="@Texts["Preview_NotLoadedText"]">
+      <RadzenButton Text="@SharedTexts["Reconnect_Retry"]" />
+    </EmptyState>
+  </RadzenCard>
+</div>
+
+<h2>@Texts["Preview_Controls"]</h2>
+<RadzenCard>
+  <div class="samples">
+    <RadzenButton Text="@Texts["Preview_Primary"]" />
+    <RadzenButton Text="@Texts["Preview_Secondary"]" Variant="Variant.Outlined" />
+    <RadzenButton Text="@Texts["Preview_Disabled"]" Disabled="true" />
+    <RadzenTextBox Placeholder="@Texts["Preview_Field"]" aria-label="@Texts["Preview_Field"]" />
+    <RadzenDropDown TValue="string" Data="@DropDownItems" @bind-Value="_dropDownItem" InputAttributes="@(new Dictionary<string, object> { ["aria-label"] = Texts["Preview_List"].Value })" />
+    <a href="component-preview">@Texts["Preview_Link"]</a>
+  </div>
+</RadzenCard>
 
 <h2>@Texts["Preview_Withdrawal"]</h2>
 <div class="samples">
@@ -29,20 +90,38 @@
 </ul>
 
 <h2>@Texts["Preview_Timeline"]</h2>
-<TransactionTimeline Entries="Events" />
+<RadzenCard>
+  <TransactionTimeline Entries="Events" />
+</RadzenCard>
 
 <h2>@Texts["Preview_EmptyTimeline"]</h2>
 <TransactionTimeline Entries="[]" />
 
-<h2>@Texts["Preview_Controls"]</h2>
-<div class="samples">
-  <RadzenButton Text="@Texts["Preview_Primary"]" />
-  <RadzenButton Text="@Texts["Preview_Secondary"]" Variant="Variant.Outlined" />
-  <RadzenButton Text="@Texts["Preview_Disabled"]" Disabled="true" />
-  <a href="component-preview">@Texts["Preview_Link"]</a>
-</div>
-
 @code {
+  private static readonly (string Name, int? Value, string Icon, ResultTone Tone)[] Tiles =
+  [
+    ("Preview_TileAll", 1412, "receipt_long", ResultTone.Closed),
+    ("Preview_TileAttention", 4, "help", ResultTone.Attention),
+    ("Preview_TileInProgress", 3, "schedule", ResultTone.Info),
+    ("Preview_TileCompleted", 1405, "check_circle", ResultTone.Success),
+    ("Preview_TileNoPayout", null, "do_not_disturb_on", ResultTone.Closed),
+  ];
+
+  private static readonly SampleRow[] Rows =
+  [
+    new("019b6a52-1f08", "12:04:41", TransactionStatus.Dispensing, 20_000),
+    new("019b6a4f-7c21", "12:00:03", TransactionStatus.DispenseUnknown, 50_000),
+    new("019b6a4b-90d4", "11:56:18", TransactionStatus.Completed, 100_000),
+    new("019b6a47-3be2", "11:52:40", TransactionStatus.Declined, 30_000),
+    new("019b6a37-e6b1", "11:35:52", TransactionStatus.Cancelled, 20_000),
+  ];
+
+  private static readonly string[] DropDownItems = ["PLN", "EUR"];
+
+  private string _selectedTile = Tiles[0].Name;
+  private IList<SampleRow> _selectedRows = [Rows[1]];
+  private string _dropDownItem = DropDownItems[0];
+
   private static readonly TransactionStatus[] WithdrawalStatuses =
   [
     TransactionStatus.AwaitingAuthorization, TransactionStatus.Authorized, TransactionStatus.Dispensing,
@@ -71,4 +150,6 @@
     new(TransactionStatus.Capturing, Start.AddSeconds(190)),
     new(TransactionStatus.Completed, Start.AddSeconds(191)),
   ];
+
+  private sealed record SampleRow(string Number, string Time, TransactionStatus Status, long Amount);
 }

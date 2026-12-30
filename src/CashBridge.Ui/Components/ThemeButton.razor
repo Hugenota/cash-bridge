@@ -1,0 +1,17 @@
+@inject ThemeService ThemeService
+@inject IStringLocalizer<UiTexts> Texts
+
+@* Names the theme that a press turns on. *@
+<RadzenButton Icon="@(_isDark ? "light_mode" : "dark_mode")" Text="@Texts[_isDark ? "LightTheme" : "DarkTheme"]" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" Click="Change" />
+
+@code {
+  private bool _isDark;
+
+  protected override void OnInitialized() => _isDark = UiTheme.IsDark(ThemeService.Theme);
+
+  private void Change()
+  {
+    _isDark = !_isDark;
+    ThemeService.SetTheme(UiTheme.NameOf(_isDark));
+  }
+}

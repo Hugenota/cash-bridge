@@ -17,28 +17,8 @@
   font-size: 3rem;
 }
 
-.result-info {
-  background: var(--rz-info-lighter);
-  color: var(--rz-on-info-lighter);
-}
-
-.result-success {
-  background: var(--rz-success-lighter);
-  color: var(--rz-on-success-lighter);
-}
-
-.result-attention {
-  background: var(--rz-warning);
-  color: var(--rz-on-warning);
-}
-
-.result-refused {
-  background: var(--rz-danger);
-  color: var(--rz-on-danger);
-}
-
-.result-closed {
-  border: 2px solid var(--rz-text-secondary-color);
+.result-icon.tone-attention {
+  border: 2px solid var(--rz-warning);
 }
 
 h1 {

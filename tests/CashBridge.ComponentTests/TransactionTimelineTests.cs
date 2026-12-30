@@ -34,17 +34,13 @@ public sealed class TransactionTimelineTests : UiTestContext
         points[2].ClassList.ShouldContain("status-closed-point");
     }
 
-    [Theory]
-    [InlineData("en", "2 Jan 2026, 11:00:00 UTC")]
-    [InlineData("pl", "2 sty 2026, 11:00:00 UTC")]
-    public void EventTime_displayed_isUtcInChosenLanguage(string language, string expected)
+    [Fact]
+    public void EventTime_displayed_isUtc()
     {
-        UseLanguage(language);
-
         var time = Timeline(new TransactionTimelineEntry(
             TransactionStatus.Authorized, new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.FromHours(1)))).Find("time");
 
-        time.TextContent.ShouldBe(expected);
+        time.TextContent.ShouldBe("2 Jan 2026, 11:00:00 UTC");
         time.GetAttribute("datetime").ShouldBe("2026-01-02T11:00:00Z");
     }
 

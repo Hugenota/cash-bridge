@@ -174,19 +174,19 @@ public sealed class AtmPanelTests(PostgresFixture postgres) : AtmScreenTest(post
     [Fact]
     public async Task Journal_shown_namesEventsFromTheNewest()
     {
-        await OpenRegisteredAsync("pl");
+        await OpenRegisteredAsync();
         await StartWithdrawalAsync(30_000);
         await AuthorizeAsync(30_000);
         await StepAsync();
 
         Page.WaitForAssertion(() => JournalRows().ShouldBe(
         [
-            $"4 Wydano 300,00{Zl} 12:00:00",
-            $"3 Zamiar wydania 300,00{Zl} 12:00:00",
-            "2 Pr\u00f3ba przej\u0119cia polecenia 12:00:00",
-            "1 Uzupe\u0142niono kasety 12:00:00",
+            $"4 Paid out 300.00{Zl} 12:00:00",
+            $"3 Intent to pay 300.00{Zl} 12:00:00",
+            "2 Claiming the command 12:00:00",
+            "1 Cassettes loaded 12:00:00",
         ]));
-        ButtonsOf(Panel).ShouldNotContain("Poka\u017c starsze");
+        ButtonsOf(Panel).ShouldNotContain("Show older");
     }
 
     [Fact]

@@ -1,0 +1,38 @@
+/* The colors of the light theme. Loaded after the Radzen theme, whose variables start with --rz. */
+:root {
+  color-scheme: light;
+  --rz-primary: #2355d9;
+  --rz-primary-light: #4a76e8;
+  --rz-primary-lighter: #e8f0ff;
+  --rz-primary-dark: #1b45b4;
+  --rz-primary-darker: #163a99;
+  --rz-on-primary: #ffffff;
+  --rz-on-primary-lighter: #1b45b4;
+  --rz-body-background-color: #f5f7fb;
+  --rz-base-background-color: #ffffff;
+  --rz-text-color: #14213a;
+  --rz-text-title-color: #14213a;
+  --rz-text-secondary-color: #51607a;
+  --rz-info: #2355d9;
+  --rz-info-lighter: #e8f0ff;
+  --rz-on-info-lighter: #1b45b4;
+  --rz-success: #14683a;
+  --rz-success-lighter: #e3f5ea;
+  --rz-on-success-lighter: #14683a;
+  --rz-warning: #e39a1f;
+  --rz-warning-lighter: #fff2d4;
+  --rz-on-warning: #14213a;
+  --rz-on-warning-lighter: #7d4400;
+  --rz-danger: #b42a2a;
+  --rz-danger-lighter: #fdeaea;
+  --rz-on-danger: #ffffff;
+  --rz-on-danger-lighter: #a32323;
+  --rz-header-background-color: #ffffff;
+  --rz-header-color: #14213a;
+  --cb-border: #e0e6ef;
+  --cb-control-border: #7f8da4;
+  --cb-neutral-lighter: #edf0f5;
+  --cb-on-neutral-lighter: #46546c;
+  --cb-subtle: #f8fafc;
+  --cb-shadow: 0 1px 2px rgb(20 33 58 / 6%);
+}

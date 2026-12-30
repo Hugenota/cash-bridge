@@ -36,14 +36,12 @@ public sealed class ScanScreenTests(PostgresFixture postgres) : BankScreenTest(p
         Camera.Invocations["stop"].ShouldNotBeEmpty();
     }
 
-    [Theory]
-    [InlineData("en", "The camera is not available. Paste the code.")]
-    [InlineData("pl", "Aparat jest niedost\u0119pny. Wklej kod.")]
-    public void Camera_missingOrDenied_leavesPasting(string language, string expected)
+    [Fact]
+    public void Camera_missingOrDenied_leavesPasting()
     {
-        Open($"/scan?account={Account}", language);
+        Open($"/scan?account={Account}");
 
-        See(expected);
+        See("The camera is not available. Paste the code.");
         Screen.FindComponents<ScanCamera>().ShouldBeEmpty();
         Screen.Find("#code").ShouldNotBeNull();
     }
@@ -83,15 +81,15 @@ public sealed class ScanScreenTests(PostgresFixture postgres) : BankScreenTest(p
     }
 
     [Theory]
-    [InlineData("session_not_found", "Nie znamy tego kodu.")]
-    [InlineData("session_expired", "Ten kod wygas\u0142.")]
-    [InlineData("session_already_claimed", "Ten kod zosta\u0142 ju\u017c u\u017cyty.")]
-    [InlineData("too_many_failed_claims", "Za du\u017co b\u0142\u0119dnych kod\u00f3w.")]
-    [InlineData("something_new", "Nie uda\u0142o si\u0119 odczyta\u0107 kodu, bo us\u0142uga nie odpowiada.")]
+    [InlineData("session_not_found", "We do not know this code.")]
+    [InlineData("session_expired", "This code has expired.")]
+    [InlineData("session_already_claimed", "This code has already been used.")]
+    [InlineData("too_many_failed_claims", "Too many wrong codes.")]
+    [InlineData("something_new", "The code could not be read because the service is not responding.")]
     public async Task Code_refusedByCashBridge_isExplainedWithoutErrorCode(string code, string expected)
     {
         Answer(code);
-        Open($"/scan?account={Account}", "pl");
+        Open($"/scan?account={Account}");
 
         await PasteAsync(Qr);
 

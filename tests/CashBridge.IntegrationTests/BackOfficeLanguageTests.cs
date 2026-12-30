@@ -5,59 +5,40 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace CashBridge.IntegrationTests;
 
+/// <summary>The applications speak only English. The browser remembers its theme, but has no say in the language.</summary>
 public sealed class BackOfficeLanguageTests : IAsyncDisposable
 {
+    private const string ThemeCookie = "CashBridge.Theme";
+
     private readonly WebApplicationFactory<BackOffice::Program> _factory = new();
 
+    // The cookie is from the time when there was a choice of the language.
     [Theory]
-    [InlineData("pl-PL,pl;q=0.9", "<html lang=\"pl\"")]
-    [InlineData("en-US", "<html lang=\"en\"")]
-    [InlineData("de-DE", "<html lang=\"en\"")]
-    public async Task FirstVisit_opened_usesBrowserLanguageOrEnglish(string acceptLanguage, string expected)
+    [InlineData("Accept-Language", "pl-PL,pl;q=0.9")]
+    [InlineData("Accept-Language", "de-DE")]
+    [InlineData("Cookie", ".AspNetCore.Culture=c%3Dpl%7Cuic%3Dpl")]
+    public async Task Page_openedInBrowserWithAnotherLanguage_isInEnglish(string header, string value)
     {
         using var client = CreateClient();
-        client.DefaultRequestHeaders.Add("Accept-Language", acceptLanguage);
+        client.DefaultRequestHeaders.Add(header, value);
 
-        (await GetPageAsync(client, "/")).ShouldContain(expected);
+        var html = WebUtility.HtmlDecode(await GetPageAsync(client, "/component-preview?ui-culture=pl&culture=pl"));
+
+        html.ShouldContain("<html lang=\"en\"");
+        html.ShouldContain("Needs investigation");
+        html.ShouldContain("1,234,567.89");
+        html.ShouldContain("2 Jan 2026, 12:00:00 UTC");
     }
 
     [Fact]
-    public async Task ChosenLanguage_nextPageOpened_overridesBrowserLanguage()
-    {
-        using var client = CreateClient();
-        client.DefaultRequestHeaders.Add("Accept-Language", "en");
-
-        using var response = await SwitchAsync(client, "pl", "/component-preview?x=1");
-
-        response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
-        response.Headers.Location!.OriginalString.ShouldBe("/component-preview?x=1");
-        (await GetPageAsync(client, "/")).ShouldContain("<html lang=\"pl\"");
-    }
-
-    [Theory]
-    [InlineData("https://evil.example")]
-    [InlineData("//evil.example")]
-    [InlineData("/\\evil.example")]
-    [InlineData("")]
-    [InlineData("/\u0142")]
-    public async Task ForeignReturnUrl_languageSwitched_redirectsHome(string returnUrl)
+    public async Task Language_chosenByOldLink_isNotFound()
     {
         using var client = CreateClient();
 
-        using var response = await SwitchAsync(client, "pl", returnUrl);
+        using var response = await client.GetAsync(
+            new Uri("/language?culture=pl&returnUrl=/", UriKind.Relative), TestContext.Current.CancellationToken);
 
-        response.Headers.Location!.OriginalString.ShouldBe("/");
-    }
-
-    [Fact]
-    public async Task UnsupportedLanguage_switched_isRejectedWithoutCookie()
-    {
-        using var client = CreateClient();
-
-        using var response = await SwitchAsync(client, "de", "/");
-
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        response.Headers.Contains("Set-Cookie").ShouldBeFalse();
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Theory]
@@ -74,32 +55,11 @@ public sealed class BackOfficeLanguageTests : IAsyncDisposable
         html.ShouldNotContain("evil");
     }
 
-    [Theory]
-    [InlineData("en", "Needs investigation", "Awaiting cash")]
-    [InlineData("pl", "Wymaga wyja\u015bnienia", "Oczekuje na got\u00f3wk\u0119")]
-    public async Task ComponentPreview_opened_showsStatusesOfBothOperations(string language, string withdrawal, string deposit)
-    {
-        using var client = CreateClient();
-        client.DefaultRequestHeaders.Add("Accept-Language", language);
-
-        var html = WebUtility.HtmlDecode(await GetPageAsync(client, "/component-preview"));
-
-        html.ShouldContain(withdrawal);
-        html.ShouldContain(deposit);
-    }
-
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
-
-    private const string ThemeCookie = "CashBridge.Theme";
 
     private HttpClient CreateClient() =>
         _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
     private static Task<string> GetPageAsync(HttpClient client, string path) =>
         client.GetStringAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
-
-    private static Task<HttpResponseMessage> SwitchAsync(HttpClient client, string culture, string returnUrl) =>
-        client.GetAsync(
-            new Uri($"/language?culture={culture}&returnUrl={Uri.EscapeDataString(returnUrl)}", UriKind.Relative),
-            TestContext.Current.CancellationToken);
 }

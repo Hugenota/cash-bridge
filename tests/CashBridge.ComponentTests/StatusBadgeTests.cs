@@ -8,16 +8,10 @@ namespace CashBridge.ComponentTests;
 public sealed class StatusBadgeTests : UiTestContext
 {
     [Theory]
-    [InlineData("en", TransactionStatus.Completed, "Completed")]
-    [InlineData("pl", TransactionStatus.Completed, "Zako\u0144czona")]
-    [InlineData("en", TransactionStatus.DispenseUnknown, "Dispense result unknown")]
-    [InlineData("pl", TransactionStatus.DispenseUnknown, "Nieznany wynik wyp\u0142aty")]
-    public void Status_displayed_isTranslated(string language, TransactionStatus status, string expected)
-    {
-        UseLanguage(language);
-
+    [InlineData(TransactionStatus.Completed, "Completed")]
+    [InlineData(TransactionStatus.DispenseUnknown, "Dispense result unknown")]
+    public void Status_displayed_hasReadableName(TransactionStatus status, string expected) =>
         Badge(status).QuerySelector(".status-text")!.TextContent.ShouldBe(expected);
-    }
 
     // A missing report is not a failure, so it must never look like one.
     [Theory]
@@ -31,18 +25,19 @@ public sealed class StatusBadgeTests : UiTestContext
     public void Status_displayed_hasColorOfItsMeaning(TransactionStatus status, string expectedClass) =>
         Badge(status).ClassList.ShouldContain(expectedClass);
 
-    // Only the states that need attention and a refusal have a strong color. The icon repeats the meaning of the color.
+    // Every state has a light background. The ones that need attention also have a border. The icon repeats the meaning of the color.
     [Theory]
     [InlineData(TransactionStatus.Capturing, "rz-variant-flat", "schedule")]
     [InlineData(TransactionStatus.Completed, "rz-variant-flat", "check_circle")]
-    [InlineData(TransactionStatus.DispenseUnknown, "rz-variant-filled", "help")]
-    [InlineData(TransactionStatus.Declined, "rz-variant-filled", "block")]
+    [InlineData(TransactionStatus.DispenseUnknown, "status-attention", "help")]
+    [InlineData(TransactionStatus.Declined, "rz-variant-flat", "block")]
     [InlineData(TransactionStatus.Expired, "status-closed", "do_not_disturb_on")]
     public void Status_displayed_hasEmphasisAndIconOfItsGroup(TransactionStatus status, string expectedClass, string icon)
     {
         var badge = Badge(status);
 
         badge.ClassList.ShouldContain(expectedClass);
+        badge.ClassList.ShouldContain("rz-shade-lighter");
         badge.QuerySelector("[aria-hidden=true]")!.TextContent.ShouldBe(icon);
     }
 

@@ -1,0 +1,54 @@
+@inject IStringLocalizer<UiTexts> Texts
+
+<SimulationNotice />
+
+@* In a narrow window the navigation is a popover. The browser opens it, closes it with Esc and outside clicks, and
+   returns the focus, so the menu works before the page is live. In a wide window ui.css always shows it.
+   The script side-navigation.js closes it after a choice. *@
+<div class="side-layout">
+  <aside id="side-navigation" class="side" popover="auto" aria-label="@Title @Subtitle">
+    <div class="side-content">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><RadzenIcon Icon="swap_horiz" /></span>
+        <span class="brand-name">@Title <small>@Subtitle</small></span>
+        <span class="side-close">
+          <RadzenButton Icon="close" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" aria-label="@Texts["CloseMenu"]" popovertarget="side-navigation" popovertargetaction="hide" autofocus />
+        </span>
+      </div>
+      <nav class="side-navigation" aria-label="@Texts["MainNavigation"]">
+        @Navigation
+      </nav>
+      <div class="side-settings">
+        <ThemeButton />
+      </div>
+    </div>
+  </aside>
+  <div class="side-layout-body">
+    <header class="top-bar">
+      <RadzenButton Icon="menu" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" aria-label="@Texts["OpenMenu"]" popovertarget="side-navigation" />
+      <span>@Title</span>
+    </header>
+    <main class="side-layout-main">
+      @ChildContent
+    </main>
+  </div>
+</div>
+
+<UnhandledErrorBar />
+
+@code {
+  /// <summary>The name of the product.</summary>
+  [Parameter, EditorRequired]
+  public string Title { get; set; } = string.Empty;
+
+  /// <summary>The name of the application.</summary>
+  [Parameter, EditorRequired]
+  public string Subtitle { get; set; } = string.Empty;
+
+  /// <summary>Groups of <see cref="SideNavigationItem"/>, each after an h2 with its name.</summary>
+  [Parameter, EditorRequired]
+  public RenderFragment? Navigation { get; set; }
+
+  [Parameter]
+  public RenderFragment? ChildContent { get; set; }
+}

@@ -4,3 +4,18 @@
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+.columns {
+  align-items: start;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+}
+
+.columns ::deep .notice {
+  margin: 0;
+}
+
+.samples ::deep .rz-textbox {
+  max-width: 100%;
+}

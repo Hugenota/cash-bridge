@@ -1,0 +1,19 @@
+<NavLink class="side-navigation-item" href="@Href" Match="@(Exact ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+  <RadzenIcon Icon="@Icon" aria-hidden="true" />
+  @Text
+</NavLink>
+
+@code {
+  [Parameter, EditorRequired]
+  public string Href { get; set; } = string.Empty;
+
+  [Parameter, EditorRequired]
+  public string Icon { get; set; } = string.Empty;
+
+  [Parameter, EditorRequired]
+  public string Text { get; set; } = string.Empty;
+
+  /// <summary>Set it for the start page, because every other address begins with its address.</summary>
+  [Parameter]
+  public bool Exact { get; set; }
+}

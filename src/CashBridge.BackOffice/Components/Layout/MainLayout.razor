@@ -1,5 +1,12 @@
 @inherits LayoutComponentBase
+@inject IStringLocalizer<BackOfficeTexts> Texts
 
-<UiLayout Title="CashBridge BackOffice">
-  @Body
-</UiLayout>
+<SideNavigationLayout Title="CashBridge" Subtitle="BackOffice">
+  <Navigation>
+    <SideNavigationItem Href="/" Icon="home" Text="@Texts["Home_Title"]" Exact="true" />
+    <SideNavigationItem Href="/component-preview" Icon="palette" Text="@Texts["Preview_Title"]" />
+  </Navigation>
+  <ChildContent>
+    @Body
+  </ChildContent>
+</SideNavigationLayout>
