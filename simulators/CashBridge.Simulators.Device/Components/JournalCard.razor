@@ -5,7 +5,7 @@
   <h2 tabindex="-1" @ref="_heading">@Texts["Journal_Title"]</h2>
   @if (_entries.Count == 0)
   {
-    <p class="secondary">@Texts["Journal_Empty"]</p>
+    <p class="secondary">@Texts[View.Reason == OutOfServiceReason.JournalBroken ? "Journal_Untrusted" : "Journal_Empty"]</p>
   }
   else
   {

@@ -150,7 +150,9 @@ public sealed class AtmPanelTests(PostgresFixture postgres) : AtmScreenTest(post
         await StartAsync();
         Open();
 
-        See(Panel, "Journal damaged", "Call service.");
+        See(Panel, "Journal damaged", "Call service.", "There are no entries that can be trusted.");
+        // Nobody knows how many notes there are, so the panel must not claim that there are none.
+        CassetteRows()[0].ShouldBe($"500{Zl} \u2013");
         SeeHeading("ATM temporarily out of service");
     }
 

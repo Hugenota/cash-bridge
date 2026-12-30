@@ -14,6 +14,8 @@
     <tbody>
       @{
         // Before the first loading there is nothing to warn about.
+        // The numbers come from the journal.
+        var isUnknown = View.Reason == OutOfServiceReason.JournalBroken;
         var isLoaded = View.Cassettes.Any();
       }
       @foreach (var (denomination, capacity) in View.Capacity)
@@ -28,7 +30,7 @@
               <RadzenProgressBar Value="count" Max="Math.Max(capacity, 1)" ShowValue="false" ProgressBarStyle="@(isLow ? ProgressBarStyle.Warning : ProgressBarStyle.Primary)" />
             </div>
           </td>
-          <td class="end">@count@(isLow ? " " + Texts["Cassettes_Low"] : null)</td>
+          <td class="end">@(isUnknown ? "\u2013" : count)@(isLow ? " " + Texts["Cassettes_Low"] : null)</td>
         </tr>
       }
     </tbody>
