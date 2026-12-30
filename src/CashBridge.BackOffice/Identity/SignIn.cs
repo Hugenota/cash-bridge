@@ -107,6 +107,13 @@ internal static class SignIn
                 return Task.CompletedTask;
             }
 
+            // A browser reads two slashes at the start as the address of another server. After a real login, it would open a
+            // page that somebody else has prepared, for example one that asks for the password again.
+            if (context.Properties.RedirectUri is ['/', '/' or '\\', ..])
+            {
+                context.Properties.RedirectUri = "/";
+            }
+
             context.ProtocolMessage.IssuerAddress = new Uri(platform.PublicAddress, "connect/authorize").ToString();
 
             return Task.CompletedTask;
