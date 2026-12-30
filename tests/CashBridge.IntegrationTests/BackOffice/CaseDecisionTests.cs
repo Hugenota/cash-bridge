@@ -61,6 +61,8 @@ public sealed class CaseDecisionTests : CaseScreenTest
     [InlineData("0.01", 1L)]
     [InlineData(" 1,000.5 z\u0142", 100_050L)]
     [InlineData("1000\u00a0PLN", 100_000L)]
+    [InlineData("280 EUR", null)]
+    [InlineData("280 \u20ac", null)]
     [InlineData("0", null)]
     [InlineData("1000.51", null)]
     [InlineData("300,50", null)]
@@ -71,6 +73,14 @@ public sealed class CaseDecisionTests : CaseScreenTest
     [InlineData("99999999999999999999", null)]
     public void Amount_typed_isNeverMisread(string text, long? expected) =>
         (new DecisionDraft { AmountText = text }.AmountUpTo(new Money(100_050, "PLN"))?.MinorUnits).ShouldBe(expected);
+
+    [Theory]
+    [InlineData("280 EUR", 28_000L)]
+    [InlineData("280 \u20ac", 28_000L)]
+    [InlineData("280 PLN", null)]
+    [InlineData("280 z\u0142", null)]
+    public void Amount_inEuro_acceptsOnlyEuro(string text, long? expected) =>
+        (new DecisionDraft { AmountText = text }.AmountUpTo(new Money(100_050, "EUR"))?.MinorUnits).ShouldBe(expected);
 
     [Fact]
     public void LateResult_opened_offersOnlyWhatIsAllowed()
