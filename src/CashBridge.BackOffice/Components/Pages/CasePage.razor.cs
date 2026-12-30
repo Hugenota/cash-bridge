@@ -16,6 +16,9 @@ public sealed partial class CasePage
 {
     private static readonly TimeSpan UsualTime = TimeSpan.FromSeconds(10);
 
+    /// <summary>The bank may be out of order for hours. Nobody watches the page that long, so it asks less often.</summary>
+    private static readonly TimeSpan WatchedTime = TimeSpan.FromMinutes(10);
+
     private ElementReference _decisionHeading;
     private RadzenButton? _showNewer;
     private Guid _shownId;
@@ -35,7 +38,7 @@ public sealed partial class CasePage
     private string? _announcement;
     private DateTimeOffset _loadedAt;
     private DateTimeOffset? _staleSince;
-    private DateTimeOffset? _approvedSince;
+    private DateTimeOffset? _underwaySince;
     private bool _isRefused;
     private bool _isSending;
     private bool _isMissing;
@@ -51,10 +54,11 @@ public sealed partial class CasePage
 
     private string Title => _case is null ? Texts["Case_Untitled"] : Texts["Case_Title", TransactionNumbers.Shorten(_case.TransactionId)];
 
-    private bool IsSlow => _approvedSince is { } since && Clock.GetUtcNow() - since >= UsualTime;
+    private bool IsSlow => _underwaySince is { } since && Clock.GetUtcNow() - since >= UsualTime;
 
-    /// <summary>A decision is usually carried out within a second, so then the page looks often.</summary>
-    private TimeSpan Period => TimeSpan.FromSeconds(_case?.Status != CaseStatus.Approved ? 10 : IsSlow ? 5 : 1);
+    /// <summary>A decision is usually carried out within a second, and the bank answers soon after, so then the page looks often.</summary>
+    private TimeSpan Period => TimeSpan.FromSeconds(
+        _underwaySince is not { } since ? 10 : !IsSlow ? 1 : Clock.GetUtcNow() - since < WatchedTime ? 5 : 60);
 
     public void Dispose()
     {
@@ -77,7 +81,7 @@ public sealed partial class CasePage
         }
 
         _shownId = Id;
-        (_case, _transaction, _newer, _unanswered, _problem, _announcement, _staleSince, _approvedSince) = (null, null, null, null, null, null, null, null);
+        (_case, _transaction, _newer, _unanswered, _problem, _announcement, _staleSince, _underwaySince) = (null, null, null, null, null, null, null, null);
         (_draft, _isMissing, _hasFailed) = (new DecisionDraft(), false, false);
         if (_isLive)
         {
@@ -116,6 +120,13 @@ public sealed partial class CasePage
     /// <summary>The transaction has ended before, so a decision cannot move funds any more.</summary>
     private static bool IsFinished(CaseDetails details) =>
         details is { Status: CaseStatus.Open, AllowedDecisions: [DecisionKind.SettledOutside] };
+
+    /// <summary>
+    /// The case is closed when the bank gets the order, so its answer comes later, and it may be a refusal. A withdrawal
+    /// settled outside the system never gets one.
+    /// </summary>
+    private static bool AwaitsBank(CaseDetails details, TransactionDetails transaction) =>
+        details is { Status: CaseStatus.Closed, Bank.Captured: null } && transaction.Status != TransactionStatus.SettledManually;
 
     private string DecisionTitle(CaseDetails details) => Texts[details.Status switch
     {
@@ -188,8 +199,9 @@ public sealed partial class CasePage
         StateHasChanged();
     }
 
-    // A step brings its own answer, and an older one must not replace it.
-    private Task RefreshAsync() => _isSending || _case?.Status == CaseStatus.Closed ? Task.CompletedTask : LoadAsync();
+    // A step brings its own answer, and an older one must not replace it. A closed case changes only until the bank answers.
+    private Task RefreshAsync() =>
+        _isSending || (_case?.Status == CaseStatus.Closed && _underwaySince is null) ? Task.CompletedTask : LoadAsync();
 
     private Task LoadAsync() => LoadAsync(isOwnStep: false);
 
@@ -264,7 +276,7 @@ public sealed partial class CasePage
         (_case, _transaction, _names, _newer) = (details, transaction, names, null);
         _isRefused = false;
         _history = CaseHistory.Describe(details, transaction, names, Texts);
-        _approvedSince = details.Status == CaseStatus.Approved ? _approvedSince ?? Clock.GetUtcNow() : null;
+        _underwaySince = details.Status == CaseStatus.Approved || AwaitsBank(details, transaction) ? _underwaySince ?? Clock.GetUtcNow() : null;
         if (isMoved)
         {
             _ = RefreshCountAsync();

@@ -12,7 +12,8 @@
   <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 
-<body>
+@* The first live screen has the address the page was loaded with. A link clicked just before it must load the whole page. *@
+<body data-enhance-nav="false">
   <Routes @rendermode="InteractiveServer" />
   <ReconnectModal />
   <script src="@Assets["_framework/blazor.web.js"]"></script>

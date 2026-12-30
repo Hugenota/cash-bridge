@@ -74,4 +74,18 @@ public sealed class CaseListTests : CaseScreenTest
         See("A person will decide. Open case");
         Screen.Find(".open-case").GetAttribute("href").ShouldBe(CaseAddress);
     }
+
+    // The amounts of the bank are an extra. The way to the case must not depend on them.
+    [Fact]
+    public void Transaction_whoseCaseCannotBeRead_stillLeadsToIt()
+    {
+        AddCase();
+        BrokenPath = $"/admin/cases/{CaseId}";
+
+        Open($"/transactions/{First}");
+
+        See("A person will decide. Open case");
+        See("On hold at the bank unknown");
+        Screen.Find(".open-case").GetAttribute("href").ShouldBe(CaseAddress);
+    }
 }
