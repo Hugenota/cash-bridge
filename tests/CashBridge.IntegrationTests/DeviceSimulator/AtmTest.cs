@@ -140,10 +140,10 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
     /// <summary>Passes on both sides, even when the device has a clock of its own.</summary>
     private protected void PassTime(TimeSpan time)
     {
-        Api.Clock.Advance(time);
+        Api.Clock.AdvanceAndSettle(time);
         if (DeviceClock != Api.Clock)
         {
-            DeviceClock.Advance(time);
+            DeviceClock.AdvanceAndSettle(time);
         }
     }
 
