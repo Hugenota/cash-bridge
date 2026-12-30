@@ -45,7 +45,9 @@ public abstract class AtmScreenTest(PostgresFixture postgres) : AtmTest(postgres
         _browser.Services.AddSingleton<TimeProvider>(DeviceClock);
         _browser.Services.AddCashBridgeUi();
         _browser.Services.AddSingleton(Atm);
-        _browser.Services.AddSingleton<ILoggerFactory>(new LoggerFactory([Logs]));
+        // Without the messages of bUnit, which repeat everything that a test types.
+        _browser.Services.AddSingleton(_ => LoggerFactory.Create(logging => logging
+            .AddProvider(Logs).SetMinimumLevel(LogLevel.Trace).AddFilter("Bunit", LogLevel.None)));
         _browser.JSInterop.Mode = JSRuntimeMode.Loose;
         Focus = _browser.JSInterop.SetupModule("./Components/CustomerScreen.razor.js");
         Focus.Mode = JSRuntimeMode.Loose;
