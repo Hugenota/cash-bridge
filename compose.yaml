@@ -20,7 +20,7 @@ services:
       # Connects to the database created last by the init script. An interrupted first start
       # leaves a volume without it, and that must not be reported as healthy.
       # -h forces TCP, which the server accepts only after initialization.
-      test: ["CMD", "psql", "-h", "127.0.0.1", "-U", "postgres", "-d", "device_simulator", "-c", "SELECT 1"]
+      test: ["CMD", "psql", "-h", "127.0.0.1", "-U", "postgres", "-d", "provider_simulator", "-c", "SELECT 1"]
       interval: 5s
       timeout: 3s
       retries: 12
