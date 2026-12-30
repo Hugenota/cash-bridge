@@ -17,6 +17,8 @@ internal sealed class ParticipantsDbContext(DbContextOptions<ParticipantsDbConte
 
     public DbSet<UsedClientAssertion> UsedClientAssertions => Set<UsedClientAssertion>();
 
+    public DbSet<SignInAttempts> SignInAttempts => Set<SignInAttempts>();
+
     public DbSet<IdentityUser<Guid>> Users => Set<IdentityUser<Guid>>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -49,6 +51,14 @@ internal sealed class ParticipantsDbContext(DbContextOptions<ParticipantsDbConte
             assertion.Property(a => a.ClientId).HasMaxLength(100);
             assertion.Property(a => a.Jti).HasMaxLength(UsedClientAssertion.MaxJtiLength);
             assertion.HasIndex(a => a.ExpiresAt);
+        });
+
+        modelBuilder.Entity<SignInAttempts>(attempts =>
+        {
+            attempts.ToTable("sign_in_attempts");
+            attempts.HasKey(a => new { a.NameHash, a.Address });
+            attempts.Property(a => a.Address).HasMaxLength(50);
+            attempts.HasIndex(a => a.FailuresEndAt);
         });
 
         // Only the parts of ASP.NET Core Identity that the platform uses: no external logins, contact data or second factor.

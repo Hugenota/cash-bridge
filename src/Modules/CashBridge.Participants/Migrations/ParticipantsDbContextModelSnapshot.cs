@@ -57,6 +57,38 @@ namespace CashBridge.Participants.Migrations
                     b.ToTable("admin_actions", "participants");
                 });
 
+            modelBuilder.Entity("CashBridge.Participants.Identity.SignInAttempts", b =>
+                {
+                    b.Property<byte[]>("NameHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("name_hash");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("address");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("integer")
+                        .HasColumnName("failures");
+
+                    b.Property<DateTimeOffset>("FailuresEndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("failures_end_at");
+
+                    b.Property<DateTimeOffset?>("KnownUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("known_until");
+
+                    b.HasKey("NameHash", "Address")
+                        .HasName("pk_sign_in_attempts");
+
+                    b.HasIndex("FailuresEndAt")
+                        .HasDatabaseName("ix_sign_in_attempts_failures_end_at");
+
+                    b.ToTable("sign_in_attempts", "participants");
+                });
+
             modelBuilder.Entity("CashBridge.Participants.Identity.UsedClientAssertion", b =>
                 {
                     b.Property<string>("ClientId")

@@ -32,7 +32,7 @@ internal static class ConnectEndpoints
     {
         endpoints.MapPost("/connect/token", IssueTokenAsync).AllowAnonymous();
         endpoints.MapMethods("/connect/authorize", [HttpMethods.Get, HttpMethods.Post], AuthorizeAsync).AllowAnonymous();
-        endpoints.MapMethods("/connect/logout", [HttpMethods.Get, HttpMethods.Post], (Delegate)LogOutAsync).AllowAnonymous();
+        endpoints.MapMethods("/connect/logout", [HttpMethods.Get, HttpMethods.Post], LogOutAsync).AllowAnonymous();
     }
 
     private static async Task<IResult> IssueTokenAsync(
@@ -106,12 +106,16 @@ internal static class ConnectEndpoints
         return Results.SignIn(new ClaimsPrincipal(identity), null, Scheme);
     }
 
-    private static async Task<IResult> AuthorizeAsync(HttpContext http, UserManager<IdentityUser<Guid>> users)
+    private static async Task<IResult> AuthorizeAsync(
+        HttpContext http, UserManager<IdentityUser<Guid>> users, StaffSession sessions, CancellationToken cancellationToken)
     {
         var request = http.GetOpenIddictServerRequest()!;
         var login = await http.AuthenticateAsync(IdentityServices.LoginScheme);
         var session = login.Principal;
-        var user = session is null ? null : await users.FindByIdAsync(session.GetClaim(Claims.Subject)!);
+        var sessionId = session?.GetClaim(StaffSession.Id);
+        var user = sessionId is null || !await sessions.IsOpenAsync(sessionId, cancellationToken)
+            ? null
+            : await users.FindByIdAsync(session!.GetClaim(Claims.Subject)!);
 
         if (user is null || user.SecurityStamp != session!.GetClaim(LoginEndpoints.SecurityStamp))
         {
@@ -128,13 +132,19 @@ internal static class ConnectEndpoints
 
         var requested = new ClaimsPrincipal(NewIdentity());
         requested.SetScopes(request.GetScopes())
+            .SetAuthorizationId(sessionId)
             .SetClaim(SessionEnd, login.Properties!.ExpiresUtc!.Value.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
 
         return Results.SignIn(await UserPrincipalAsync(users, user, requested), null, Scheme);
     }
 
-    private static async Task<IResult> LogOutAsync(HttpContext http)
+    private static async Task<IResult> LogOutAsync(HttpContext http, StaffSession sessions, CancellationToken cancellationToken)
     {
+        if ((await http.AuthenticateAsync(IdentityServices.LoginScheme)).Principal?.GetClaim(StaffSession.Id) is { } session)
+        {
+            await sessions.EndAsync(session, cancellationToken);
+        }
+
         await http.SignOutAsync(IdentityServices.LoginScheme);
 
         // OpenIddict sends the browser back to the BackOffice, or to "/" when the request did not name its address.

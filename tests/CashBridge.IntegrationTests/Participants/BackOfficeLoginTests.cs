@@ -168,40 +168,6 @@ public sealed class BackOfficeLoginTests(PostgresFixture postgres) : IdentityTes
         WithoutToken(await unknownUser.Content.ReadAsStringAsync(CancellationToken)).ShouldBe(body);
     }
 
-    [Fact]
-    public async Task FiveWrongPasswords_sentTogether_lockTheAccountForFifteenMinutes()
-    {
-        await using var host = Host();
-        using var browser = Browser(host);
-        var session = new BackOfficeSession(browser);
-        // Each attempt has its own cookies. In a shared jar they replace each other's form token, and a refused form is not an attempt.
-        await Task.WhenAll(Enumerable.Range(0, 5).Select(async _ =>
-        {
-            using var attacker = Browser(host);
-            using var refused = await new BackOfficeSession(attacker).LogInAsync("olga", "wrong");
-            refused.StatusCode.ShouldBe(HttpStatusCode.OK);
-        }));
-
-        using var locked = await session.LogInAsync("olga", StaffPassword);
-        using var otherBrowser = Browser(host);
-        using var otherUser = await new BackOfficeSession(otherBrowser).LogInAsync("adam", StaffPassword);
-        // ASP.NET Core Identity uses the system clock for the lock, so the test moves its end instead.
-        await using var connection = await Postgres.OpenConnectionAsync(CancellationToken);
-        await using var shorten = new NpgsqlCommand(
-            """
-            UPDATE participants.users SET lockout_end = lockout_end - interval '15 minutes'
-            WHERE lockout_end > now() + interval '14 minutes'
-            """, connection);
-        (await shorten.ExecuteNonQueryAsync(CancellationToken)).ShouldBe(1);
-        using var later = await session.LogInAsync("olga", StaffPassword);
-
-        // A locked account answers exactly as a wrong password does.
-        locked.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await locked.Content.ReadAsStringAsync(CancellationToken)).ShouldContain("The user name or the password is not correct");
-        otherUser.StatusCode.ShouldBe(HttpStatusCode.Redirect);
-        later.StatusCode.ShouldBe(HttpStatusCode.Redirect);
-    }
-
     [Theory]
     [InlineData("https://evil.test/")]
     [InlineData("//evil.test/")]
@@ -282,6 +248,134 @@ public sealed class BackOfficeLoginTests(PostgresFixture postgres) : IdentityTes
         logout.StatusCode.ShouldBe(HttpStatusCode.Redirect);
         logout.Headers.Location!.GetLeftPart(UriPartial.Path).ShouldBe(TestIdentity.BackOfficeAddress + "signout-callback-oidc");
         next.Headers.Location!.OriginalString.ShouldContain("/login");
+    }
+
+    /// <summary>Somebody may have copied the cookie and the tokens before. The end of the session is the end of the copies too.</summary>
+    [Fact]
+    public async Task Logout_requested_endsCopiesOfTheCookieAndTheTokens()
+    {
+        using var browser = Browser(Api);
+        var session = new BackOfficeSession(browser);
+        using var login = await session.LogInAsync(TestIdentity.AdminName, TestIdentity.AdminPassword);
+        var cookie = login.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith("cashbridge-login=", StringComparison.Ordinal)).Split(';')[0];
+        var first = await session.SignInAgainAsync();
+        var second = await session.SignInAgainAsync();
+        // The same employee at another computer.
+        using var otherBrowser = Browser(Api);
+        var other = await new BackOfficeSession(otherBrowser).SignInAsync(TestIdentity.AdminName, TestIdentity.AdminPassword);
+
+        using var logout = await browser.GetAsync(new Uri("/connect/logout", UriKind.Relative), CancellationToken);
+
+        logout.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        foreach (var tokens in new[] { first, second })
+        {
+            using var list = await SendAsync(browser, HttpMethod.Get, "/admin/participants", tokens.GetProperty("access_token").GetString());
+            list.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            using var refresh = await session.RefreshAsync(tokens.GetProperty("refresh_token").GetString()!);
+            refresh.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        using var thief = Api.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = false });
+        thief.DefaultRequestHeaders.Add("Cookie", cookie);
+        using var authorize = await new BackOfficeSession(thief).AuthorizeAsync();
+        authorize.Headers.Location!.OriginalString.ShouldContain("/login");
+
+        using var otherList = await SendAsync(otherBrowser, HttpMethod.Get, "/admin/participants", other.GetProperty("access_token").GetString());
+        otherList.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var otherRefresh = await new BackOfficeSession(otherBrowser).RefreshAsync(other.GetProperty("refresh_token").GetString()!);
+        otherRefresh.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Theory]
+    [InlineData("admin", "Admin")]
+    [InlineData("olga", "Operations")]
+    [InlineData("adam", "Auditor")]
+    public async Task Employee_asksWhoTheyAre_getsNameAndRole(string user, string role)
+    {
+        await using var host = Host();
+        using var browser = Browser(host);
+        var tokens = await new BackOfficeSession(browser).SignInAsync(user, Password(user));
+
+        using var response = await SendAsync(browser, HttpMethod.Get, "/admin/me", tokens.GetProperty("access_token").GetString());
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var me = await JsonAsync(response);
+        me.GetProperty("name").GetString().ShouldBe(user);
+        me.GetProperty("role").GetString().ShouldBe(role);
+    }
+
+    /// <summary>The token still has the old role.</summary>
+    [Theory]
+    [InlineData("UPDATE participants.user_roles SET role_id = (SELECT id FROM participants.roles WHERE name = 'Auditor') WHERE user_id = (SELECT id FROM participants.users WHERE user_name = 'olga')", "Auditor")]
+    [InlineData("DELETE FROM participants.user_roles WHERE user_id = (SELECT id FROM participants.users WHERE user_name = 'olga')", null)]
+    [InlineData("DELETE FROM participants.users WHERE user_name = 'olga'", null)]
+    public async Task Employee_changedInTheDatabase_isSeenAtOnce(string sql, string? role)
+    {
+        await using var host = Host();
+        using var browser = Browser(host);
+        var tokens = await new BackOfficeSession(browser).SignInAsync("olga", StaffPassword);
+        await using (var connection = await Postgres.OpenConnectionAsync(CancellationToken))
+        {
+#pragma warning disable CA2100 // The text comes from the test data above.
+            await using var command = new NpgsqlCommand(sql, connection);
+#pragma warning restore CA2100
+            (await command.ExecuteNonQueryAsync(CancellationToken)).ShouldBe(1);
+        }
+
+        using var response = await SendAsync(browser, HttpMethod.Get, "/admin/me", tokens.GetProperty("access_token").GetString());
+
+        response.StatusCode.ShouldBe(role is null ? HttpStatusCode.Forbidden : HttpStatusCode.OK);
+        if (role is not null)
+        {
+            (await JsonAsync(response)).GetProperty("role").GetString().ShouldBe(role);
+        }
+    }
+
+    [Fact]
+    public async Task Partner_asksWhoTheyAre_isRefused()
+    {
+        var token = await TokenAsync(Client, TestIdentity.BankClientId, TestIdentity.BankSecret);
+
+        using var response = await SendAsync(Client, HttpMethod.Get, "/admin/me", token);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    /// <summary>In a container the BackOffice reaches the API at another address than the browser does.</summary>
+    [Fact]
+    public async Task ApiReachedAtInternalAddress_keepsItsIssuerAndItsTokens()
+    {
+        using var browser = Browser(Api);
+        var session = new BackOfficeSession(browser);
+        var code = await session.CodeAsync(TestIdentity.AdminName, TestIdentity.AdminPassword);
+        using var inside = Api.CreateClient(new() { BaseAddress = new Uri("http://api:8080") });
+        using var here = await browser.GetAsync(new Uri("/.well-known/openid-configuration", UriKind.Relative), CancellationToken);
+        var issuer = (await JsonAsync(here)).GetProperty("issuer").GetString();
+
+        using var there = await inside.GetAsync(new Uri("/.well-known/openid-configuration", UriKind.Relative), CancellationToken);
+        var metadata = await JsonAsync(there);
+        using var exchange = await session.ExchangeAsync(code, through: inside);
+        var tokens = await JsonAsync(exchange);
+
+        metadata.GetProperty("issuer").GetString().ShouldBe(issuer);
+        metadata.GetProperty("token_endpoint").GetString().ShouldBe("http://api:8080/connect/token");
+        metadata.GetProperty("authorization_endpoint").GetString().ShouldBe("http://api:8080/connect/authorize");
+        using var me = await SendAsync(inside, HttpMethod.Get, "/admin/me", tokens.GetProperty("access_token").GetString());
+        me.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var meOutside = await SendAsync(browser, HttpMethod.Get, "/admin/me", tokens.GetProperty("access_token").GetString());
+        meOutside.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>So a server that ends TLS in front of the API has to say that the browser used https.</summary>
+    [Fact]
+    public async Task ApiReachedWithoutHttps_outsideDevelopment_isRefused()
+    {
+        await using var original = Api.WithWebHostBuilder(host => host.UseSetting("environment", "Production"));
+        using var inside = original.CreateClient(new() { BaseAddress = new Uri("http://api:8080") });
+
+        using var response = await inside.GetAsync(new Uri("/.well-known/openid-configuration", UriKind.Relative), CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     private static string Password(string user) => user == TestIdentity.AdminName ? TestIdentity.AdminPassword : StaffPassword;
