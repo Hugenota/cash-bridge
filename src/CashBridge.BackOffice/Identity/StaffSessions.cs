@@ -21,10 +21,17 @@ internal sealed class StaffSessions(TimeProvider clock) : ITicketStore
 
     public IReadOnlyCollection<StaffSession> All => [.. _sessions.Values];
 
-    /// <summary>Null when the session has ended, for example in another tab.</summary>
-    public StaffSession? Find(ClaimsPrincipal user) => user.FindFirst(SessionClaim) is { } claim ? Find(claim.Value) : null;
+    /// <summary>
+    /// Null when the session has ended, for example in another tab. Also when somebody else has signed in there: the open
+    /// screen still shows the previous person, so it must not act in the name of the new one.
+    /// </summary>
+    public StaffSession? Find(ClaimsPrincipal user) =>
+        user.FindFirst(SessionClaim) is { } claim && Find(claim.Value) is { } session && PersonOf(session.Ticket.Principal) == PersonOf(user)
+            ? session
+            : null;
 
-    public void End(StaffSession session) => _sessions.TryRemove(session.Id, out _);
+    /// <summary>Leaves the session that has replaced this one under the same identifier.</summary>
+    public void End(StaffSession session) => _sessions.TryRemove(KeyValuePair.Create(session.Id, session));
 
     public Task<string> StoreAsync(AuthenticationTicket ticket)
     {
@@ -62,6 +69,8 @@ internal sealed class StaffSessions(TimeProvider clock) : ITicketStore
     }
 
     private StaffSession? Find(string id) => _sessions.TryGetValue(id, out var session) && !HasEnded(session) ? session : null;
+
+    private static string? PersonOf(ClaimsPrincipal user) => user.FindFirst("sub")?.Value;
 
     private bool HasEnded(StaffSession session) => session.Ticket.Properties.ExpiresUtc <= clock.GetUtcNow();
 
