@@ -1,7 +1,9 @@
+@implements IDisposable
 @inject ThemeService ThemeService
 @inject IServiceProvider Services
 
 <RadzenTheme Theme="@Theme" Wcag="true" />
+<link rel="stylesheet" href="@Assets[UiTheme.ColorsOf(ThemeService.Theme)]" />
 
 @code {
   [Parameter, EditorRequired]
@@ -15,5 +17,10 @@
 
     // Starts to store theme changes in the cookie as soon as it is created.
     Services.GetRequiredService<CookieThemeService>();
+    ThemeService.ThemeChanged += OnThemeChanged;
   }
+
+  public void Dispose() => ThemeService.ThemeChanged -= OnThemeChanged;
+
+  private void OnThemeChanged() => _ = InvokeAsync(StateHasChanged);
 }

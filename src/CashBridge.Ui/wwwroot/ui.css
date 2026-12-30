@@ -1,4 +1,46 @@
-/* Applies the Radzen theme to plain HTML elements and adjusts its components for all applications. */
+/* Applies the theme to plain HTML elements and adjusts the Radzen components for all applications. The colors are in
+   tokens-light.css and tokens-dark.css. */
+@font-face {
+  font-display: swap;
+  font-family: "Inter";
+  font-weight: 100 900;
+  src: url("../Radzen.Blazor/fonts/InterVariable.woff2") format("woff2");
+}
+
+:root {
+  --cb-card-radius: 12px;
+  --rz-border-radius: 8px;
+  --rz-text-font-family: "Inter", system-ui, sans-serif;
+
+  /* Radzen marks the focus and the chosen date with a second main color, which we do not use. */
+  --rz-on-secondary: var(--rz-on-primary);
+  --rz-on-secondary-lighter: var(--rz-on-primary-lighter);
+  --rz-secondary: var(--rz-primary);
+  --rz-secondary-lighter: var(--rz-primary-lighter);
+
+  --rz-card-border-radius: var(--cb-card-radius);
+  --rz-card-shadow: var(--cb-shadow);
+
+  --rz-dropdown-item-hover-background-color: var(--cb-neutral-lighter);
+  --rz-input-border: 1px solid var(--cb-control-border);
+  --rz-input-border-block-end: var(--rz-input-border);
+  --rz-input-placeholder-color: var(--rz-text-secondary-color);
+  --rz-input-size-md: 2.75rem;
+
+  /* Only horizontal lines. The card around the table draws the outer border. */
+  --rz-grid-bottom-cell-border: 1px solid var(--cb-border);
+  --rz-grid-cell-border: none;
+  --rz-grid-cell-padding: 0.75rem 1rem;
+  --rz-grid-header-background-color: var(--cb-subtle);
+  --rz-grid-header-cell-border: none;
+  --rz-grid-header-cell-border-bottom: 1px solid var(--cb-border);
+  --rz-grid-header-color: var(--rz-text-secondary-color);
+  --rz-grid-hover-background-color: var(--cb-subtle);
+  --rz-grid-right-cell-border: none;
+  --rz-grid-selected-color: var(--rz-text-color);
+
+  --rz-timeline-line-color: var(--cb-border);
+}
 body {
   background: var(--rz-body-background-color);
   color: var(--rz-text-color);
@@ -86,10 +128,78 @@ h1:focus {
   font-size: 1rem;
 }
 
+.rz-badge.status-attention {
+  box-shadow: inset 0 0 0 1px var(--rz-warning);
+  font-weight: 600;
+}
+
+.tone-closed,
 .rz-badge.rz-badge-base.status-closed {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--rz-text-secondary-color);
-  color: var(--rz-text-color);
+  background: var(--cb-neutral-lighter);
+  color: var(--cb-on-neutral-lighter);
+}
+
+.tone-info {
+  background: var(--rz-info-lighter);
+  color: var(--rz-on-info-lighter);
+}
+
+.tone-success {
+  background: var(--rz-success-lighter);
+  color: var(--rz-on-success-lighter);
+}
+
+.tone-attention {
+  background: var(--rz-warning-lighter);
+  color: var(--rz-on-warning-lighter);
+}
+
+.tone-refused {
+  background: var(--rz-danger-lighter);
+  color: var(--rz-on-danger-lighter);
+}
+
+.rz-card {
+  border: 1px solid var(--cb-border);
+}
+
+/* The content reaches the edges, for a table or an empty state. */
+.rz-card.card-flush {
+  overflow: hidden;
+  padding: 0;
+}
+
+/* Number tiles next to each other. In a narrow window they scroll sideways. */
+.tiles {
+  display: grid;
+  gap: 1rem;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin-bottom: 1.5rem;
+}
+
+.rz-data-grid a {
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.rz-data-grid a:hover {
+  text-decoration: underline;
+}
+
+/* The second line of a cell. */
+.rz-data-grid small {
+  color: var(--rz-text-secondary-color);
+  display: block;
+  font-size: inherit;
+}
+
+.rz-data-grid [aria-selected="true"] small {
+  color: inherit;
+}
+
+.rz-data-grid [aria-selected="true"] > td:first-child {
+  box-shadow: inset 3px 0 var(--rz-primary);
 }
 
 /* Moves the points, which are centered on a wider axis, to the left edge of the content. */
@@ -99,6 +209,118 @@ h1:focus {
 
 .rz-timeline-point.status-closed-point {
   background: var(--rz-text-secondary-color);
+}
+
+/* The tool of the operators shows more at once than the applications of a customer. Lists that open over the page are
+   outside of the layout, so the rules are on the body. */
+body:has(.side-layout) {
+  font-feature-settings: "cv11", "ss03";
+  font-size: 0.875rem;
+  line-height: 1.5;
+
+  --rz-body-font-size: 0.875rem;
+}
+
+body:has(.side-layout) :is(h1, h2) {
+  letter-spacing: -0.015em;
+}
+
+body:has(.side-layout) h1 {
+  font-size: 1.625rem;
+}
+
+body:has(.side-layout) h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+body:has(.side-layout) .rz-button.rz-button-md {
+  font-size: 0.875rem;
+}
+
+body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--cb-control-border);
+  color: var(--rz-text-color);
+}
+
+@media (width >= 56.25rem) {
+  body:has(.side-layout) {
+    --rz-dropdown-item-font-size: 0.875rem;
+    --rz-input-font-size: 0.875rem;
+    --rz-input-font-size-md: 0.875rem;
+  }
+}
+
+@media (width < 80rem) {
+  .tiles {
+    display: flex;
+    gap: 0.625rem;
+    margin-inline: -1rem;
+    overflow-x: auto;
+    padding: 0.25rem 1rem;
+  }
+}
+
+/* A table of transactions becomes a list: the number and the amount, the state and the time, the place. The cells keep
+   their roles, because Radzen writes them down. */
+@media (width < 56.25rem) {
+  .transaction-table :is(table, tbody) {
+    display: block;
+  }
+
+  .transaction-table :is(colgroup, thead) {
+    display: none;
+  }
+
+  .transaction-table .rz-data-row {
+    border-top: 1px solid var(--cb-border);
+    display: grid;
+    gap: 0.25rem 0.75rem;
+    grid-template: "number amount" "status time" "place place" / minmax(0, 1fr) auto;
+    padding: 0.875rem 1rem;
+  }
+
+  .transaction-table .rz-data-row:first-child {
+    border-top: 0;
+  }
+
+  .transaction-table .rz-data-row[aria-selected="true"] {
+    background: var(--rz-grid-selected-background-color);
+    box-shadow: inset 3px 0 var(--rz-primary);
+  }
+
+  .transaction-table .rz-data-row :is(td, .rz-cell-data) {
+    display: contents;
+  }
+
+  .transaction-table .cell-number a {
+    grid-area: number;
+    justify-self: start;
+  }
+
+  .transaction-table .cell-number small {
+    grid-area: time;
+  }
+
+  .transaction-table .cell-status .rz-badge {
+    grid-area: status;
+    justify-self: start;
+    white-space: normal;
+  }
+
+  .transaction-table .cell-place span {
+    color: var(--rz-text-secondary-color);
+    grid-area: place;
+  }
+
+  .transaction-table .cell-place small {
+    display: none;
+  }
+
+  .transaction-table .cell-amount strong {
+    grid-area: amount;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

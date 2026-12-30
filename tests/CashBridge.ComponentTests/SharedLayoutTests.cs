@@ -84,6 +84,7 @@ public sealed class SharedLayoutTests : UiTestContext
 
         await page.InvokeAsync(() => Services.GetRequiredService<ThemeService>().SetTheme("material-dark"));
 
+        page.Find("link:last-of-type").GetAttribute("href").ShouldBe("_content/CashBridge.Ui/tokens-dark.css");
         JSInterop.Invocations["Radzen.setTheme"].ShouldHaveSingleItem()
             .Arguments[1].ShouldBeOfType<string>().ShouldContain("material-dark-wcag.css");
         JSInterop.Invocations["Radzen.setCookie"].ShouldHaveSingleItem()

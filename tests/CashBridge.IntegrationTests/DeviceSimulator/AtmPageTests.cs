@@ -55,6 +55,7 @@ public sealed class AtmPageTests(PostgresFixture postgres) : AtmTest(postgres)
         var untilFirstComponent = html[..html.IndexOf("<!--Blazor:{", StringComparison.Ordinal)];
         untilFirstComponent.ShouldContain("material-base.css");
         untilFirstComponent.ShouldContain("material-wcag.css");
+        untilFirstComponent.ShouldContain("tokens-light");
     }
 
     [Fact]

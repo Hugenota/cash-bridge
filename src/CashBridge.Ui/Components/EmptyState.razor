@@ -1,0 +1,25 @@
+@* Stands in a card in place of its content: nothing was found, or it could not be loaded. *@
+<div class="empty-state">
+  <div class="empty-state-icon @Tone.CssClass()" aria-hidden="true"><RadzenIcon Icon="@Icon" /></div>
+  <h2>@Heading</h2>
+  <p>@Text</p>
+  @ChildContent
+</div>
+
+@code {
+  [Parameter, EditorRequired]
+  public string Icon { get; set; } = string.Empty;
+
+  [Parameter]
+  public ResultTone Tone { get; set; } = ResultTone.Closed;
+
+  [Parameter, EditorRequired]
+  public string Heading { get; set; } = string.Empty;
+
+  [Parameter, EditorRequired]
+  public string Text { get; set; } = string.Empty;
+
+  /// <summary>At most one button.</summary>
+  [Parameter]
+  public RenderFragment? ChildContent { get; set; }
+}

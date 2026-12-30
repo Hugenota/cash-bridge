@@ -1,0 +1,27 @@
+@* A number that is also a filter. Put several of them in an element with the class "tiles". *@
+<button type="button" class="tile" aria-pressed="@(Selected ? "true" : "false")" @onclick="OnClick">
+  <span class="tile-name">@Name</span>
+  <strong class="tile-value">@(Value?.ToString("N0", CultureInfo.CurrentCulture) ?? "\u2013")</strong>
+  <span class="tile-icon @Tone.CssClass()" aria-hidden="true"><RadzenIcon Icon="@Icon" /></span>
+</button>
+
+@code {
+  [Parameter, EditorRequired]
+  public string Name { get; set; } = string.Empty;
+
+  /// <summary>Null when the number is not known. The filter works without it.</summary>
+  [Parameter]
+  public int? Value { get; set; }
+
+  [Parameter, EditorRequired]
+  public string Icon { get; set; } = string.Empty;
+
+  [Parameter]
+  public ResultTone Tone { get; set; } = ResultTone.Closed;
+
+  [Parameter]
+  public bool Selected { get; set; }
+
+  [Parameter]
+  public EventCallback OnClick { get; set; }
+}

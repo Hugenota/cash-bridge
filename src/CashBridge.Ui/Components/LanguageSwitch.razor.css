@@ -5,7 +5,7 @@
 
 .language-switch a {
   align-items: center;
-  border-radius: 4px;
+  border-radius: var(--rz-border-radius);
   color: inherit;
   display: inline-flex;
   height: 2.75rem;
@@ -20,6 +20,6 @@
 
 /* A background and not an outline, because an outline means keyboard focus. */
 .language-switch a[aria-current] {
-  background: color-mix(in srgb, currentColor 18%, transparent);
+  background: var(--cb-neutral-lighter);
   font-weight: 700;
 }

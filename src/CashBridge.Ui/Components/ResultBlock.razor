@@ -1,6 +1,6 @@
 @* The main message of a screen: an icon in a circle, a heading and a description. *@
 <div class="result">
-  <div class="result-icon result-@Tone.ToString().ToLowerInvariant()" aria-hidden="true">
+  <div class="result-icon @Tone.CssClass()" aria-hidden="true">
     <RadzenIcon Icon="@Icon" />
   </div>
   <h1 tabindex="-1" @ref="_heading">@Heading</h1>

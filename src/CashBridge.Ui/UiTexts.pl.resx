@@ -21,11 +21,20 @@
   <data name="Close" xml:space="preserve">
     <value>Zamknij</value>
   </data>
+  <data name="CloseMenu" xml:space="preserve">
+    <value>Zamknij menu</value>
+  </data>
   <data name="DarkTheme" xml:space="preserve">
     <value>Ciemny motyw</value>
   </data>
   <data name="Language" xml:space="preserve">
     <value>Język</value>
+  </data>
+  <data name="MainNavigation" xml:space="preserve">
+    <value>Główna</value>
+  </data>
+  <data name="OpenMenu" xml:space="preserve">
+    <value>Otwórz menu</value>
   </data>
   <data name="Reconnect_Failed" xml:space="preserve">
     <value>Nie udało się połączyć. Spróbuj ponownie lub odśwież stronę.</value>

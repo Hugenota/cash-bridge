@@ -213,7 +213,7 @@ public sealed class AtmCustomerScreenTests(PostgresFixture postgres) : AtmScreen
         SeeHeading("We are checking the result");
         See(Customer, "The funds stay on hold until this is resolved.", "Transaction number:");
         ButtonsOf(Customer).ShouldBe(["Finish"]);
-        Page.FindAll(".result-attention").Count.ShouldBe(1);
+        Page.FindAll(".result .tone-attention").Count.ShouldBe(1);
 
         await PressAsync("Finish");
         SeeHeading("ATM temporarily out of service");

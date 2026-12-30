@@ -33,9 +33,9 @@ public sealed partial class BackOfficeScreenTests : IAsyncDisposable
     {
         var (_, html) = await OpenAsync("/component-preview", language);
 
-        // 13 states of a withdrawal, 11 of a deposit and 6 events of the sample timeline. 18 states are different.
+        // 13 states of a withdrawal, 11 of a deposit, 6 events of the sample timeline and 5 rows of the table. 18 states are different.
         var badges = Badge().Matches(html).Select(match => match.Groups[1].Value.Trim()).ToList();
-        badges.Count.ShouldBe(13 + 11 + 6);
+        badges.Count.ShouldBe(13 + 11 + 6 + 5);
         badges.Distinct().Count().ShouldBe(18);
     }
 

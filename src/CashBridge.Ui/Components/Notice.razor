@@ -1,5 +1,5 @@
 @* A message that stays on the screen. *@
-<div class="notice" role="@Role">
+<div class="notice @Tone.CssClass()" role="@Role">
   <RadzenIcon Icon="@Icon" aria-hidden="true" />
   <p>@ChildContent</p>
 </div>
@@ -11,6 +11,9 @@
   /// <summary>"note" for a part of the screen, "status" for something that has just happened.</summary>
   [Parameter]
   public string Role { get; set; } = "note";
+
+  [Parameter]
+  public ResultTone Tone { get; set; } = ResultTone.Attention;
 
   [Parameter, EditorRequired]
   public RenderFragment? ChildContent { get; set; }

@@ -10,4 +10,8 @@ public static class UiTheme
 
     /// <summary>The theme name becomes part of a stylesheet address, so any other cookie value is ignored.</summary>
     public static string FromCookie(string? value) => value == Dark ? Dark : Light;
+
+    /// <summary>The stylesheet with the colors of CashBridge for the theme.</summary>
+    public static string ColorsOf(string? theme) =>
+        $"_content/CashBridge.Ui/tokens-{(theme == Dark ? "dark" : "light")}.css";
 }
