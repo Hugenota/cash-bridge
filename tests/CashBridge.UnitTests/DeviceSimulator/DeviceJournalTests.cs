@@ -189,6 +189,36 @@ public sealed class DeviceJournalTests : IDisposable
         opened.BrokenAt.ShouldBe(5);
     }
 
+    /// <summary>Anybody can add a key and sign what they like with it. It must not stop the program.</summary>
+    [Theory]
+    [InlineData("not JSON", true)]
+    [InlineData("null", true)]
+    [InlineData("{\"sequence\":5,\"type\":\"DispenseIntent\"}", true)]
+    [InlineData("{\"sequence\":5,\"type\":\"DispenseIntent\",\"previousHash\":\"$\"}", true)]
+    [InlineData("{\"sequence\":5,\"type\":\"Unknown\"}", true)]
+    [InlineData("not JSON", false)]
+    public void UnreadableEntry_signedWithAnotherKey_breaksTheJournal(string text, bool isRealKey)
+    {
+        using var forger = NewIdentity();
+        using (var journal = Open())
+        {
+            WriteWithdrawal(journal);
+            text = text.Replace("$", Convert.ToHexStringLower(SHA256.HashData(journal.ReadSigned(4, _identity).Bytes)), StringComparison.Ordinal);
+        }
+
+        var bytes = Encoding.UTF8.GetBytes(text);
+        var publicKey = isRealKey ? forger.Key.ExportSubjectPublicKeyInfo() : [1, 2, 3];
+        var keyId = Convert.ToHexStringLower(SHA256.HashData(publicKey));
+        Change("INSERT INTO public_keys VALUES ($1, $2)", keyId, publicKey);
+        Change("INSERT INTO entries VALUES (5, $1, $2, $3)", bytes, forger.Key.SignData(bytes, HashAlgorithmName.SHA256), keyId);
+
+        using var opened = OpenAs(_identity);
+
+        opened.BrokenAt.ShouldNotBeNull();
+        opened.State.ShouldBe(new JournalState());
+        opened.List(null, 10).Count.ShouldBeGreaterThanOrEqualTo(4);
+    }
+
     [Fact]
     public void Entries_withoutTheKeyOfTheDevice_areNotTrusted()
     {

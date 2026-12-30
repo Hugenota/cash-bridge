@@ -21,6 +21,9 @@ internal sealed record JournalState
     /// <summary>The number of the last attempt to take a command over.</summary>
     public long LastClaim { get; private init; }
 
+    /// <summary>Whether the server still waits for something that only this device can say.</summary>
+    public bool IsUnfinished => OpenClaim is not null || OpenIntent is not null || UnsentResults.Count > 0;
+
     public JournalState After(JournalEntry entry) => entry.Type switch
     {
         EntryType.CassettesLoaded => this with { Cassettes = entry.Notes! },
