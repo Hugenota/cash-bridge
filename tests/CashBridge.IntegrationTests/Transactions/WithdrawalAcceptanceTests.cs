@@ -262,7 +262,9 @@ public sealed class WithdrawalAcceptanceTests(PostgresFixture postgres) : Transa
             var id = await StartedAsync();
 
             var steps = new[] { "authorize", "decline", "authorize", "decline", "authorize" };
-            var answers = await Task.WhenAll(steps.Select(step => StepAsync(id, step)));
+            // A hold pays for one withdrawal only, so every round has its own.
+            var consent = new { holdReference = $"hold-{round}", amount = Amount };
+            var answers = await Task.WhenAll(steps.Select(step => StepAsync(id, step, step == "authorize" ? consent : null)));
 
             var winner = answers.Single(answer => answer.Status == HttpStatusCode.OK).Body.GetProperty("status").GetString();
             answers.Count(answer => answer.Status == HttpStatusCode.Conflict).ShouldBe(4);
@@ -274,7 +276,7 @@ public sealed class WithdrawalAcceptanceTests(PostgresFixture postgres) : Transa
                 // The device must be free for the next round.
                 (await StepAsync(id, "cancel")).Status.ShouldBe(HttpStatusCode.OK);
                 await SettleAsync();
-                BankServer.Movements.ShouldBe(["release hold-1"]);
+                BankServer.Movements.ShouldBe([$"release hold-{round}"]);
             }
         }
     }
