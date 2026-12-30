@@ -230,15 +230,29 @@ public sealed class AtmRecoveryTests(PostgresFixture postgres) : AtmTest(postgre
         View.Screen.ShouldBe(AtmScreen.ChooseAmount);
     }
 
+    /// <summary>The server knows the new key already, but the device could not store it.</summary>
+    [Fact]
+    public async Task KeyChange_interruptedBeforeTheKeyIsStored_isFinishedLater()
+    {
+        await StartAsync(withCode: true);
+        await AdminDoesAsync(DeviceId, "revoke-key");
+        var code = await CreateCodeAsync(DeviceId);
+        var obstacle = Directory.CreateDirectory(Path.Combine(DataDirectory, "device.key.tmp"));
+        await Should.ThrowAsync<UnauthorizedAccessException>(() => Atm.RegisterAsync(code, CancellationToken));
+        obstacle.Delete();
+        await StopAsync();
+
+        await StartAsync(code: code);
+
+        View.Screen.ShouldBe(AtmScreen.ChooseAmount);
+        await RestartAsync();
+        View.Screen.ShouldBe(AtmScreen.ChooseAmount);
+    }
+
     [Fact]
     public async Task RegistrationCode_refused_isNotTriedForEver()
     {
-        await StartAsync(withCode: true);
-        await StopAsync();
-        File.Delete(Path.Combine(DataDirectory, "device.key"));
-        await AdminDoesAsync(DeviceId, "retire");
-
-        // The code of a retired device. Every attempt would count against the limit of the address.
+        // The code of no device. Every attempt would count against the limit of the address.
         await StartAsync(code: "00000000000000000000000000000000");
         await StepAsync();
         await StepAsync();
@@ -403,6 +417,9 @@ public sealed class AtmRecoveryTests(PostgresFixture postgres) : AtmTest(postgre
         (View.Screen, View.Reason).ShouldBe((AtmScreen.OutOfService, OutOfServiceReason.JournalBroken));
         (await Atm.StartAsync(10_000, CancellationToken)).ShouldBe(StartAnswer.NotPossible);
         Logs.Messages.ShouldContain(message => message.Contains("The journal was changed from entry 1", StringComparison.Ordinal));
+        await AdminDoesAsync(DeviceId, "revoke-key");
+        // A new key would sign the changed journal as if nothing had happened.
+        (await Atm.RegisterAsync(await CreateCodeAsync(DeviceId), CancellationToken)).ShouldBe("journal_broken");
     }
 
     [Fact]

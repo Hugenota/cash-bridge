@@ -6,8 +6,10 @@ using Microsoft.Data.Sqlite;
 namespace CashBridge.Simulators.Device.Journal;
 
 /// <summary>
-/// The memory of the device: signed entries that are only added, each on the disk before the method returns. Whoever changes
-/// the file without the private key breaks a signature, the chain of hashes, or the signed number of the last entry.
+/// The memory of the device: signed entries that are only added, each on the disk before the method returns. The end of the
+/// chain is always signed by the current key of the device, and the chain leads from there to the first entry. So nobody
+/// without the private key can change, shorten, replace or remove the journal unnoticed. The public keys in the file prove
+/// nothing by themselves, because anybody could add one.
 /// </summary>
 internal sealed class DeviceJournal : IDisposable
 {
@@ -17,7 +19,8 @@ internal sealed class DeviceJournal : IDisposable
     private byte[] _lastBytes = [];
     private long _last;
 
-    public DeviceJournal(string file, TimeProvider clock)
+    /// <summary>Opens the journal of <paramref name="identity"/>, which is null while the device has never been registered.</summary>
+    public DeviceJournal(string file, TimeProvider clock, DeviceIdentity? identity)
     {
         _clock = clock;
         _connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Pooling = false, DefaultTimeout = 1 }.ToString());
@@ -30,12 +33,12 @@ internal sealed class DeviceJournal : IDisposable
             Execute(
                 """
                 CREATE TABLE IF NOT EXISTS entries (sequence INTEGER PRIMARY KEY, bytes BLOB NOT NULL, signature BLOB NOT NULL, key_id TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS head (id INTEGER PRIMARY KEY CHECK (id = 1), sequence INTEGER NOT NULL, signature BLOB NOT NULL, key_id TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS head (id INTEGER PRIMARY KEY, sequence INTEGER NOT NULL, signature BLOB NOT NULL, key_id TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS public_keys (id TEXT PRIMARY KEY, public_key BLOB NOT NULL);
                 CREATE TABLE IF NOT EXISTS answers (sequence INTEGER PRIMARY KEY, answer TEXT NOT NULL, received_at TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
                 """);
-            VerifyAndReplay();
+            VerifyAndReplay(identity);
         }
         catch
         {
@@ -53,11 +56,7 @@ internal sealed class DeviceJournal : IDisposable
     {
         lock (_lock)
         {
-            if (BrokenAt is not null)
-            {
-                throw new InvalidOperationException($"The journal is broken from entry {BrokenAt}.");
-            }
-
+            ThrowIfBroken();
             var added = entry with
             {
                 Sequence = _last + 1,
@@ -70,13 +69,36 @@ internal sealed class DeviceJournal : IDisposable
             {
                 Execute("INSERT OR IGNORE INTO public_keys VALUES ($1, $2)", identity.KeyId, identity.Key.ExportSubjectPublicKeyInfo());
                 Execute("INSERT INTO entries VALUES ($1, $2, $3, $4)", added.Sequence, bytes, Sign(identity, bytes), identity.KeyId);
-                Execute("INSERT OR REPLACE INTO head VALUES (1, $1, $2, $3)", added.Sequence, Sign(identity, Head(added.Sequence)), identity.KeyId);
+                Execute("DELETE FROM head");
+                SignEnd(1, identity, added.Sequence, bytes);
                 transaction.Commit();
             }
 
             (_last, _lastBytes, State) = (added.Sequence, bytes, State.After(added));
 
             return added;
+        }
+    }
+
+    /// <summary>
+    /// Prepares the journal for a new key. Call it before the key is stored: if the process ends between the two steps, the
+    /// journal is still right for whichever key the device finds after the restart.
+    /// </summary>
+    public void Entrust(DeviceIdentity? current, DeviceIdentity next)
+    {
+        lock (_lock)
+        {
+            // A new signature would hide what somebody has done to the journal.
+            ThrowIfBroken();
+            using var transaction = _connection.BeginTransaction();
+            Execute("DELETE FROM head");
+            if (current is not null)
+            {
+                SignEnd(1, current, _last, _lastBytes);
+            }
+
+            SignEnd(2, next, _last, _lastBytes);
+            transaction.Commit();
         }
     }
 
@@ -156,11 +178,22 @@ internal sealed class DeviceJournal : IDisposable
 
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
-    private static byte[] Head(long sequence) => Encoding.ASCII.GetBytes($"last entry: {sequence}");
+    private static byte[] End(long sequence, byte[] lastBytes) => Encoding.ASCII.GetBytes($"last entry: {sequence} {Hash(lastBytes)}");
 
     private static byte[] Sign(DeviceIdentity identity, byte[] bytes) => identity.Key.SignData(bytes, HashAlgorithmName.SHA256);
 
-    private void VerifyAndReplay()
+    private void ThrowIfBroken()
+    {
+        if (BrokenAt is not null)
+        {
+            throw new InvalidOperationException($"The journal is broken from entry {BrokenAt}.");
+        }
+    }
+
+    private void SignEnd(int row, DeviceIdentity identity, long sequence, byte[] lastBytes) =>
+        Execute("INSERT INTO head VALUES ($1, $2, $3, $4)", row, sequence, Sign(identity, End(sequence, lastBytes)), identity.KeyId);
+
+    private void VerifyAndReplay(DeviceIdentity? identity)
     {
         using (var command = Command("SELECT sequence, bytes, signature, key_id FROM entries ORDER BY sequence"))
         using (var reader = command.ExecuteReader())
@@ -183,7 +216,7 @@ internal sealed class DeviceJournal : IDisposable
             }
         }
 
-        VerifyHead();
+        BrokenAt = IsEndSigned(identity) ? null : _last + 1;
         using var answers = Command("SELECT sequence FROM answers");
         using var answered = answers.ExecuteReader();
         while (answered.Read())
@@ -192,15 +225,21 @@ internal sealed class DeviceJournal : IDisposable
         }
     }
 
-    /// <summary>The chain alone does not show that its last entries are missing.</summary>
-    private void VerifyHead()
+    /// <summary>
+    /// A device with a key always has a signed end, even without any entry, so a missing file is noticed as well. Without
+    /// a key nobody can vouch for the entries.
+    /// </summary>
+    private bool IsEndSigned(DeviceIdentity? identity)
     {
-        using var command = Command("SELECT sequence, signature, key_id FROM head");
-        using var reader = command.ExecuteReader();
-        var intact = reader.Read()
-            ? reader.GetInt64(0) == _last && IsSigned(Head(_last), reader.GetFieldValue<byte[]>(1), reader.GetString(2))
-            : _last == 0;
-        BrokenAt = intact ? null : _last + 1;
+        if (identity is null)
+        {
+            return _last == 0;
+        }
+
+        using var command = Command("SELECT signature FROM head WHERE key_id = $1 AND sequence = $2", identity.KeyId, _last);
+
+        return command.ExecuteScalar() is byte[] signature
+            && identity.Key.VerifyData(End(_last, _lastBytes), signature, HashAlgorithmName.SHA256);
     }
 
     private bool IsSigned(byte[] bytes, byte[] signature, string keyId)
