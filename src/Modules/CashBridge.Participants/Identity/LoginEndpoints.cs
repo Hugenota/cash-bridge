@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -36,7 +37,13 @@ internal static class LoginEndpoints
     }
 
     private static async Task<IResult> SignInAsync(
-        HttpContext http, IAntiforgery antiforgery, PasswordLogin login, StaffSession session, CancellationToken cancellationToken, string returnUrl = "")
+        HttpContext http,
+        IAntiforgery antiforgery,
+        SignInGate gate,
+        PasswordLogin login,
+        StaffSession session,
+        CancellationToken cancellationToken,
+        string returnUrl = "")
     {
         if (!IsAllowed(returnUrl) || !http.Request.HasFormContentType || !await antiforgery.IsRequestValidAsync(http))
         {
@@ -45,9 +52,25 @@ internal static class LoginEndpoints
 
         var form = await http.Request.ReadFormAsync(cancellationToken);
         var address = http.Connection.RemoteIpAddress;
+        // Only now, because a slow sender of the form must not keep a place.
+        using var place = gate.Enter();
+        if (!place.IsAcquired)
+        {
+            http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            http.Response.Headers.RetryAfter = "5";
+
+            return Page(http, antiforgery, "Too many people are signing in right now. Try again in a few seconds.");
+        }
+
         if (await login.FindAsync(form["user"].ToString(), form["password"].ToString(), address, cancellationToken) is not { } user)
         {
             return Page(http, antiforgery, "The user name or the password is not correct.");
+        }
+
+        // The new cookie replaces the old one, and then nothing in this browser could end the earlier session.
+        if ((await http.AuthenticateAsync(IdentityServices.LoginScheme)).Principal?.FindFirst(StaffSession.Id) is { } earlier)
+        {
+            await session.EndAsync(earlier.Value, cancellationToken);
         }
 
         return TypedResults.SignIn(

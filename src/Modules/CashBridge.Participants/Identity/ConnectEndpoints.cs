@@ -140,7 +140,10 @@ internal static class ConnectEndpoints
 
     private static async Task<IResult> LogOutAsync(HttpContext http, StaffSession sessions, CancellationToken cancellationToken)
     {
-        if ((await http.AuthenticateAsync(IdentityServices.LoginScheme)).Principal?.GetClaim(StaffSession.Id) is { } session)
+        // The cookie may be gone or belong to a later session, so the id_token of the BackOffice counts as well.
+        var fromCookie = (await http.AuthenticateAsync(IdentityServices.LoginScheme)).Principal?.GetClaim(StaffSession.Id);
+        var fromToken = (await http.AuthenticateAsync(Scheme)).Principal?.GetAuthorizationId();
+        foreach (var session in new[] { fromCookie, fromToken }.OfType<string>().Distinct())
         {
             await sessions.EndAsync(session, cancellationToken);
         }

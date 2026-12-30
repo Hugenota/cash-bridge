@@ -54,6 +54,7 @@ internal static class IdentityServices
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<ParticipantsDbContext>();
+        services.AddSingleton<SignInGate>();
         services.AddScoped<PasswordLogin>();
         services.AddScoped<StaffSession>();
     }

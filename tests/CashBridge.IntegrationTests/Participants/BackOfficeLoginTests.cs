@@ -250,6 +250,53 @@ public sealed class BackOfficeLoginTests(PostgresFixture postgres) : IdentityTes
         next.Headers.Location!.OriginalString.ShouldContain("/login");
     }
 
+    /// <summary>The cookie may be gone, or belong to a later session. The BackOffice still says which session it means.</summary>
+    [Fact]
+    public async Task Logout_withoutTheCookie_endsTheSessionOfTheBackOffice()
+    {
+        using var browser = Browser(Api);
+        var session = new BackOfficeSession(browser);
+        var tokens = await session.SignInAsync(TestIdentity.AdminName, TestIdentity.AdminPassword);
+        using var otherBrowser = Browser(Api);
+        var other = await new BackOfficeSession(otherBrowser).SignInAsync(TestIdentity.AdminName, TestIdentity.AdminPassword);
+        using var withoutCookie = Browser(Api);
+        // The BackOffice keeps the first id_token for hours.
+        Api.Clock.Advance(TimeSpan.FromHours(2));
+
+        using var logout = await withoutCookie.GetAsync(
+            new Uri("/connect/logout?id_token_hint=" + tokens.GetProperty("id_token").GetString(), UriKind.Relative), CancellationToken);
+
+        logout.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        using var refresh = await session.RefreshAsync(tokens.GetProperty("refresh_token").GetString()!);
+        refresh.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        using var otherRefresh = await new BackOfficeSession(otherBrowser).RefreshAsync(other.GetProperty("refresh_token").GetString()!);
+        otherRefresh.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    /// <summary>The new cookie replaces the old one, so nothing could end the earlier session any more.</summary>
+    [Fact]
+    public async Task SecondSignIn_inTheSameBrowser_endsTheFirstSession()
+    {
+        using var browser = Browser(Api);
+        var session = new BackOfficeSession(browser);
+        var tokens = await session.SignInAsync(TestIdentity.AdminName, TestIdentity.AdminPassword);
+        var path = "/login?returnUrl=" + Uri.EscapeDataString("/connect/authorize?x=1");
+
+        using (var wrong = await session.SubmitAsync(path, TestIdentity.AdminName, "wrong"))
+        {
+            using var still = await SendAsync(browser, HttpMethod.Get, "/admin/me", tokens.GetProperty("access_token").GetString());
+            still.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        using var second = await session.SubmitAsync(path, TestIdentity.AdminName, TestIdentity.AdminPassword);
+
+        second.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        using var me = await SendAsync(browser, HttpMethod.Get, "/admin/me", tokens.GetProperty("access_token").GetString());
+        me.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        using var next = await session.AuthorizeAsync();
+        next.Headers.Location!.GetLeftPart(UriPartial.Path).ShouldBe(BackOfficeSession.RedirectUri);
+    }
+
     /// <summary>Somebody may have copied the cookie and the tokens before. The end of the session is the end of the copies too.</summary>
     [Fact]
     public async Task Logout_requested_endsCopiesOfTheCookieAndTheTokens()

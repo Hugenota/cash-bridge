@@ -1,4 +1,5 @@
 using System.Net;
+using CashBridge.SharedKernel.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,7 +22,7 @@ internal sealed class PasswordLogin(
     {
         var normalizedName = users.NormalizeName(name);
         var nameHash = SignInAttempts.HashOf(normalizedName);
-        var from = SignInAttempts.AddressOf(address);
+        var from = ClientAddress.Of(address);
         var now = clock.GetUtcNow();
 
         // Attempts with the same name wait for each other, so each of them is counted, whether the user exists or not.

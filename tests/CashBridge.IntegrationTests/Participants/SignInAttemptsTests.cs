@@ -118,6 +118,60 @@ public sealed class SignInAttemptsTests(PostgresFixture postgres) : IdentityTest
         await ShouldFailAsync($"::ffff:{Attacker}", "olga", StaffPassword);
     }
 
+    /// <summary>
+    /// Attempts with one name wait for each other, and each of them holds a connection to the database. Too many at once would
+    /// take all connections, and nothing else would work any more, withdrawals included.
+    /// </summary>
+    [Fact]
+    public async Task ManyAttemptsAtOnce_waitOnlyInALimitedNumber()
+    {
+        await using var connection = await Postgres.OpenConnectionAsync(CancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(CancellationToken);
+        await using var hold = new NpgsqlCommand("SELECT pg_advisory_xact_lock($1)", connection)
+        {
+            Parameters = { new() { Value = BitConverter.ToInt64(SignInAttempts.HashOf("OLGA")) } },
+        };
+        await hold.ExecuteNonQueryAsync(CancellationToken);
+
+        var attempts = Enumerable.Range(1, 40).Select(i => LogInAsync($"2001:db8:{i:x}::1", "olga", StaffPassword)).ToList();
+        for (var i = 0; i < 30; i++)
+        {
+            var refused = await Task.WhenAny(attempts).WaitAsync(TimeSpan.FromSeconds(30), CancellationToken);
+            attempts.Remove(refused);
+            using var answer = await refused;
+            answer.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+            answer.Headers.RetryAfter!.Delta.ShouldBe(TimeSpan.FromSeconds(5));
+            (await answer.Content.ReadAsStringAsync(CancellationToken)).ShouldContain("Too many people are signing in");
+        }
+
+        attempts.ShouldAllBe(attempt => !attempt.IsCompleted);
+        await transaction.CommitAsync(CancellationToken);
+
+        foreach (var attempt in attempts)
+        {
+            using var answer = await attempt;
+            answer.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        }
+
+        // Nobody was counted as wrong, and the places are free again.
+        (await CountAsync("SELECT coalesce(sum(failures), 0)::bigint FROM participants.sign_in_attempts")).ShouldBe(0);
+        await ShouldSignInAsync(Owner, "olga");
+    }
+
+    /// <summary>The limit of requests has to count the same way, or one subscriber could send any number of them.</summary>
+    [Fact]
+    public async Task RequestsFromOneIPv6Network_areLimitedTogether()
+    {
+        for (var i = 1; i <= 30; i++)
+        {
+            (await RequestTokenAsync($"2001:db8:1:2::{i:x}")).ShouldBe(HttpStatusCode.Unauthorized);
+        }
+
+        (await RequestTokenAsync("2001:db8:1:2:ffff::1")).ShouldBe(HttpStatusCode.TooManyRequests);
+        (await RequestTokenAsync("2001:db8:1:3::1")).ShouldBe(HttpStatusCode.Unauthorized);
+        (await RequestTokenAsync(Owner)).ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
     /// <summary>People sometimes type the password into the wrong field.</summary>
     [Fact]
     public async Task TypedName_isNotStoredAsText()
@@ -165,6 +219,15 @@ public sealed class SignInAttemptsTests(PostgresFixture postgres) : IdentityTest
         browser.DefaultRequestHeaders.Add(AddressFromHeader.Name, address);
 
         return await new BackOfficeSession(browser).LogInAsync(user, password);
+    }
+
+    private async Task<HttpStatusCode> RequestTokenAsync(string address)
+    {
+        using var client = Browser(_host);
+        client.DefaultRequestHeaders.Add(AddressFromHeader.Name, address);
+        using var response = await RequestTokenAsync(client, TestIdentity.BankClientId, "wrong");
+
+        return response.StatusCode;
     }
 
     private async Task<long> CountAsync(string sql)
