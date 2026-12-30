@@ -11,13 +11,9 @@ namespace CashBridge.Transactions;
 /// </summary>
 internal sealed class WithdrawalTransaction : AggregateRoot
 {
-    /// <summary>How long the customer may take to confirm the operation in the application of the provider.</summary>
-    public static readonly TimeSpan AuthorizationTime = TimeSpan.FromSeconds(120);
+    /// <summary>The actor of a step that nobody asked for.</summary>
+    public const string System = "system";
 
-    /// <summary>How long the device may wait before it takes the command over. The customer stands in front of it.</summary>
-    private static readonly TimeSpan ClaimTime = TimeSpan.FromSeconds(30);
-
-    private const string System = "system";
     private const int MaxHoldReferenceLength = 100;
 
     /// <summary>One call takes at most 30 seconds.</summary>
@@ -67,6 +63,12 @@ internal sealed class WithdrawalTransaction : AggregateRoot
     /// <summary>Set together with <see cref="CommandId"/>.</summary>
     public DateTimeOffset? ClaimDeadline { get; private set; }
 
+    /// <summary>When the current status has lasted too long. Null when it may last forever.</summary>
+    public DateTimeOffset? DeadlineAt { get; private set; }
+
+    /// <summary>Set exactly in <see cref="WithdrawalStatus.ReconciliationRequired"/>.</summary>
+    public ReconciliationReason? ReconciliationReason { get; private set; }
+
     /// <summary>The first result reported by the device.</summary>
     public Money? DispensedAmount { get; private set; }
 
@@ -88,7 +90,7 @@ internal sealed class WithdrawalTransaction : AggregateRoot
     public IReadOnlyList<WithdrawalEvent> History => _history;
 
     /// <summary>Uses only the claim, so it gives the same transaction no matter who calls it and when.</summary>
-    public static WithdrawalTransaction From(SessionClaimed claim) => new()
+    public static WithdrawalTransaction From(SessionClaimed claim, WithdrawalTimes times) => new()
     {
         Id = claim.TransactionId,
         SessionId = claim.SessionId,
@@ -96,7 +98,8 @@ internal sealed class WithdrawalTransaction : AggregateRoot
         ProviderId = claim.ProviderId,
         Amount = claim.Amount,
         CreatedAt = claim.ClaimedAt,
-        ExpiresAt = claim.ClaimedAt + AuthorizationTime,
+        ExpiresAt = claim.ClaimedAt + times.Authorization,
+        DeadlineAt = claim.ClaimedAt + times.Authorization,
     };
 
     /// <summary>What a partner sees. Nobody can authorize after the deadline, even though nothing has been saved then.</summary>
@@ -106,8 +109,14 @@ internal sealed class WithdrawalTransaction : AggregateRoot
     /// <summary>
     /// The provider holds the funds. A late authorization also saves the expiration, although it returns a refusal.
     /// </summary>
-    public Result Authorize(string holdReference, Money amount, string actor, DateTimeOffset now)
+    public Result Authorize(string holdReference, Money amount, string actor, DateTimeOffset now, WithdrawalTimes times)
     {
+        if (Status is WithdrawalStatus.Expired)
+        {
+            // The same answer, no matter who noticed the end of the time first.
+            return SessionExpired;
+        }
+
         if (Status is not WithdrawalStatus.AwaitingAuthorization)
         {
             return InvalidTransition();
@@ -132,8 +141,9 @@ internal sealed class WithdrawalTransaction : AggregateRoot
 
         HoldReference = holdReference;
         CommandId = Guid.CreateVersion7();
-        ClaimDeadline = now + ClaimTime;
+        ClaimDeadline = now + times.Claim;
         Move(WithdrawalStatus.Authorized, "authorized", actor, now);
+        DeadlineAt = ClaimDeadline;
         Raise(new WithdrawalAuthorized(Id, CommandId.Value, DeviceId, Amount, ClaimDeadline.Value));
 
         return Result.Success;
@@ -161,8 +171,41 @@ internal sealed class WithdrawalTransaction : AggregateRoot
         return result;
     }
 
-    public Result StartDispensing(string actor, DateTimeOffset now) =>
-        MoveFrom(WithdrawalStatus.Authorized, WithdrawalStatus.Dispensing, "dispensing_started", actor, now);
+    public Result StartDispensing(string actor, DateTimeOffset now, WithdrawalTimes times)
+    {
+        var result = MoveFrom(WithdrawalStatus.Authorized, WithdrawalStatus.Dispensing, "dispensing_started", actor, now);
+        if (result.IsSuccess)
+        {
+            DeadlineAt = now + times.Report;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The current status has lasted too long. The deadline of an authorized withdrawal is not here, because time alone
+    /// cannot tell whether the device has taken the command over. Silence of the device never moves the funds.
+    /// </summary>
+    public Result PassDeadline(DateTimeOffset now, WithdrawalTimes times)
+    {
+        switch (Status)
+        {
+            case WithdrawalStatus.AwaitingAuthorization:
+                Move(WithdrawalStatus.Expired, "expired", System, now);
+                break;
+            case WithdrawalStatus.Dispensing:
+                Move(WithdrawalStatus.DispenseUnknown, "report_missing", System, now);
+                DeadlineAt = now + times.MissingReport;
+                break;
+            case WithdrawalStatus.DispenseUnknown:
+                RequireReconciliation(Transactions.ReconciliationReason.ReportMissing, "report_not_found", System, now);
+                break;
+            default:
+                return InvalidTransition();
+        }
+
+        return Result.Success;
+    }
 
     /// <summary>
     /// The physical result. Only the first one counts. A different later one is kept as evidence and changes nothing,
@@ -170,9 +213,16 @@ internal sealed class WithdrawalTransaction : AggregateRoot
     /// </summary>
     public Result ReportDispense(Money dispensed, string actor, DateTimeOffset now)
     {
-        // The result may overtake the message that the command was claimed.
-        StartDispensing(actor, now);
-        if (Status is not WithdrawalStatus.Dispensing)
+        if (Status is WithdrawalStatus.Authorized)
+        {
+            // The result may overtake the message that the command was claimed.
+            Move(WithdrawalStatus.Dispensing, "dispensing_started", actor, now);
+        }
+
+        // A late first report is as good as one in time. It is the answer that a person would look for.
+        var isAwaited = Status is WithdrawalStatus.Dispensing or WithdrawalStatus.DispenseUnknown
+            || ReconciliationReason is Transactions.ReconciliationReason.ReportMissing;
+        if (!isAwaited)
         {
             if (DispensedAmount != dispensed)
             {
@@ -186,7 +236,7 @@ internal sealed class WithdrawalTransaction : AggregateRoot
         var isPossible = dispensed.Currency == Amount.Currency && dispensed.MinorUnits >= 0 && dispensed <= Amount;
         if (!isPossible)
         {
-            Move(WithdrawalStatus.ReconciliationRequired, "impossible_result", actor, now, dispensed);
+            RequireReconciliation(Transactions.ReconciliationReason.ImpossibleResult, "impossible_result", actor, now, dispensed);
 
             return Result.Success;
         }
@@ -199,15 +249,16 @@ internal sealed class WithdrawalTransaction : AggregateRoot
 
     /// <summary>
     /// A signed result that cannot be true together with the binding one, or a result of a command that the device never
-    /// took over. While dispensing, nobody can tell which result is true, so a person decides. In any other status it is
+    /// took over. While the result is not known, nobody can tell which result is true, so a person decides. In any other status it is
     /// only evidence.
     /// </summary>
     public void ContradictDispense(Money dispensed, string actor, DateTimeOffset now)
     {
         const string Name = "contradictory_result";
-        if (Status is WithdrawalStatus.Dispensing)
+        if (Status is WithdrawalStatus.Dispensing or WithdrawalStatus.DispenseUnknown
+            || ReconciliationReason is Transactions.ReconciliationReason.ReportMissing)
         {
-            Move(WithdrawalStatus.ReconciliationRequired, Name, actor, now, dispensed);
+            RequireReconciliation(Transactions.ReconciliationReason.ContradictoryResult, Name, actor, now, dispensed);
         }
         else
         {
@@ -220,8 +271,16 @@ internal sealed class WithdrawalTransaction : AggregateRoot
         Status is WithdrawalStatus.Capturing ? WithdrawalStatus.Completed : WithdrawalStatus.Reversed, "provider_confirmed", null, now);
 
     /// <summary>A clear refusal. The cash and the funds do not match, so a person has to look at it.</summary>
-    public Result RejectProviderOperation(string reason, DateTimeOffset now) =>
-        FinishProviderOperation(WithdrawalStatus.ReconciliationRequired, "provider_rejected", reason, now);
+    public Result RejectProviderOperation(string reason, DateTimeOffset now)
+    {
+        var result = FinishProviderOperation(WithdrawalStatus.ReconciliationRequired, "provider_rejected", reason, now);
+        if (result.IsSuccess)
+        {
+            ReconciliationReason = Transactions.ReconciliationReason.ProviderRejected;
+        }
+
+        return result;
+    }
 
     /// <summary>
     /// Keeps other workers away while one of them calls the provider. If that worker stops, the call is repeated later.
@@ -271,7 +330,14 @@ internal sealed class WithdrawalTransaction : AggregateRoot
         WithdrawalStatus to, string name, string actor, DateTimeOffset now, Money? amount = null, string? reason = null)
     {
         AddToHistory(to, name, actor, now, amount, reason);
-        Status = to;
+        (Status, DeadlineAt, ReconciliationReason) = (to, null, null);
+    }
+
+    private void RequireReconciliation(
+        ReconciliationReason reason, string name, string actor, DateTimeOffset now, Money? amount = null)
+    {
+        Move(WithdrawalStatus.ReconciliationRequired, name, actor, now, amount);
+        ReconciliationReason = reason;
     }
 
     private void AddToHistory(

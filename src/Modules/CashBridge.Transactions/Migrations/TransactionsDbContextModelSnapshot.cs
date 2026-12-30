@@ -211,6 +211,10 @@ namespace CashBridge.Transactions.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("DeadlineAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deadline_at");
+
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("uuid")
                         .HasColumnName("device_id");
@@ -242,6 +246,10 @@ namespace CashBridge.Transactions.Migrations
                     b.Property<Guid?>("ProviderOperationId")
                         .HasColumnType("uuid")
                         .HasColumnName("provider_operation_id");
+
+                    b.Property<string>("ReconciliationReason")
+                        .HasColumnType("text")
+                        .HasColumnName("reconciliation_reason");
 
                     b.Property<Guid>("SessionId")
                         .HasColumnType("uuid")
@@ -289,9 +297,13 @@ namespace CashBridge.Transactions.Migrations
                     b.HasKey("Id")
                         .HasName("pk_withdrawals");
 
+                    b.HasIndex("DeadlineAt")
+                        .HasDatabaseName("ix_withdrawals_deadline_at")
+                        .HasFilter("deadline_at IS NOT NULL");
+
                     b.HasIndex("DeviceId")
                         .HasDatabaseName("ix_withdrawals_device_id")
-                        .HasFilter("status IN ('AwaitingAuthorization', 'Authorized', 'Dispensing')");
+                        .HasFilter("status IN ('AwaitingAuthorization', 'Authorized', 'Dispensing', 'DispenseUnknown')");
 
                     b.HasIndex("NextProviderAttemptAt")
                         .HasDatabaseName("ix_withdrawals_next_provider_attempt_at")
@@ -300,6 +312,11 @@ namespace CashBridge.Transactions.Migrations
                     b.HasIndex("SessionId")
                         .IsUnique()
                         .HasDatabaseName("ix_withdrawals_session_id");
+
+                    b.HasIndex("ProviderId", "HoldReference")
+                        .IsUnique()
+                        .HasDatabaseName("ix_withdrawals_hold")
+                        .HasFilter("hold_reference IS NOT NULL");
 
                     b.ToTable("withdrawals", "transactions");
                 });

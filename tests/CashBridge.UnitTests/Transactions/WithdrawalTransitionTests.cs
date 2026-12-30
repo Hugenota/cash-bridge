@@ -12,16 +12,17 @@ public sealed class WithdrawalTransitionTests
     private const string Hold = "hold-1";
 
     private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly WithdrawalTimes Times = new();
     private static readonly Money Amount = new(50_000, Currency.PLN);
 
     private static readonly Dictionary<string, Func<WithdrawalTransaction, Result>> Steps = new()
     {
-        ["authorize"] = w => w.Authorize(Hold, Amount, "bank", Now),
-        ["authorize late"] = w => w.Authorize(Hold, Amount, "bank", Now.AddSeconds(120)),
+        ["authorize"] = w => w.Authorize(Hold, Amount, "bank", Now, Times),
+        ["authorize late"] = w => w.Authorize(Hold, Amount, "bank", Now.AddSeconds(120), Times),
         ["decline"] = w => w.Decline("bank", Now),
         ["cancel"] = w => w.Cancel("bank", Now),
         ["command withdrawn"] = w => w.ReverseUnclaimed("bank", Now),
-        ["command claimed"] = w => w.StartDispensing("device", Now),
+        ["command claimed"] = w => w.StartDispensing("device", Now, Times),
         ["dispensed all"] = w => w.ReportDispense(Amount, "device", Now),
         ["dispensed part"] = w => w.ReportDispense(new Money(30_000, Currency.PLN), "device", Now),
         ["dispensed nothing"] = w => w.ReportDispense(new Money(0, Currency.PLN), "device", Now),
@@ -29,6 +30,7 @@ public sealed class WithdrawalTransitionTests
         ["dispensed negative"] = w => w.ReportDispense(new Money(-1, Currency.PLN), "device", Now),
         ["dispensed euro"] = w => w.ReportDispense(new Money(50_000, Currency.EUR), "device", Now),
         ["result contradicted"] = w => Contradict(w),
+        ["time passed"] = w => w.PassDeadline(Now, Times),
         ["provider confirmed"] = w => w.ConfirmProviderOperation(Now),
         ["provider rejected"] = w => w.RejectProviderOperation("hold_expired", Now),
     };
@@ -42,6 +44,7 @@ public sealed class WithdrawalTransitionTests
         [Expired] = ["authorize late"],
         [Authorized] = ["authorize"],
         [Dispensing] = ["authorize", "command claimed"],
+        [DispenseUnknown] = ["authorize", "command claimed", "time passed"],
         [Capturing] = ["authorize", "command claimed", "dispensed all"],
         [Reversing] = ["authorize", "command claimed", "dispensed nothing"],
         [Completed] = ["authorize", "command claimed", "dispensed all", "provider confirmed"],
@@ -73,6 +76,16 @@ public sealed class WithdrawalTransitionTests
         [(Dispensing, "dispensed negative")] = ReconciliationRequired,
         [(Dispensing, "dispensed euro")] = ReconciliationRequired,
         [(Dispensing, "result contradicted")] = ReconciliationRequired,
+        [(AwaitingAuthorization, "time passed")] = Expired,
+        [(Dispensing, "time passed")] = DispenseUnknown,
+        [(DispenseUnknown, "time passed")] = ReconciliationRequired,
+        [(DispenseUnknown, "dispensed all")] = Capturing,
+        [(DispenseUnknown, "dispensed part")] = Capturing,
+        [(DispenseUnknown, "dispensed nothing")] = Reversing,
+        [(DispenseUnknown, "dispensed too much")] = ReconciliationRequired,
+        [(DispenseUnknown, "dispensed negative")] = ReconciliationRequired,
+        [(DispenseUnknown, "dispensed euro")] = ReconciliationRequired,
+        [(DispenseUnknown, "result contradicted")] = ReconciliationRequired,
         [(Capturing, "provider confirmed")] = Completed,
         [(Capturing, "provider rejected")] = ReconciliationRequired,
         [(Reversing, "provider confirmed")] = Reversed,
@@ -106,14 +119,17 @@ public sealed class WithdrawalTransitionTests
             withdrawal.Status.ShouldBe(from);
             Transitions(withdrawal).Count.ShouldBe(transitions);
             result.IsSuccess.ShouldBeFalse();
-            result.Error.Code.ShouldBe("invalid_transition");
+            // A provider that is late has to release the hold, no matter who noticed the end of the time first.
+            result.Error.Code.ShouldBe(from is Expired && step.StartsWith("authorize", StringComparison.Ordinal)
+                ? "session_expired"
+                : "invalid_transition");
         }
     }
 
     internal static WithdrawalTransaction InStatus(WithdrawalStatus status)
     {
         var withdrawal = WithdrawalTransaction.From(new SessionClaimed(
-            SessionId.New(), TransactionId.New(), DeviceId.New(), ParticipantId.New(), OperationType.Withdrawal, Amount, Now));
+            SessionId.New(), TransactionId.New(), DeviceId.New(), ParticipantId.New(), OperationType.Withdrawal, Amount, Now), Times);
         foreach (var step in Paths[status])
         {
             Steps[step](withdrawal);

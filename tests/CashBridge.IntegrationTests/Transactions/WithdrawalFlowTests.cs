@@ -114,7 +114,7 @@ public sealed class WithdrawalFlowTests(PostgresFixture postgres) : Transactions
     {
         for (var round = 0; round < 10; round++)
         {
-            var (id, session) = await AuthorizedAsync();
+            var (id, session) = await AuthorizedAsync($"hold-{round}");
             await SettleAsync();
             var order = await OrderOfAsync(id);
             BankServer.Movements.Clear();
@@ -132,7 +132,7 @@ public sealed class WithdrawalFlowTests(PostgresFixture postgres) : Transactions
 
             await SettleAsync();
             (await StatusAsync(id)).ShouldBe(claimed ? "Completed" : "Reversed");
-            BankServer.Movements.ShouldBe([claimed ? "capture hold-1 50000 PLN" : "release hold-1"]);
+            BankServer.Movements.ShouldBe([claimed ? $"capture hold-{round} 50000 PLN" : $"release hold-{round}"]);
         }
     }
 
@@ -144,7 +144,7 @@ public sealed class WithdrawalFlowTests(PostgresFixture postgres) : Transactions
             var (id, session) = await ClaimedAsync();
             BankServer.Movements.Clear();
 
-            var consent = StepAsync(id, "authorize");
+            var consent = StepAsync(id, "authorize", new { holdReference = $"hold-{round}", amount = Amount });
             var cancel = CancelAsync("device", id, session);
             await Task.WhenAll(consent, cancel);
             await SettleAsync();
@@ -152,7 +152,7 @@ public sealed class WithdrawalFlowTests(PostgresFixture postgres) : Transactions
             var authorized = (await consent).Status == HttpStatusCode.OK;
             (await cancel).Status.ShouldBe(HttpStatusCode.OK);
             (await StatusAsync(id)).ShouldBe(authorized ? "Reversed" : "Cancelled");
-            BankServer.Movements.ShouldBe(authorized ? ["release hold-1"] : []);
+            BankServer.Movements.ShouldBe(authorized ? [$"release hold-{round}"] : []);
             (await PendingAsync()).ShouldBeEmpty();
         }
     }
@@ -229,10 +229,10 @@ public sealed class WithdrawalFlowTests(PostgresFixture postgres) : Transactions
         (await ProofsAsync(order)).ShouldBe([(50_000, true)]);
     }
 
-    private async Task<(Guid Transaction, Guid Session)> AuthorizedAsync()
+    private async Task<(Guid Transaction, Guid Session)> AuthorizedAsync(string hold = "hold-1")
     {
         var claimed = await ClaimedAsync();
-        (await StepAsync(claimed.Transaction, "authorize")).Status.ShouldBe(HttpStatusCode.OK);
+        (await StepAsync(claimed.Transaction, "authorize", new { holdReference = hold, amount = Amount })).Status.ShouldBe(HttpStatusCode.OK);
 
         return claimed;
     }

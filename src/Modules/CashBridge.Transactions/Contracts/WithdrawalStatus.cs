@@ -14,6 +14,9 @@ public enum WithdrawalStatus
     /// <summary>The device has claimed the command. Only evidence decides from now on, never time.</summary>
     Dispensing,
 
+    /// <summary>The device has not reported in time. The funds stay on hold, and a late report still decides.</summary>
+    DispenseUnknown,
+
     /// <summary>The provider is asked to take the dispensed amount.</summary>
     Capturing,
 
@@ -23,6 +26,6 @@ public enum WithdrawalStatus
     Completed,
     Reversed,
 
-    /// <summary>The evidence is contradictory, so a person decides.</summary>
+    /// <summary>The evidence is missing or contradictory, so a person decides.</summary>
     ReconciliationRequired,
 }
