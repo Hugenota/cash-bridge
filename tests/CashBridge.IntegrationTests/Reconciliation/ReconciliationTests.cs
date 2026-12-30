@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using System.Text.Json;
 using CashBridge.Devices.Contracts;
 using CashBridge.IntegrationTests.Infrastructure;
@@ -442,7 +443,9 @@ public sealed class ReconciliationTests(PostgresFixture postgres) : Transactions
         opened.GetProperty("journal").GetProperty("isTraceMissing").GetBoolean().ShouldBeTrue();
         var proposed = (await ProposeAsync(opened, "NothingDispensed", null)).Body;
 
-        (await SendAsync(HttpMethod.Post, "/v1/device/journal", new { entries = Array.Empty<object>(), brokenFrom = 3 }, Token)).Dispose();
+        var entry = JsonSerializer.SerializeToUtf8Bytes(new { type = "JournalBroken", deviceId = Device, brokenFrom = 3 });
+        var broken = new { entry, signature = Key.SignData(entry, HashAlgorithmName.SHA256) };
+        (await SendAsync(HttpMethod.Post, "/v1/device/journal", new { entries = Array.Empty<object>(), broken }, Token)).Dispose();
         await SettleAsync();
 
         CodeOf(await StepAsync("oskar", proposed, "approve")).ShouldBe("case_changed");
