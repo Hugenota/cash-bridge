@@ -108,6 +108,23 @@ public sealed class FailurePickerTests : UiTestContext
         ButtonsOf(picker).ShouldBe(["Send the result now"]);
     }
 
+    // The button disappears. Somebody who works elsewhere on the page must not lose the place.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Failure_endedByItself_movesTheFocusOnlyFromItsButton(bool hasFocus)
+    {
+        JSInterop.SetupModule("./_content/CashBridge.Ui/Components/FailurePicker.razor.js").Setup<bool>("hasFocus", _ => true).SetResult(hasFocus);
+        _progress = Progress(null);
+        var picker = Picker();
+        _progress = null;
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        picker.WaitForAssertion(() => ButtonsOf(picker).Count.ShouldBe(3));
+        _actions.ShouldBe(hasFocus ? ["focus heading"] : []);
+    }
+
     [Fact]
     public void Countdown_displayed_isNotAnnouncedEverySecond()
     {
@@ -149,5 +166,5 @@ public sealed class FailurePickerTests : UiTestContext
             _armed.Clear();
             _progress = null;
         })
-        .Add(picker => picker.OnTurnedOff, () => _actions.Add("focus heading")));
+        .Add(picker => picker.OnEnded, () => _actions.Add("focus heading")));
 }

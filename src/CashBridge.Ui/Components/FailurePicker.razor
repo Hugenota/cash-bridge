@@ -1,3 +1,4 @@
+@inject IJSRuntime JavaScript
 @inject IStringLocalizer<UiTexts> Texts
 
 @* Prepares one failure of a simulator at a time, and shows the one that is ready or lasts now. *@
@@ -48,7 +49,7 @@
     }
   </ul>
 }
-<Ticker Period="TimeSpan.FromSeconds(1)" OnTick="Refresh" />
+<Ticker Period="TimeSpan.FromSeconds(1)" OnTick="RefreshAsync" />
 
 @code {
   private FailureState _state = new([], null);
@@ -72,11 +73,11 @@
   [Parameter, EditorRequired]
   public Action Clear { get; set; } = null!;
 
-  /// <summary>The pressed button is gone, so the screen has to give the focus to something else.</summary>
+  /// <summary>The button that ends a failure had the focus and is gone, so the screen has to give the focus to something else.</summary>
   [Parameter, EditorRequired]
-  public EventCallback OnTurnedOff { get; set; }
+  public EventCallback OnEnded { get; set; }
 
-  private bool IsActive => _state.Progress is not null || Choices.Any(IsArmed);
+  private bool IsActive => IsActiveIn(_state);
 
   protected override void OnParametersSet() => Refresh();
 
@@ -89,9 +90,38 @@
     }
   }
 
+  private bool IsActiveIn(FailureState state) => state.Progress is not null || Choices.Any(choice => state.Armed.Contains(choice.Name));
+
   private bool IsArmed(FailureChoice choice) => _state.Armed.Contains(choice.Name);
 
   private void Refresh() => _state = Read();
+
+  private async Task RefreshAsync()
+  {
+    // Asked while the button is still on the page, because its focus is lost together with it.
+    if (IsActive && !IsActiveIn(Read()) && await HasFocusAsync())
+    {
+      await OnEnded.InvokeAsync();
+    }
+
+    Refresh();
+  }
+
+  private async Task<bool> HasFocusAsync()
+  {
+    try
+    {
+      await using var module = await JavaScript.InvokeAsync<IJSObjectReference>(
+        "import", "./_content/CashBridge.Ui/Components/FailurePicker.razor.js");
+
+      return await module.InvokeAsync<bool>("hasFocus", _end!.Element);
+    }
+    catch (JSDisconnectedException)
+    {
+      // The page was closed in the meantime.
+      return false;
+    }
+  }
 
   private void Choose(FailureChoice choice)
   {
@@ -110,6 +140,6 @@
   {
     Clear();
     Refresh();
-    await OnTurnedOff.InvokeAsync();
+    await OnEnded.InvokeAsync();
   }
 }

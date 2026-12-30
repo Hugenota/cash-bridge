@@ -14,7 +14,7 @@
 <h1 tabindex="-1" @ref="_heading">@Texts["Failures_Title"]</h1>
 <p class="secondary lead">@Texts["Failures_Intro"]</p>
 <FailurePicker Choices="_choices" OnceText="@Texts["Failures_Once"]" Read="Read" Arm="Arm" Clear="Failures.Clear"
-               OnTurnedOff="async () => await _heading.FocusAsync()" />
+               OnEnded="async () => await _heading.FocusAsync()" />
 
 @code {
   private ElementReference _heading;

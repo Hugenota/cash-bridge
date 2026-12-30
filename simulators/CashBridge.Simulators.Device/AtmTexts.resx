@@ -151,7 +151,7 @@
     <value>Partial payout</value>
   </data>
   <data name="Failure_PartialDispenseText" xml:space="preserve">
-    <value>Only part of the amount comes out, up to half. The customer pays only for that part.</value>
+    <value>Only part of the amount comes out, up to half. The customer pays only for that part. Choose 300 zł or 1,000 zł, because one note cannot be split.</value>
   </data>
   <data name="Failures_Intro" xml:space="preserve">
     <value>Demo panel. Choose what goes wrong in the next withdrawal.</value>
