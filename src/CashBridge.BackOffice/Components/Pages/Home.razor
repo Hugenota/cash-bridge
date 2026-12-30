@@ -1,7 +1,7 @@
 @page "/"
-@inject IStringLocalizer<BackOfficeTexts> Texts
+@inject NavigationManager Navigation
 
-<PageTitle>@Texts["Home_Title"] · CashBridge BackOffice</PageTitle>
-
-<h1>@Texts["Home_Title"]</h1>
-<p><a href="component-preview">@Texts["Preview_Title"]</a></p>
+@code {
+  // The start page is the list, but it has one address.
+  protected override void OnInitialized() => Navigation.NavigateTo("/transactions", replace: true);
+}

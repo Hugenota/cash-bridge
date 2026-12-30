@@ -12,6 +12,12 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="AccessLost_Text" xml:space="preserve">
+    <value>Jeśli to pomyłka, zgłoś się do administratora.</value>
+  </data>
+  <data name="AccessLost_Title" xml:space="preserve">
+    <value>Nie masz już dostępu do BackOffice.</value>
+  </data>
   <data name="Error_RequestId" xml:space="preserve">
     <value>Identyfikator żądania:</value>
   </data>
@@ -21,8 +27,11 @@
   <data name="Error_Title" xml:space="preserve">
     <value>Coś poszło nie tak</value>
   </data>
-  <data name="Home_Title" xml:space="preserve">
-    <value>Start</value>
+  <data name="LogOut" xml:space="preserve">
+    <value>Wyloguj</value>
+  </data>
+  <data name="Navigation_Operations" xml:space="preserve">
+    <value>Operacje</value>
   </data>
   <data name="NotFound_Text" xml:space="preserve">
     <value>Strona, której szukasz, nie istnieje.</value>
@@ -137,5 +146,20 @@
   </data>
   <data name="Preview_Withdrawal" xml:space="preserve">
     <value>Stany wypłaty</value>
+  </data>
+  <data name="Role_Admin" xml:space="preserve">
+    <value>Administrator</value>
+  </data>
+  <data name="Role_Auditor" xml:space="preserve">
+    <value>Audytor</value>
+  </data>
+  <data name="Role_Operations" xml:space="preserve">
+    <value>Operacje</value>
+  </data>
+  <data name="SignInAgain" xml:space="preserve">
+    <value>Zaloguj się ponownie</value>
+  </data>
+  <data name="Transactions_Title" xml:space="preserve">
+    <value>Transakcje</value>
   </data>
 </root>

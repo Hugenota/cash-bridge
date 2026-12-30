@@ -1,0 +1,34 @@
+.account {
+  align-items: center;
+  display: flex;
+  gap: 0.625rem;
+}
+
+.initials {
+  background: var(--cb-neutral-lighter);
+  border-radius: 50%;
+  color: var(--cb-on-neutral-lighter);
+  display: grid;
+  flex: none;
+  font-weight: 600;
+  height: 2.25rem;
+  place-items: center;
+  width: 2.25rem;
+}
+
+.person {
+  flex: 1;
+  line-height: 1.35;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.person b {
+  font-weight: 600;
+}
+
+.person small {
+  color: var(--rz-text-secondary-color);
+  display: block;
+  font-size: inherit;
+}

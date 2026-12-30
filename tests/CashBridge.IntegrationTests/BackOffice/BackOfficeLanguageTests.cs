@@ -3,11 +3,11 @@ extern alias BackOffice;
 using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
 
-namespace CashBridge.IntegrationTests;
+namespace CashBridge.IntegrationTests.BackOffice;
 
 public sealed class BackOfficeLanguageTests : IAsyncDisposable
 {
-    private readonly WebApplicationFactory<BackOffice::Program> _factory = new();
+    private readonly WebApplicationFactory<BackOffice::Program> _factory = BackOfficeHost.CreateSignedIn();
 
     [Theory]
     [InlineData("pl-PL,pl;q=0.9", "<html lang=\"pl\"")]
@@ -18,7 +18,7 @@ public sealed class BackOfficeLanguageTests : IAsyncDisposable
         using var client = CreateClient();
         client.DefaultRequestHeaders.Add("Accept-Language", acceptLanguage);
 
-        (await GetPageAsync(client, "/")).ShouldContain(expected);
+        (await GetPageAsync(client, "/transactions")).ShouldContain(expected);
     }
 
     [Fact]
@@ -31,7 +31,7 @@ public sealed class BackOfficeLanguageTests : IAsyncDisposable
 
         response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
         response.Headers.Location!.OriginalString.ShouldBe("/component-preview?x=1");
-        (await GetPageAsync(client, "/")).ShouldContain("<html lang=\"pl\"");
+        (await GetPageAsync(client, "/transactions")).ShouldContain("<html lang=\"pl\"");
     }
 
     [Theory]
@@ -68,7 +68,7 @@ public sealed class BackOfficeLanguageTests : IAsyncDisposable
         using var client = CreateClient();
         client.DefaultRequestHeaders.Add("Cookie", $"{ThemeCookie}={cookie}");
 
-        var html = await GetPageAsync(client, "/");
+        var html = await GetPageAsync(client, "/transactions");
 
         html.ShouldContain(expected);
         html.ShouldNotContain("evil");
@@ -93,7 +93,7 @@ public sealed class BackOfficeLanguageTests : IAsyncDisposable
     private const string ThemeCookie = "CashBridge.Theme";
 
     private HttpClient CreateClient() =>
-        _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = _factory.ClientOptions.BaseAddress });
 
     private static Task<string> GetPageAsync(HttpClient client, string path) =>
         client.GetStringAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);

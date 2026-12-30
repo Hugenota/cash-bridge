@@ -36,15 +36,17 @@ public static class UiExtensions
     /// Adds the language choice and the content security policy. Call it before all other middleware, so that error
     /// pages are covered too.
     /// </summary>
-    public static WebApplication UseCashBridgeUi(this WebApplication app)
+    /// <param name="app">The application.</param>
+    /// <param name="formTarget">Another address that a form may lead to, also through a redirect.</param>
+    public static WebApplication UseCashBridgeUi(this WebApplication app, Uri? formTarget = null)
     {
         var allowDevelopmentTools = app.Environment.IsDevelopment();
 
         app.UseRequestLocalization();
-        app.Use((context, next) => ContentSecurityPolicy.AddAsync(context, next, allowDevelopmentTools));
+        app.Use((context, next) => ContentSecurityPolicy.AddAsync(context, next, formTarget, allowDevelopmentTools));
 
         // A running circuit cannot change its language, so the choice is stored in a cookie and the page is loaded again.
-        app.MapGet(UiLanguages.SwitchPath, SwitchLanguage);
+        app.MapGet(UiLanguages.SwitchPath, SwitchLanguage).AllowAnonymous();
 
         return app;
     }

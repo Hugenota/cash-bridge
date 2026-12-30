@@ -5,12 +5,12 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
-namespace CashBridge.IntegrationTests;
+namespace CashBridge.IntegrationTests.BackOffice;
 
 /// <summary>What every screen must show, also when something goes wrong.</summary>
 public sealed partial class BackOfficeScreenTests : IAsyncDisposable
 {
-    private readonly WebApplicationFactory<BackOffice::Program> _factory = new();
+    private readonly WebApplicationFactory<BackOffice::Program> _factory = BackOfficeHost.CreateSignedIn();
 
     [Theory]
     [InlineData("/", HttpStatusCode.OK)]
