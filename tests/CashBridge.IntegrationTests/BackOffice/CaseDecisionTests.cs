@@ -213,6 +213,33 @@ public sealed class CaseDecisionTests : CaseScreenTest
         Screen.FindAll("[role=status]").Select(TextOf).ShouldContain("Closed");
     }
 
+    // The decision is carried out before the bank answers. The bank may even refuse.
+    [Theory]
+    [InlineData("Capturing", "Completed", 30_000L, 0L, null, "300.00\u00a0z\u0142 taken from the account Last known hold 0.00\u00a0z\u0142 Last refusal none")]
+    [InlineData("Reversing", "Reversed", 0L, 0L, null, "0.00\u00a0z\u0142 taken from the account Last known hold 0.00\u00a0z\u0142 Last refusal none")]
+    [InlineData("Capturing", "ReconciliationRequired", 0L, null, "hold_expired", "0.00\u00a0z\u0142 taken from the account Last known hold unknown Last refusal hold_expired")]
+    public void Case_closed_isRefreshedUntilTheBankAnswers(
+        string during, string after, long captured, long? held, string? refusal, string expected)
+    {
+        var added = AddCase("Closed");
+        Rows[0]["status"] = during;
+        added["bank"] = new { held = (object?)null, captured = (object?)null, refusal = (string?)null };
+        Open(CaseAddress);
+        See("Demo Bank unknown taken from the account Last known hold unknown");
+
+        Clock.AdvanceAndSettle(TimeSpan.FromMinutes(1));
+        See("Demo Bank unknown taken from the account");
+        Rows[0]["status"] = after;
+        added["bank"] = new { held = held is { } amount ? Money(amount) : null, captured = Money(captured), refusal };
+        WaitTenSeconds();
+        See($"Demo Bank {expected}");
+
+        // Nothing can change any more.
+        Requests.Clear();
+        Clock.AdvanceAndSettle(TimeSpan.FromSeconds(30));
+        Requests.ShouldNotContain(path => path.EndsWith(CaseId, StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Rejection_needsAReason()
     {

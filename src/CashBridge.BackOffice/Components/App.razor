@@ -11,7 +11,8 @@
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 
-<body>
+@* The first live screen has the address the page was loaded with. A link clicked just before it must load the whole page. *@
+<body data-enhance-nav="false">
     <Routes @rendermode="InteractiveServer" />
     <script type="module" src="@Assets["_content/CashBridge.Ui/side-navigation.js"]"></script>
     @* Without a session there is only an error page, and the server would refuse the live connection. *@

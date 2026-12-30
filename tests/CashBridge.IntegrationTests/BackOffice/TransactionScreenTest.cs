@@ -85,6 +85,9 @@ public abstract class TransactionScreenTest : IAsyncDisposable
 
     private protected ConcurrentQueue<Step> Steps { get; } = [];
 
+    /// <summary>The only address that does not work.</summary>
+    private protected string? BrokenPath { get; set; }
+
     private protected ConcurrentQueue<string> Requests { get; } = [];
 
     private protected IRenderedComponent<Routes> Screen { get; private set; } = null!;
@@ -216,7 +219,7 @@ public abstract class TransactionScreenTest : IAsyncDisposable
                 return test.OnStep.ShouldNotBeNull()(step);
             }
 
-            if (test.IsDown)
+            if (test.IsDown || request.RequestUri.AbsolutePath == test.BrokenPath)
             {
                 throw new HttpRequestException("No connection.");
             }

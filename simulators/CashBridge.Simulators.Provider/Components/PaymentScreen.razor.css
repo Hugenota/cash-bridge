@@ -59,3 +59,7 @@ dd:last-child {
   text-align: center;
   width: 3.25rem;
 }
+
+.pin-locked:focus {
+  outline: none;
+}

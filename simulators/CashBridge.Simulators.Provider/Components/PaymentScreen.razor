@@ -20,9 +20,11 @@
 
   @if (_pinLockedUntil is { } unlocked)
   {
-    <FieldError>
-      <Phrase Text="@Texts["Pin_Locked"]"><Countdown Until="unlocked" OnFinished="() => _pinLockedUntil = null" /></Phrase>
-    </FieldError>
+    <div class="pin-locked" tabindex="-1" @ref="_locked">
+      <FieldError>
+        <Phrase Text="@Texts["Pin_Locked"]"><Countdown Until="unlocked" OnFinished="() => _pinLockedUntil = null" /></Phrase>
+      </FieldError>
+    </div>
     <div class="actions">
       <RadzenButton Text="@Texts["Payment_Decline"]" Variant="Variant.Outlined" Click="DeclineAsync" Disabled="_busy" />
     </div>
@@ -177,6 +179,8 @@ else if (_stage == PaymentStage.AwaitingConsent)
   private bool _wasClosed;
   private ResultBlock? _closed;
   private bool _focusClosed;
+  private ElementReference _locked;
+  private bool _focusLocked;
   private string _pin = string.Empty;
   private int _pinAttempt;
   private int? _pinAttemptsLeft;
@@ -216,6 +220,12 @@ else if (_stage == PaymentStage.AwaitingConsent)
     {
       _focusClosed = false;
       await _closed.FocusAsync();
+    }
+
+    if (_focusLocked && IsPinStep)
+    {
+      _focusLocked = false;
+      await _locked.FocusAsync();
     }
   }
 
@@ -278,6 +288,8 @@ else if (_stage == PaymentStage.AwaitingConsent)
     _pinAttempt++;
     _pinAttemptsLeft = outcome.PinAttemptsLeft is > 0 ? outcome.PinAttemptsLeft : null;
     _pinLockedUntil = outcome.PinLockedUntil;
+    // The field for the PIN disappears together with the focus.
+    _focusLocked = _pinLockedUntil is not null;
     if (_stage != PaymentStage.AwaitingConsent && !_left)
     {
       // The PIN step is over, so it must not stay in the history of the browser.
