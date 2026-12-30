@@ -4,6 +4,7 @@ using System.Text.Json;
 using CashBridge.Devices.Contracts;
 using CashBridge.IntegrationTests.Infrastructure;
 using CashBridge.SharedKernel;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -108,6 +109,103 @@ public sealed class WithdrawalAcceptanceTests(PostgresFixture postgres) : Transa
         await SettleAsync();
         (await StepAsync(id, "", token: bank)).Body.GetProperty("status").GetString().ShouldBe("Completed");
         BankServer.Movements.ShouldBe(["capture hold-1 50000 PLN"]);
+    }
+
+    // C-02, C-06
+    [Fact]
+    public async Task CommandAndItsResult_sentManyTimesAtOnce_payAndCaptureOnce()
+    {
+        var id = await AuthorizedAsync();
+        var command = await OnlyCommandAsync();
+
+        var claims = await Task.WhenAll(Enumerable.Range(0, 20).Select(attempt => ClaimAsync(command.CommandId, key: $"attempt-{attempt}")));
+        claims.Count(claim => claim.StatusCode == HttpStatusCode.OK).ShouldBe(1);
+        claims.Count(claim => claim.StatusCode == HttpStatusCode.Conflict).ShouldBe(19);
+
+        var reports = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => ReportAsync(command)));
+        reports.ShouldAllBe(report => report.StatusCode == HttpStatusCode.NoContent);
+        await SettleAsync();
+
+        (await StatusAsync(id)).ShouldBe("Completed");
+        BankServer.Movements.ShouldBe(["capture hold-1 50000 PLN"]);
+    }
+
+    // A-14: a suspended device starts nothing new, but the truth about the cash is always welcome.
+    [Fact]
+    public async Task DeviceSuspendedWhilePayingOut_reports_andTheWithdrawalEnds()
+    {
+        var id = await AuthorizedAsync();
+        var command = await OnlyCommandAsync();
+        (await ClaimAsync(command.CommandId)).EnsureSuccessStatusCode();
+        await AdminDoesAsync(Device, "suspend");
+
+        (await SendJsonAsync(HttpMethod.Post, "/v1/device/sessions", Session(Amount), Token, RequestKey())).Status.ShouldBe(HttpStatusCode.Forbidden);
+        (await ReportAsync(command, 30_000)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await SettleAsync();
+
+        (await StatusAsync(id)).ShouldBe("Completed");
+        BankServer.Movements.ShouldBe(["capture hold-1 30000 PLN"]);
+    }
+
+    // A-14
+    [Fact]
+    public async Task DeviceSuspendedBeforeItTookTheCommand_claims_andGetsNothing()
+    {
+        await AuthorizedAsync();
+        var command = await OnlyCommandAsync();
+        await AdminDoesAsync(Device, "suspend");
+
+        (await ClaimAsync(command.CommandId)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        BankServer.Movements.ShouldBeEmpty();
+    }
+
+    // A-15: who did it, and when by the clock of the server. The device says in its result that it was another time.
+    [Fact]
+    public async Task HistoryOfAWithdrawal_read_namesWhoDidEveryStepAndWhen()
+    {
+        var start = Api.Clock.GetUtcNow();
+        await AuthorizedAsync();
+        var command = await OnlyCommandAsync();
+        Api.Clock.Advance(TimeSpan.FromSeconds(10));
+        (await ClaimAsync(command.CommandId)).EnsureSuccessStatusCode();
+        await SettleAsync();
+        Api.Clock.Advance(TimeSpan.FromSeconds(10));
+        (await ReportAsync(command)).EnsureSuccessStatusCode();
+        await SettleAsync();
+
+        var history = await QueryAsync(context => context.Database.SqlQuery<string>(
+            $"""
+            SELECT name || ' ' || actor || ' ' || round(extract(epoch FROM occurred_at - {start})) AS "Value"
+            FROM transactions.transaction_events ORDER BY sequence
+            """).ToListAsync(CancellationToken));
+
+        history.ShouldBe(
+        [
+            $"authorized client:{TestIdentity.BankClientId} 0",
+            $"dispensing_started device:{Device} 10",
+            $"dispensed device:{Device} 20",
+            "provider_confirmed system 20",
+        ]);
+    }
+
+    // I-05
+    [Fact]
+    public async Task SameKey_usedByTwoBanks_belongsToEachOfThem()
+    {
+        var other = await TokenAsync(Caller, "other-provider", OtherSecret);
+        var key = RequestKey();
+        var first = await ClaimWithKeyAsync(BankToken);
+        first.Status.ShouldBe(HttpStatusCode.OK);
+        (await StepAsync(IdOf(first.Body), "decline")).Status.ShouldBe(HttpStatusCode.OK);
+
+        var second = await ClaimWithKeyAsync(other);
+
+        second.Status.ShouldBe(HttpStatusCode.OK, second.Body.GetRawText());
+        IdOf(second.Body).ShouldNotBe(IdOf(first.Body));
+        (await StepAsync(IdOf(second.Body), "")).Status.ShouldBe(HttpStatusCode.NotFound);
+
+        async Task<ApiAnswer> ClaimWithKeyAsync(string token) => await SendJsonAsync(
+            HttpMethod.Post, "/v1/partner/sessions/claim", new { token = (await OpenAsync(Amount)).Code, customerRef = "customer-1" }, token, key);
     }
 
     // D-14

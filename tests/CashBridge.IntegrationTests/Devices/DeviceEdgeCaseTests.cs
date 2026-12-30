@@ -1,5 +1,4 @@
 using System.Net;
-using System.Security.Cryptography;
 using System.Text;
 using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.IdentityModel.Tokens;
