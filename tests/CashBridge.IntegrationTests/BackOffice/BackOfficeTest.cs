@@ -30,7 +30,9 @@ public abstract class BackOfficeTest(PostgresFixture postgres) : IdentityTest(po
     private protected ApiGate Gate { get; private set; } = null!;
 
     /// <summary>The only session that the BackOffice remembers.</summary>
-    private protected StaffSession Session => Staff.Services.GetRequiredService<StaffSessions>().All.ShouldHaveSingleItem();
+    private protected StaffSession Session => Sessions.ShouldHaveSingleItem();
+
+    private protected IReadOnlyCollection<StaffSession> Sessions => Staff.Services.GetRequiredService<StaffSessions>().All;
 
     async ValueTask IAsyncLifetime.InitializeAsync()
     {

@@ -117,6 +117,19 @@ public sealed class SignInTests(PostgresFixture postgres) : BackOfficeTest(postg
         response.StatusCode.ShouldBe(HttpStatusCode.Redirect);
     }
 
+    // The browser ends the session of the API by itself. The tokens kept here must not wait for that.
+    [Fact]
+    public async Task SignOut_withoutTheApi_stillRemovesTheSessionAndItsTokens()
+    {
+        var page = await Employee.SignInAsync(Home, "olga", StaffPassword);
+        Employee.UnreachablePath = "/connect/logout";
+
+        var end = await Employee.SubmitAsync(page);
+
+        end.Status.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        Sessions.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task SignOut_sentByAForeignPage_isRefused()
     {

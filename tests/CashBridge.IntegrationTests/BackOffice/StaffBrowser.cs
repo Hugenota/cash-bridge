@@ -17,6 +17,9 @@ internal sealed partial class StaffBrowser(IReadOnlyDictionary<string, HttpMessa
     /// <summary>Every address that was opened, also the ones that only redirected.</summary>
     public List<Uri> Visited { get; } = [];
 
+    /// <summary>A path that a redirect does not reach, as when the other server is down.</summary>
+    public string? UnreachablePath { get; set; }
+
     /// <summary>Every "Set-Cookie" header received so far.</summary>
     public List<string> SetCookies { get; } = [];
 
@@ -95,6 +98,11 @@ internal sealed partial class StaffBrowser(IReadOnlyDictionary<string, HttpMessa
             }
 
             address = new Uri(address, response.Headers.Location!);
+            if (address.AbsolutePath == UnreachablePath)
+            {
+                return new Page(address, HttpStatusCode.ServiceUnavailable, string.Empty);
+            }
+
             (method, content) = (HttpMethod.Get, null);
         }
 

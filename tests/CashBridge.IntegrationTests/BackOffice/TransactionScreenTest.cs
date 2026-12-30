@@ -144,7 +144,7 @@ public abstract class TransactionScreenTest : IAsyncDisposable
     private protected static string TextOf(IElement element) => string.Join(' ', element.Descendants<IText>()
         .Where(text => text.ParentElement?.ClassList.Contains("rzi") != true)
         .SelectMany(text => text.Data.Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)))
-        .Replace(" .", ".", StringComparison.Ordinal);
+        .Replace(" .", ".", StringComparison.Ordinal).Replace(" ,", ",", StringComparison.Ordinal);
 
     private protected Task PressAsync(string name) => Screen.FindAll("main button")
         .First(button => button.GetAttribute("aria-label") == name || button.TextContent.Contains(name, StringComparison.Ordinal)).ClickAsync();
