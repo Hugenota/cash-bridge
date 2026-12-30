@@ -105,7 +105,7 @@ public abstract class BankScreenTest(PostgresFixture postgres) : BankTest(postgr
     {
         for (var second = 0; second < time.TotalSeconds; second++)
         {
-            Clock.Advance(TimeSpan.FromSeconds(1));
+            Clock.AdvanceAndSettle(TimeSpan.FromSeconds(1));
         }
     }
 
@@ -122,7 +122,7 @@ public abstract class BankScreenTest(PostgresFixture postgres) : BankTest(postgr
                 return;
             }
 
-            Clock.Advance(TimeSpan.FromSeconds(1));
+            Clock.AdvanceAndSettle(TimeSpan.FromSeconds(1));
             await Task.Delay(100, CancellationToken);
         }
 
