@@ -23,7 +23,7 @@ public sealed class BankPageTests(PostgresFixture postgres) : BankTest(postgres)
         var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync(CancellationToken));
 
         response.StatusCode.ShouldBe(expected);
-        Regex.Count(html, "\u015arodki s\u0105 symulowane").ShouldBe(1);
+        Regex.Count(html, "Funds are simulated").ShouldBe(1);
         response.Headers.GetValues("Content-Security-Policy").Single().ShouldContain("script-src 'self' 'nonce-");
     }
 
@@ -41,6 +41,7 @@ public sealed class BankPageTests(PostgresFixture postgres) : BankTest(postgres)
     {
         await using var bank = Bank.WithWebHostBuilder(host => host.UseEnvironment("Production"));
         using var client = bank.CreateClient();
+        // The language of the browser changes nothing.
         client.DefaultRequestHeaders.Add("Accept-Language", "pl");
 
         return await client.GetAsync(new Uri(path, UriKind.Relative), CancellationToken);

@@ -1,4 +1,4 @@
 namespace CashBridge.Simulators.Device;
 
-/// <summary>Marks the resource files with texts of the ATM: AtmTexts.resx and its translations.</summary>
+/// <summary>Marks the resource file with texts of the ATM: AtmTexts.resx.</summary>
 internal sealed class AtmTexts;

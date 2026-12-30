@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
-    <!-- UiTexts.resx is English. Other languages are satellite files, for example UiTexts.pl.resx. -->
     <NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>
 

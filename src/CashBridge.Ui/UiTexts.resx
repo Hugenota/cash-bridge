@@ -27,8 +27,8 @@
   <data name="DarkTheme" xml:space="preserve">
     <value>Dark theme</value>
   </data>
-  <data name="Language" xml:space="preserve">
-    <value>Language</value>
+  <data name="LightTheme" xml:space="preserve">
+    <value>Light theme</value>
   </data>
   <data name="MainNavigation" xml:space="preserve">
     <value>Main</value>

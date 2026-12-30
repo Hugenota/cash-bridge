@@ -8,16 +8,10 @@ namespace CashBridge.ComponentTests;
 public sealed class StatusBadgeTests : UiTestContext
 {
     [Theory]
-    [InlineData("en", TransactionStatus.Completed, "Completed")]
-    [InlineData("pl", TransactionStatus.Completed, "Zako\u0144czona")]
-    [InlineData("en", TransactionStatus.DispenseUnknown, "Dispense result unknown")]
-    [InlineData("pl", TransactionStatus.DispenseUnknown, "Nieznany wynik wyp\u0142aty")]
-    public void Status_displayed_isTranslated(string language, TransactionStatus status, string expected)
-    {
-        UseLanguage(language);
-
+    [InlineData(TransactionStatus.Completed, "Completed")]
+    [InlineData(TransactionStatus.DispenseUnknown, "Dispense result unknown")]
+    public void Status_displayed_hasReadableName(TransactionStatus status, string expected) =>
         Badge(status).QuerySelector(".status-text")!.TextContent.ShouldBe(expected);
-    }
 
     // A missing report is not a failure, so it must never look like one.
     [Theory]

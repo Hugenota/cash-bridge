@@ -1,12 +1,6 @@
-extern alias DeviceSimulator;
-
-using System.Collections;
-using System.Globalization;
 using System.Net;
-using System.Resources;
 using System.Text.RegularExpressions;
 using CashBridge.IntegrationTests.Infrastructure;
-using DeviceSimulator::CashBridge.Simulators.Device;
 
 namespace CashBridge.IntegrationTests.DeviceSimulator;
 
@@ -24,7 +18,7 @@ public sealed class AtmPageTests(PostgresFixture postgres) : AtmTest(postgres)
         var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync(CancellationToken));
 
         response.StatusCode.ShouldBe(expected);
-        Regex.Count(html, "\u015arodki s\u0105 symulowane").ShouldBe(1);
+        Regex.Count(html, "Funds are simulated").ShouldBe(1);
         response.Headers.GetValues("Content-Security-Policy").Single().ShouldContain("script-src 'self' 'nonce-");
     }
 
@@ -80,18 +74,10 @@ public sealed class AtmPageTests(PostgresFixture postgres) : AtmTest(postgres)
         (await response.Content.ReadAsStringAsync(CancellationToken)).ShouldBeEmpty();
     }
 
-    [Fact]
-    public void Languages_compared_haveTheSameTexts() =>
-        KeysOf("pl").ShouldBe(KeysOf(string.Empty), ignoreOrder: true);
-
-    private static List<string> KeysOf(string language) =>
-        [.. new ResourceManager(typeof(AtmTexts))
-            .GetResourceSet(CultureInfo.GetCultureInfo(language), createIfNotExists: true, tryParents: false)!
-            .Cast<DictionaryEntry>().Select(entry => (string)entry.Key)];
-
     private async Task<HttpResponseMessage> GetAsync(string path)
     {
         using var client = CreateBrowser();
+        // The language of the browser changes nothing.
         client.DefaultRequestHeaders.Add("Accept-Language", "pl");
 
         return await client.GetAsync(new Uri(path, UriKind.Relative), CancellationToken);

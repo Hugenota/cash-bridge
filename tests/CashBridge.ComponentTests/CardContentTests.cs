@@ -25,15 +25,9 @@ public sealed class CardContentTests : UiTestContext
     public void Tile_withoutNumber_showsDash() =>
         Tile(null, selected: false).Find(".tile-value").TextContent.ShouldBe("\u2013");
 
-    [Theory]
-    [InlineData("en", "12,345")]
-    [InlineData("pl", "12\u00a0345")]
-    public void Tile_withLargeNumber_groupsDigitsOfTheLanguage(string language, string expected)
-    {
-        UseLanguage(language);
-
-        Tile(12_345, selected: false).Find(".tile-value").TextContent.ShouldBe(expected);
-    }
+    [Fact]
+    public void Tile_withLargeNumber_groupsDigits() =>
+        Tile(12_345, selected: false).Find(".tile-value").TextContent.ShouldBe("12,345");
 
     [Fact]
     public async Task Tile_clicked_reportsIt()

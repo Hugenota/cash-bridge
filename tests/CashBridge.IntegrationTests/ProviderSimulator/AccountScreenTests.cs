@@ -1,11 +1,7 @@
 extern alias ProviderSimulator;
 
-using System.Collections;
-using System.Globalization;
-using System.Resources;
 using Bunit;
 using CashBridge.IntegrationTests.Infrastructure;
-using ProviderSimulator::CashBridge.Simulators.Provider;
 using ProviderSimulator::CashBridge.Simulators.Provider.Customers;
 
 namespace CashBridge.IntegrationTests.ProviderSimulator;
@@ -63,18 +59,17 @@ public sealed class AccountScreenTests(PostgresFixture postgres) : BankScreenTes
     }
 
     [Theory]
-    [InlineData("en", "Europe/Warsaw", "today, 13:00", "yesterday, 13:00", "30 Dec 2025, 13:00")]
-    [InlineData("pl", "Europe/Warsaw", "dzi\u015b, 13:00", "wczoraj, 13:00", "30 gru 2025, 13:00")]
-    [InlineData("en", null, "today, 12:00 UTC", "yesterday, 12:00 UTC", "30 Dec 2025, 12:00 UTC")]
-    [InlineData("en", "Not/AZone", "today, 12:00 UTC", "yesterday, 12:00 UTC", "30 Dec 2025, 12:00 UTC")]
-    [InlineData("en", "Pacific/Kiritimati", "today, 2:00", "yesterday, 2:00", "31 Dec, 2:00")]
+    [InlineData("Europe/Warsaw", "today, 13:00", "yesterday, 13:00", "30 Dec 2025, 13:00")]
+    [InlineData(null, "today, 12:00 UTC", "yesterday, 12:00 UTC", "30 Dec 2025, 12:00 UTC")]
+    [InlineData("Not/AZone", "today, 12:00 UTC", "yesterday, 12:00 UTC", "30 Dec 2025, 12:00 UTC")]
+    [InlineData("Pacific/Kiritimati", "today, 2:00", "yesterday, 2:00", "31 Dec, 2:00")]
     public async Task History_shown_usesTheClockOfTheCustomer(
-        string language, string? zone, string today, string yesterday, string older)
+        string? zone, string today, string yesterday, string older)
     {
         TimeZone = zone;
         await AddPaymentsAsync(TimeSpan.Zero, TimeSpan.FromDays(1), TimeSpan.FromDays(2));
 
-        Open($"/withdrawals?account={Account}", language);
+        Open($"/withdrawals?account={Account}");
 
         See(today);
         See(yesterday);
@@ -96,14 +91,6 @@ public sealed class AccountScreenTests(PostgresFixture postgres) : BankScreenTes
         Screen.Find("header a.back-link").GetAttribute("href").ShouldBe($"/?account={Account}");
     }
 
-    [Fact]
-    public void Languages_compared_haveTheSameTexts()
-    {
-        var texts = new ResourceManager(typeof(BankTexts));
-
-        KeysOf(texts, "pl").ShouldBe(KeysOf(texts, string.Empty), ignoreOrder: true);
-    }
-
     private async Task PayAsync()
     {
         var payment = (await Payments.ScanAsync(Account, Qr, CancellationToken)).Payment!;
@@ -121,8 +108,4 @@ public sealed class AccountScreenTests(PostgresFixture postgres) : BankScreenTes
 
         await db.SaveChangesAsync(CancellationToken);
     }
-
-    private static List<string> KeysOf(ResourceManager texts, string language) =>
-        [.. texts.GetResourceSet(CultureInfo.GetCultureInfo(language), createIfNotExists: true, tryParents: false)!
-            .Cast<DictionaryEntry>().Select(entry => (string)entry.Key)];
 }

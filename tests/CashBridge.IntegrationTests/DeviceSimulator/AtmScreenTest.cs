@@ -39,9 +39,9 @@ public abstract class AtmScreenTest(PostgresFixture postgres) : AtmTest(postgres
     }
 
     /// <summary>The device has to run already.</summary>
-    private protected void Open(string language = "en")
+    private protected void Open()
     {
-        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
         _browser.Services.AddSingleton<TimeProvider>(DeviceClock);
         _browser.Services.AddCashBridgeUi();
         _browser.Services.AddSingleton(Atm);
@@ -56,10 +56,10 @@ public abstract class AtmScreenTest(PostgresFixture postgres) : AtmTest(postgres
         Page = _browser.Render<Routes>();
     }
 
-    private protected async Task OpenRegisteredAsync(string language = "en")
+    private protected async Task OpenRegisteredAsync()
     {
         await StartAsync(withCode: true);
-        Open(language);
+        Open();
     }
 
     private protected void SeeHeading(string text) => Page.WaitForAssertion(() => TextOf("h1").ShouldBe(text));

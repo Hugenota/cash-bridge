@@ -17,21 +17,18 @@ public sealed partial class BackOfficeScreenTests : IAsyncDisposable
     [InlineData("/component-preview", HttpStatusCode.OK)]
     [InlineData("/no-such-page", HttpStatusCode.NotFound)]
     [InlineData("/Error", HttpStatusCode.OK)]
-    [InlineData("/language?culture=xx", HttpStatusCode.BadRequest)]
     public async Task Screen_opened_statesOnceThatFundsAreSimulated(string path, HttpStatusCode expected)
     {
-        var (status, html) = await OpenAsync(path, "pl");
+        var (status, html) = await OpenAsync(path);
 
         status.ShouldBe(expected);
-        Regex.Count(html, "\u015arodki s\u0105 symulowane").ShouldBe(1);
+        Regex.Count(html, "Funds are simulated").ShouldBe(1);
     }
 
-    [Theory]
-    [InlineData("en")]
-    [InlineData("pl")]
-    public async Task ComponentPreview_opened_showsEveryStatusOfBothDiagrams(string language)
+    [Fact]
+    public async Task ComponentPreview_opened_showsEveryStatusOfBothDiagrams()
     {
-        var (_, html) = await OpenAsync("/component-preview", language);
+        var (_, html) = await OpenAsync("/component-preview");
 
         // 13 states of a withdrawal, 11 of a deposit, 6 events of the sample timeline and 5 rows of the table. 18 states are different.
         var badges = Badge().Matches(html).Select(match => match.Groups[1].Value.Trim()).ToList();
@@ -41,11 +38,10 @@ public sealed partial class BackOfficeScreenTests : IAsyncDisposable
 
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
-    private async Task<(HttpStatusCode Status, string Html)> OpenAsync(string path, string language)
+    private async Task<(HttpStatusCode Status, string Html)> OpenAsync(string path)
     {
         await using var factory = _factory.WithWebHostBuilder(host => host.UseEnvironment("Production"));
         using var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add("Accept-Language", language);
         using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
 
         return (response.StatusCode, WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
