@@ -150,6 +150,8 @@ internal static class IdentityServices
                 .RequireScope(AccessScopes.Admin).RequireClaim(Claims.Role, Enum.GetNames<StaffRole>()))
             .AddPolicy(AccessPolicies.AdminManage, policy => policy
                 .RequireScope(AccessScopes.Admin).RequireClaim(Claims.Role, nameof(StaffRole.Admin)))
+            .AddPolicy(AccessPolicies.AdminDecide, policy => policy
+                .RequireScope(AccessScopes.Admin).RequireClaim(Claims.Role, nameof(StaffRole.Operations)))
             .SetDefaultPolicy(Closed)
             .SetFallbackPolicy(Closed);
 

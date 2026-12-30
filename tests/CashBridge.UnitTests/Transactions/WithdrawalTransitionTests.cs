@@ -31,6 +31,10 @@ public sealed class WithdrawalTransitionTests
         ["dispensed euro"] = w => w.ReportDispense(new Money(50_000, Currency.EUR), "device", Now),
         ["result contradicted"] = w => Contradict(w),
         ["time passed"] = w => w.PassDeadline(Now, Times),
+        ["decided dispensed"] = w => Decide(w, WithdrawalDecisionKind.CashDispensed),
+        ["decided nothing"] = w => Decide(w, WithdrawalDecisionKind.NothingDispensed),
+        ["settled outside"] = w => Decide(w, WithdrawalDecisionKind.SettledOutside),
+        ["notes taken back"] = w => w.ReportDispense(Amount, "device", Now, Amount),
         ["provider confirmed"] = w => w.ConfirmProviderOperation(Now),
         ["provider rejected"] = w => w.RejectProviderOperation("hold_expired", Now),
     };
@@ -50,6 +54,7 @@ public sealed class WithdrawalTransitionTests
         [Completed] = ["authorize", "command claimed", "dispensed all", "provider confirmed"],
         [Reversed] = ["authorize", "command claimed", "dispensed nothing", "provider confirmed"],
         [ReconciliationRequired] = ["authorize", "command claimed", "dispensed too much"],
+        [SettledManually] = ["authorize", "command claimed", "dispensed too much", "settled outside"],
     };
 
     private static readonly Dictionary<(WithdrawalStatus From, string Step), WithdrawalStatus> Allowed = new()
@@ -76,6 +81,13 @@ public sealed class WithdrawalTransitionTests
         [(Dispensing, "dispensed negative")] = ReconciliationRequired,
         [(Dispensing, "dispensed euro")] = ReconciliationRequired,
         [(Dispensing, "result contradicted")] = ReconciliationRequired,
+        [(Authorized, "result contradicted")] = ReconciliationRequired,
+        [(Authorized, "notes taken back")] = ReconciliationRequired,
+        [(Dispensing, "notes taken back")] = ReconciliationRequired,
+        [(DispenseUnknown, "notes taken back")] = ReconciliationRequired,
+        [(ReconciliationRequired, "decided dispensed")] = Capturing,
+        [(ReconciliationRequired, "decided nothing")] = Reversing,
+        [(ReconciliationRequired, "settled outside")] = SettledManually,
         [(AwaitingAuthorization, "time passed")] = Expired,
         [(Dispensing, "time passed")] = DispenseUnknown,
         [(DispenseUnknown, "time passed")] = ReconciliationRequired,
@@ -150,6 +162,28 @@ public sealed class WithdrawalTransitionTests
         withdrawal.History[^1].Name.ShouldBe("contradictory_result");
 
         return withdrawal.Status == from ? new Error("invalid_transition", "Only evidence.") : Result.Success;
+    }
+
+    /// <summary>Outside the table, settling elsewhere is only noted in the history.</summary>
+    private static Result Decide(WithdrawalTransaction withdrawal, WithdrawalDecisionKind kind)
+    {
+        var from = withdrawal.Status;
+        var decision = new WithdrawalDecision(
+            Guid.NewGuid(),
+            withdrawal.Id,
+            withdrawal.HistoryLength,
+            kind,
+            kind is WithdrawalDecisionKind.CashDispensed ? new Money(30_000, Currency.PLN) : null,
+            "staff");
+        if (withdrawal.CanDecide(decision) is { IsSuccess: false } refusal)
+        {
+            return refusal;
+        }
+
+        withdrawal.Decide(decision, Now);
+        withdrawal.SettledSequence.ShouldBe(withdrawal.HistoryLength);
+
+        return withdrawal.Status == from ? new Error("invalid_transition", "Only a note.") : Result.Success;
     }
 
     private static List<WithdrawalEvent> Transitions(WithdrawalTransaction withdrawal) =>
