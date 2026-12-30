@@ -187,7 +187,7 @@ public sealed class AdminTransactionsTests(PostgresFixture postgres) : Transacti
     [Fact]
     public async Task Amounts_sorted_neverMixCurrencies()
     {
-        var euro = await SeedAsync(amount: new Money(90_000, Currency.EUR));
+        var euro = await SeedAsync(amount: new Money(15_000, Currency.EUR));
         var small = await SeedAsync(amount: new Money(10_000, Currency.PLN));
         var big = await SeedAsync(amount: new Money(20_000, Currency.PLN));
 
