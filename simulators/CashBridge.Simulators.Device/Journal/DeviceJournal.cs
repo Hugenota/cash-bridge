@@ -129,12 +129,14 @@ internal sealed class DeviceJournal : IDisposable
         }
     }
 
-    /// <summary>The newest entries first, starting below <paramref name="before"/>.</summary>
+    /// <summary>
+    /// The newest entries first, starting below <paramref name="before"/>. Nothing from the place where the journal is broken.
+    /// </summary>
     public IReadOnlyList<JournalEntry> List(long? before, int count)
     {
         lock (_lock)
         {
-            using var command = Command("SELECT bytes FROM entries WHERE sequence < $1 ORDER BY sequence DESC LIMIT $2", before ?? long.MaxValue, count);
+            using var command = Command("SELECT bytes FROM entries WHERE sequence < $1 ORDER BY sequence DESC LIMIT $2", Math.Min(before ?? long.MaxValue, BrokenAt ?? long.MaxValue), count);
             using var reader = command.ExecuteReader();
             var entries = new List<JournalEntry>();
             while (reader.Read())
@@ -176,6 +178,18 @@ internal sealed class DeviceJournal : IDisposable
 
     private static JournalEntry Read(byte[] bytes) => JsonSerializer.Deserialize<JournalEntry>(bytes, JournalEntry.Json)!;
 
+    private static JournalEntry? TryRead(byte[] bytes)
+    {
+        try
+        {
+            return Read(bytes);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     private static byte[] End(long sequence, byte[] lastBytes) => Encoding.ASCII.GetBytes($"last entry: {sequence} {Hash(lastBytes)}");
@@ -193,8 +207,10 @@ internal sealed class DeviceJournal : IDisposable
     private void SignEnd(int row, DeviceIdentity identity, long sequence, byte[] lastBytes) =>
         Execute("INSERT INTO head VALUES ($1, $2, $3, $4)", row, sequence, Sign(identity, End(sequence, lastBytes)), identity.KeyId);
 
+    /// <summary>Counts on the entries only when all of them are right, so what somebody else wrote is never carried out.</summary>
     private void VerifyAndReplay(DeviceIdentity? identity)
     {
+        var entries = new List<JournalEntry>();
         using (var command = Command("SELECT sequence, bytes, signature, key_id FROM entries ORDER BY sequence"))
         using (var reader = command.ExecuteReader())
         {
@@ -203,7 +219,7 @@ internal sealed class DeviceJournal : IDisposable
                 var bytes = reader.GetFieldValue<byte[]>(1);
                 if (reader.GetInt64(0) != _last + 1
                     || !IsSigned(bytes, reader.GetFieldValue<byte[]>(2), reader.GetString(3))
-                    || Read(bytes) is not { } entry
+                    || TryRead(bytes) is not { } entry
                     || entry.Sequence != _last + 1
                     || entry.PreviousHash != Hash(_lastBytes))
                 {
@@ -212,17 +228,27 @@ internal sealed class DeviceJournal : IDisposable
                     return;
                 }
 
-                (_last, _lastBytes, State) = (entry.Sequence, bytes, State.After(entry));
+                entries.Add(entry);
+                (_last, _lastBytes) = (entry.Sequence, bytes);
             }
         }
 
-        BrokenAt = IsEndSigned(identity) ? null : _last + 1;
+        if (!IsEndSigned(identity))
+        {
+            BrokenAt = _last + 1;
+
+            return;
+        }
+
+        var state = entries.Aggregate(State, (sum, entry) => sum.After(entry));
         using var answers = Command("SELECT sequence FROM answers");
         using var answered = answers.ExecuteReader();
         while (answered.Read())
         {
-            State = State.AfterAnswer(answered.GetInt64(0));
+            state = state.AfterAnswer(answered.GetInt64(0));
         }
+
+        State = state;
     }
 
     /// <summary>
@@ -251,7 +277,14 @@ internal sealed class DeviceJournal : IDisposable
         }
 
         using var key = ECDsa.Create();
-        key.ImportSubjectPublicKeyInfo(publicKey, out _);
+        try
+        {
+            key.ImportSubjectPublicKeyInfo(publicKey, out _);
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
 
         return key.VerifyData(bytes, signature, HashAlgorithmName.SHA256);
     }
