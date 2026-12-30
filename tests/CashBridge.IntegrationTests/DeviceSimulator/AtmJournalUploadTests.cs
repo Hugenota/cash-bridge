@@ -69,14 +69,7 @@ public sealed class AtmJournalUploadTests(PostgresFixture postgres) : AtmTest(po
     {
         await StartAsync(withCode: true);
         await StopAsync();
-        await using (var connection = new SqliteConnection($"Data Source={JournalFile};Pooling=False"))
-        {
-            await connection.OpenAsync(CancellationToken);
-            await using var command = connection.CreateCommand();
-            command.CommandText = "UPDATE entries SET signature = randomblob(64)";
-            await command.ExecuteNonQueryAsync(CancellationToken);
-        }
-
+        await ChangeJournalByHandAsync();
         await StartAsync();
         await StepAsync();
         await RestartAsync();
@@ -157,12 +150,24 @@ public sealed class AtmJournalUploadTests(PostgresFixture postgres) : AtmTest(po
     }
 
     /// <summary>The way back for a device whose journal is broken: an empty directory and a new code.</summary>
-    [Fact]
-    public async Task DeviceWithEmptyDirectory_registeredAgain_works()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeviceWithEmptyDirectory_registeredAgain_works(bool wasBroken)
     {
         await StartAsync(withCode: true);
         await WithdrawAsync();
         await StopAsync();
+        if (wasBroken)
+        {
+            PassTime(TimeSpan.FromSeconds(1));
+            await ChangeJournalByHandAsync();
+            await StartAsync();
+            await StepAsync();
+            (await ReadAsync("SELECT state FROM devices.devices")).ShouldContain("Suspended");
+            await StopAsync();
+        }
+
         foreach (var file in Directory.GetFiles(DataDirectory))
         {
             File.Delete(file);
@@ -175,7 +180,8 @@ public sealed class AtmJournalUploadTests(PostgresFixture postgres) : AtmTest(po
 
         View.Screen.ShouldBe(AtmScreen.ChooseAmount);
         (await StoredAsync()).Count.ShouldBe(5);
-        (await BreaksAsync()).ShouldBe(["5 replaced"]);
+        (await BreaksAsync()).ShouldBe([wasBroken ? "1 reported_by_device" : "5 replaced"]);
+        (await ReadAsync("SELECT state FROM devices.devices")).ShouldNotContain("Suspended");
     }
 
     [Fact]
@@ -206,6 +212,15 @@ public sealed class AtmJournalUploadTests(PostgresFixture postgres) : AtmTest(po
         await AuthorizeAsync();
         await StepAsync();
         View.Screen.ShouldBe(AtmScreen.Dispensed);
+    }
+
+    private async Task ChangeJournalByHandAsync()
+    {
+        await using var connection = new SqliteConnection($"Data Source={JournalFile};Pooling=False");
+        await connection.OpenAsync(CancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE entries SET signature = randomblob(64)";
+        await command.ExecuteNonQueryAsync(CancellationToken);
     }
 
     private async Task WithdrawAsync()

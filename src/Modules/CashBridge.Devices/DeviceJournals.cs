@@ -12,7 +12,7 @@ internal sealed partial class DeviceJournals(
     /// <summary>
     /// Takes entries until the first one that does not fit. A result among them counts exactly like one that was reported
     /// on its own, so it also settles a withdrawal whose report never came. <paramref name="brokenFrom"/> is set when the
-    /// device itself does not trust its journal any more.
+    /// device itself does not trust its journal any more. A device whose journal is broken gets no more work: it is suspended.
     /// </summary>
     public async Task<JournalAnswer> ReceiveAsync(
         DeviceId device, IReadOnlyList<SignedBytes> entries, long? brokenFrom, CancellationToken cancellationToken)
@@ -64,10 +64,16 @@ internal sealed partial class DeviceJournals(
             {
                 LogBroken(device.Value, position, journal.BreakReason!);
             }
-
-            await context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
         }
+
+        // An empty request only asks for the position, as a device does that has just been registered again.
+        if (journal.BrokenFrom is not null && (entries.Count > 0 || brokenFrom is not null))
+        {
+            await SuspendAsync(device, cancellationToken);
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return new JournalAnswer(
             journal.LastSequence, journal.BrokenFrom is null ? null : JournalErrors.Broken, journal.BrokenFrom, journal.BreakReason);
@@ -100,9 +106,21 @@ internal sealed partial class DeviceJournals(
             entry.Sequence, entry.Type, result?.Dispensed, entry.ReceivedAt, result?.RetractedMinorUnits is null ? null : result.Retracted);
     }
 
+    /// <summary>The device can still report and send its journal. Only a person can let it work again.</summary>
+    private async Task SuspendAsync(DeviceId id, CancellationToken cancellationToken)
+    {
+        var device = await context.Devices.SingleAsync(d => d.Id == id, cancellationToken);
+        if (device.State == DeviceState.Active)
+        {
+            device.Apply(DeviceChange.Suspend);
+            context.Add(new DeviceAction(clock.GetUtcNow(), id, DeviceAction.ByServer, DeviceChange.Suspend.Action));
+            LogSuspended(id.Value);
+        }
+    }
+
     /// <summary>
-    /// Whether a device that was registered again begins from the first number with other content. With the same key it would
-    /// be a journal that somebody has replaced.
+    /// Whether a device that was registered again begins from the first number with other content. Otherwise it would be a
+    /// journal that somebody has replaced. A new key alone proves nothing, because the device can replace it without anybody.
     /// </summary>
     private async Task<bool> IsNewStartAsync(DeviceJournal journal, DeviceKey key, SignedBytes first, CancellationToken cancellationToken)
     {
@@ -114,12 +132,21 @@ internal sealed partial class DeviceJournals(
             return false;
         }
 
-        return await FindEntryAsync(journal, 1, cancellationToken) is not { } known || !known.Entry.AsSpan().SequenceEqual(first.Entry);
+        if (await FindEntryAsync(journal, 1, cancellationToken) is { } known && known.Entry.AsSpan().SequenceEqual(first.Entry))
+        {
+            return false;
+        }
+
+        var end = journal.BrokenAt
+            ?? await context.Keys.Where(k => k.Id == journal.KeyId).Select(k => k.EndedAt).SingleAsync(cancellationToken);
+
+        return end is { } since && await context.IsRegisteredSinceAsync(journal.DeviceId, since, cancellationToken);
     }
 
     /// <summary>
-    /// Stops at the first entry that breaks the journal. Returns an error only when the batch starts too far: then the server
-    /// has lost entries that the device still has, which is no fault of the device.
+    /// Stops at the first entry that breaks the journal. Returns an error, and nothing is stored, when the journal is fine but
+    /// the batch is not: it starts too far, because the server has lost entries that the device still has, or it was on its way
+    /// while the device replaced its key.
     /// </summary>
     private async Task<Error?> AddAsync(
         DeviceJournal journal, DeviceKey key, IReadOnlyList<SignedBytes> entries, CancellationToken cancellationToken)
@@ -147,6 +174,11 @@ internal sealed partial class DeviceJournals(
             reason ??= at > journal.LastSequence
                 ? await AddNewAsync(journal, key, header!, entry, signature, cancellationToken)
                 : (await FindEntryAsync(journal, at, cancellationToken))!.Entry.AsSpan().SequenceEqual(entry) ? null : JournalBreakReasons.Conflict;
+            if (reason == JournalBreakReasons.SignatureInvalid && await IsSignedBeforeAsync(journal.DeviceId, entry, signature, cancellationToken))
+            {
+                return JournalErrors.KeyReplaced;
+            }
+
             if (reason is not null)
             {
                 journal.Break(at, reason, clock.GetUtcNow());
@@ -159,6 +191,10 @@ internal sealed partial class DeviceJournals(
 
         return null;
     }
+
+    private async Task<bool> IsSignedBeforeAsync(DeviceId device, byte[] entry, byte[] signature, CancellationToken cancellationToken) =>
+        (await context.Keys.AsNoTracking().Where(k => k.DeviceId == device && k.EndedAt != null).ToListAsync(cancellationToken))
+        .Exists(key => key.Verifies(entry, signature));
 
     /// <summary>Returns the reason why the entry breaks the journal, or null.</summary>
     private async Task<string?> AddNewAsync(
@@ -204,6 +240,9 @@ internal sealed partial class DeviceJournals(
     [LoggerMessage(LogLevel.Error, "The journal of device {DeviceId} cannot be trusted from entry {Sequence}: {Reason}")]
     private partial void LogBroken(Guid deviceId, long sequence, string reason);
 
+    [LoggerMessage(LogLevel.Error, "Device {DeviceId} is suspended until an administrator registers it again")]
+    private partial void LogSuspended(Guid deviceId);
+
     [LoggerMessage(LogLevel.Warning, "Entry {Sequence} of device {DeviceId} has a result that does not fit command {CommandId}")]
     private partial void LogResultNotAccepted(Guid deviceId, long sequence, Guid commandId);
 }
@@ -217,6 +256,7 @@ internal static class JournalErrors
 {
     public static readonly Error Broken = new("journal_broken", "The journal cannot be trusted from the given entry. Put the device out of service.");
     public static readonly Error Gap = new("journal_gap", "Entries between the last known one and the first sent one are missing. Send them first.");
+    public static readonly Error KeyReplaced = new("journal_key_replaced", "An entry is signed with a previous key. Sign it with the current one and send it again.");
     public static readonly Error NoKey = new("invalid_transition", "The device has no key any more.");
     public static readonly Error Invalid = new("journal_request_invalid", "Send at most 100 entries, each with a signature, in base64.");
 }
