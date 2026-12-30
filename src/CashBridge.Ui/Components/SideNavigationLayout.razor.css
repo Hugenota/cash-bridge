@@ -77,6 +77,19 @@
   font-weight: 600;
 }
 
+.side-navigation ::deep .side-navigation-count {
+  background: var(--rz-warning-lighter);
+  border-radius: 1rem;
+  box-sizing: border-box;
+  color: var(--rz-on-warning-lighter);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  margin-inline-start: auto;
+  min-width: 1.5rem;
+  padding: 0.125rem 0.4375rem;
+  text-align: center;
+}
+
 .side-navigation ::deep .rzi {
   font-size: 1.25rem;
 }

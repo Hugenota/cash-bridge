@@ -32,8 +32,7 @@ public static class StatusGroups
             TransactionStatus.AwaitingAuthorization, TransactionStatus.Authorized, TransactionStatus.Dispensing,
             TransactionStatus.Capturing, TransactionStatus.Reversing,
         ],
-        // SettledManually joins them when the API begins to know it. Until then the API refuses the name.
-        StatusGroup.Completed => [TransactionStatus.Completed],
+        StatusGroup.Completed => [TransactionStatus.Completed, TransactionStatus.SettledManually],
         StatusGroup.NoPayout =>
             [TransactionStatus.Declined, TransactionStatus.Cancelled, TransactionStatus.Expired, TransactionStatus.Reversed],
         _ => [],

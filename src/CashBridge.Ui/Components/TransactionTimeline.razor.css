@@ -2,6 +2,12 @@ b {
   font-weight: 600;
 }
 
+bdi {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 .timeline-detail {
   color: var(--rz-text-secondary-color);
 }

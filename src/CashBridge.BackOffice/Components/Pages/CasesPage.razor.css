@@ -1,0 +1,104 @@
+.page-heading {
+  margin-bottom: 1.5rem;
+}
+
+.page-heading h1 {
+  margin-bottom: 0.25rem;
+}
+
+.page-heading p {
+  color: var(--rz-text-secondary-color);
+  margin: 0;
+}
+
+.kinds {
+  background: var(--cb-neutral-lighter);
+  border-radius: 0.625rem;
+  display: inline-flex;
+  gap: 0.25rem;
+  margin: 1rem;
+  padding: 0.25rem;
+}
+
+.kinds a {
+  align-items: center;
+  border-radius: 0.4375rem;
+  color: var(--rz-text-secondary-color);
+  display: flex;
+  font-weight: 500;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  text-decoration: none;
+}
+
+.kinds a[aria-current] {
+  background: var(--rz-base-background-color);
+  box-shadow: var(--cb-shadow);
+  color: var(--rz-text-color);
+}
+
+.stale {
+  padding: 0 1rem 1rem;
+}
+
+.loading {
+  border-top: 1px solid var(--cb-border);
+  color: var(--rz-text-secondary-color);
+  margin: 0;
+  padding: 1.75rem 1rem;
+}
+
+.cases ::deep .transaction-table {
+  border-top: 1px solid var(--cb-border);
+}
+
+.pager {
+  align-items: center;
+  border-top: 1px solid var(--cb-border);
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+}
+
+.pager span {
+  color: var(--rz-text-secondary-color);
+  flex: 1;
+}
+
+.pager ::deep .rz-button:disabled {
+  box-shadow: none;
+}
+
+/* The list of cases has the reason in place of the address, and it comes before the state. */
+@media (width < 80rem) {
+  .cases ::deep .transaction-table .rz-data-row {
+    align-items: center;
+    grid-template: "number amount" "place place" "status time" / minmax(0, 1fr) auto;
+  }
+
+  .cases ::deep .transaction-table .cell-place span {
+    color: inherit;
+  }
+
+  .cases ::deep .transaction-table .cell-time span {
+    color: var(--rz-text-secondary-color);
+    grid-area: time;
+    text-align: end;
+  }
+
+  /* Inside of the cell above, so it is not another cell of the row. */
+  .cases ::deep .transaction-table .cell-time .day span {
+    display: none;
+  }
+}
+
+@media (width < 40rem) {
+  .kinds {
+    display: flex;
+  }
+
+  .kinds a {
+    flex: 1;
+  }
+}

@@ -49,6 +49,8 @@ public sealed record TransactionDetails : TransactionItem
 
 public sealed record HistoryEntry
 {
+    public int Sequence { get; init; }
+
     public required string Name { get; init; }
 
     [JsonConverter(typeof(JsonStringEnumConverter<TransactionStatus>))]
@@ -60,6 +62,12 @@ public sealed record HistoryEntry
     public required DateTimeOffset OccurredAt { get; init; }
 
     public Money? Amount { get; init; }
+
+    /// <summary>What the ATM took back. Null when the entry does not say so.</summary>
+    public Money? Retracted { get; init; }
+
+    /// <summary>The entry in the journal of the ATM that says the same.</summary>
+    public long? JournalSequence { get; init; }
 
     public string? Reason { get; init; }
 }

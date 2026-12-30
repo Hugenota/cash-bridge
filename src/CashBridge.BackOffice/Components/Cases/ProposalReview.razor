@@ -1,0 +1,125 @@
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+@* What was proposed, and what the person who looks at it can do about it. *@
+<dl>
+  <div><dt>@Texts["Proposal_Decision"]</dt><dd><b>@Texts.Decision(Proposal.Decision, Proposal.Dispensed)</b></dd></div>
+  <div><dt>@Texts["Proposal_By"]</dt><dd>@Proposal.AuthorName<small><Moment Time="Proposal.CreatedAt" OnlyTimeToday="true" /></small></dd></div>
+  @if (Case.Status == CaseStatus.Closed && Proposal.EndedByName is { } person && Proposal.EndedAt is { } endedAt)
+  {
+    <div><dt>@Texts["Proposal_ApprovedBy"]</dt><dd>@person<small><Moment Time="endedAt" OnlyTimeToday="true" /></small></dd></div>
+  }
+</dl>
+<h3>@Texts["Proposal_Justification"]</h3>
+<p class="text"><bdi>@Proposal.Justification</bdi></p>
+@if (Case.Status != CaseStatus.Closed)
+{
+  <Notice Icon="info" Tone="ResultTone.Info">@Texts.Effect(Proposal.Decision, Proposal.Dispensed, Case.Amount)</Notice>
+}
+
+@if (Case.Status == CaseStatus.Proposed && IsOwn)
+{
+  <Notice Icon="group" Tone="ResultTone.Closed">@Texts["Proposal_Own"]</Notice>
+  <RadzenButton Text="@Texts["Proposal_Withdraw"]" Variant="Variant.Outlined" Disabled="IsSending" Click="OnTakeBack" class="wide" />
+}
+else if (Case.Status == CaseStatus.Proposed && CanDecide && _isRejecting)
+{
+  <form @onsubmit="RejectAsync" novalidate>
+    <label for="reason">@Texts["Reject_Reason"]</label>
+    <textarea id="reason" class="rz-textarea" rows="3" maxlength="@DecisionDraft.MaxTextLength" @bind="_reason" @bind:event="oninput" @ref="_reasonField" aria-invalid="@(HasError ? "true" : null)" aria-describedby="@(HasError ? "reason-error" : null)"></textarea>
+    @if (HasError)
+    {
+      <FieldError Id="reason-error">@Texts["Form_TextError", DecisionDraft.MinTextLength, DecisionDraft.MaxTextLength]</FieldError>
+    }
+    <div class="buttons">
+      <RadzenButton Text="@Texts["Reject_Cancel"]" Variant="Variant.Outlined" Disabled="IsSending" Click="StopRejecting" />
+      <RadzenButton ButtonType="ButtonType.Submit" Text="@Texts["Reject_Send"]" Disabled="IsSending" />
+    </div>
+  </form>
+}
+else if (Case.Status == CaseStatus.Proposed && CanDecide)
+{
+  <p class="consequence">@Texts["Approve_Final"]</p>
+  <div class="buttons">
+    <RadzenButton Text="@Texts["Reject"]" Variant="Variant.Outlined" Disabled="IsSending" Click="StartRejecting" @ref="_reject" />
+    <RadzenButton Text="@ApproveText" Disabled="IsSending" Click="OnApprove" />
+  </div>
+}
+
+@code {
+  private ElementReference _reasonField;
+  private RadzenButton? _reject;
+  private Guid _shownId;
+  private string? _reason;
+  private bool _isRejecting;
+  private bool _showErrors;
+  private bool _needsFocus;
+
+  [Parameter, EditorRequired]
+  public CaseDetails Case { get; set; } = default!;
+
+  [Parameter, EditorRequired]
+  public Proposal Proposal { get; set; } = default!;
+
+  /// <summary>The person has made this proposal, so they cannot judge it.</summary>
+  [Parameter, EditorRequired]
+  public bool IsOwn { get; set; }
+
+  [Parameter, EditorRequired]
+  public bool CanDecide { get; set; }
+
+  [Parameter]
+  public bool IsSending { get; set; }
+
+  [Parameter, EditorRequired]
+  public EventCallback OnTakeBack { get; set; }
+
+  [Parameter, EditorRequired]
+  public EventCallback OnApprove { get; set; }
+
+  /// <summary>Gets the reason.</summary>
+  [Parameter, EditorRequired]
+  public EventCallback<string> OnReject { get; set; }
+
+  private bool HasError => _showErrors && !DecisionDraft.IsExplained(_reason);
+
+  private string ApproveText => Proposal.Decision switch
+  {
+    DecisionKind.CashDispensed => Texts["Approve_Take", TransactionEvents.Format(Proposal.Dispensed ?? Case.Amount)],
+    DecisionKind.NothingDispensed => Texts["Approve_Release", TransactionEvents.Format(Case.Amount)],
+    _ => Texts["Approve_Settlement"],
+  };
+
+  protected override void OnParametersSet()
+  {
+    if (_shownId != Proposal.Id)
+    {
+      (_shownId, _reason, _isRejecting, _showErrors) = (Proposal.Id, null, false, false);
+    }
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (_needsFocus)
+    {
+      _needsFocus = false;
+      await (_isRejecting ? _reasonField : _reject?.Element ?? default).FocusAsync();
+    }
+  }
+
+  private void StopRejecting() => (_isRejecting, _needsFocus) = (false, true);
+
+  private void StartRejecting() => (_isRejecting, _showErrors, _needsFocus) = (true, false, true);
+
+  private async Task RejectAsync()
+  {
+    _showErrors = true;
+    if (DecisionDraft.IsExplained(_reason))
+    {
+      await OnReject.InvokeAsync(_reason);
+    }
+    else
+    {
+      await _reasonField.FocusAsync();
+    }
+  }
+}

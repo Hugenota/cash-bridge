@@ -1,6 +1,10 @@
 <NavLink class="side-navigation-item" href="@Href" Match="@(Exact ? NavLinkMatch.All : NavLinkMatch.Prefix)">
   <RadzenIcon Icon="@Icon" aria-hidden="true" />
   @Text
+  @if (Count > 0)
+  {
+    <span class="side-navigation-count">@Count</span>
+  }
 </NavLink>
 
 @code {
@@ -12,6 +16,10 @@
 
   [Parameter, EditorRequired]
   public string Text { get; set; } = string.Empty;
+
+  /// <summary>How many things wait there. Not shown when there are none, or when nobody knows.</summary>
+  [Parameter]
+  public int? Count { get; set; }
 
   /// <summary>Set it for the start page, because every other address begins with its address.</summary>
   [Parameter]

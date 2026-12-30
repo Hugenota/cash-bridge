@@ -6,16 +6,20 @@
 }
 else
 {
-  <RadzenTimeline LinePosition="LinePosition.Start">
+  <RadzenTimeline LinePosition="LinePosition.Start" AlignItems="AlignItems.Start">
     <Items>
       @foreach (var entry in Entries)
       {
-        var appearance = StatusAppearance.Of(entry.Status);
+        var appearance = StatusAppearance.Of(entry.Tone);
         <RadzenTimelineItem Current="ReferenceEquals(entry, Entries[0])" PointSize="PointSize.Small" PointVariant="Variant.Flat" PointShadow="0" PointStyle="appearance.Point" PointClass="@appearance.PointClass">
           <b>@entry.Title</b>
           <div class="timeline-detail">
             <Moment Time="entry.OccurredAt" OnlyTimeToday="true" />@(entry.Detail is null ? null : $" \u00b7 {entry.Detail}")
           </div>
+          @if (entry.Quote is not null)
+          {
+            <bdi class="timeline-detail">@entry.Quote</bdi>
+          }
         </RadzenTimelineItem>
       }
     </Items>
