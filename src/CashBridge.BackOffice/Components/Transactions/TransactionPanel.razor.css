@@ -32,6 +32,13 @@ h3 {
   margin-top: 1rem;
 }
 
+.open-case {
+  color: inherit;
+  display: block;
+  font-weight: 600;
+  padding: 0.25rem 0;
+}
+
 dl {
   margin: 0;
 }

@@ -1,7 +1,6 @@
 using CashBridge.BackOffice.Platform;
 using CashBridge.BackOffice.Transactions;
 using CashBridge.Ui;
-using CashBridge.Ui.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
@@ -23,6 +22,7 @@ public sealed partial class TransactionPanel
     private IReadOnlyList<TransactionTimelineEntry> _history = [];
     private DateTimeOffset _loadedAt;
     private DateTimeOffset? _staleSince;
+    private Guid? _caseId;
     private bool _isMissing;
     private bool _hasFailed;
     private bool _isCopied;
@@ -58,7 +58,7 @@ public sealed partial class TransactionPanel
         }
 
         _shownId = Id;
-        (_details, _staleSince, _isMissing, _hasFailed, _isCopied, _needsFocus) = (null, null, false, false, false, true);
+        (_details, _caseId, _staleSince, _isMissing, _hasFailed, _isCopied, _needsFocus) = (null, null, null, false, false, false, true);
         if (_isLive)
         {
             await LoadAsync();
@@ -92,8 +92,9 @@ public sealed partial class TransactionPanel
         {
             var now = Clock.GetUtcNow();
             var details = await Api.FindTransactionAsync(Id, cancellationToken);
+            var caseId = details?.Status == TransactionStatus.ReconciliationRequired ? await FindCaseAsync(cancellationToken) : null;
             cancellationToken.ThrowIfCancellationRequested();
-            (_details, _isMissing, _hasFailed, _loadedAt, _staleSince) = (details, details is null, false, now, null);
+            (_details, _caseId, _isMissing, _hasFailed, _loadedAt, _staleSince) = (details, caseId, details is null, false, now, null);
             DescribeHistory();
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
@@ -111,31 +112,26 @@ public sealed partial class TransactionPanel
         StateHasChanged();
     }
 
+    /// <summary>The API does not look for a case by its transaction. The link is an extra, so a long queue may leave it out.</summary>
+    private async Task<Guid?> FindCaseAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await Api.GetCasesAsync(closed: false, page: 1, pageSize: 100, cancellationToken))
+                .Items.FirstOrDefault(found => found.TransactionId == Id)?.Id;
+        }
+        catch (AdminApiException)
+        {
+            return _caseId;
+        }
+    }
+
     private void DescribeHistory() => _history = _details is null ? [] :
     [
-        .. _details.History.Reverse().Select(entry => new TransactionTimelineEntry(entry.To, entry.OccurredAt, NameOf(entry), DetailOf(entry))),
+        .. _details.History.Reverse().Select(entry => new TransactionTimelineEntry(entry.To, entry.OccurredAt, TransactionEvents.NameOf(entry, Texts), TransactionEvents.DetailOf(entry, Texts, Names))),
         // The history begins with the first change, so the start comes from the transaction. The application of the bank starts it.
         new(TransactionStatus.AwaitingAuthorization, _details.CreatedAt, Texts["Event_started"], Names?.ParticipantName(_details.ProviderId)),
     ];
-
-    private string NameOf(HistoryEntry entry) =>
-        Texts[$"Event_{entry.Name}"] is { ResourceNotFound: false } text ? text : entry.Name;
-
-    private string DetailOf(HistoryEntry entry)
-    {
-        var detail = entry.Actor.Split(':', 2) switch
-        {
-            ["system"] => Texts["Actor_System"],
-            ["device", _] => Texts["Actor_Atm"],
-            ["staff", _] => Texts["Actor_Staff"],
-            ["client", var client] => Names?.ClientName(client) ?? client,
-            _ => entry.Actor,
-        };
-
-        return detail
-            + (entry.Reason is null ? null : $": {entry.Reason}")
-            + (entry.Amount is null ? null : $" \u00b7 {Format(entry.Amount)}");
-    }
 
     private static IEnumerable<(string Name, string Icon, MoneyPlace Place)> Places(TransactionDetails details)
     {
@@ -150,7 +146,7 @@ public sealed partial class TransactionPanel
         yield return ("Money_Taken", "account_balance", trail.Taken);
     }
 
-    private static string Format(Money amount) => MoneyDisplay.Format(amount.MinorUnits, amount.Currency);
+    private static string Format(Money amount) => TransactionEvents.Format(amount);
 
     private async Task CopyAsync()
     {

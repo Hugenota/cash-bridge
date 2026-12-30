@@ -1,6 +1,6 @@
 @* A short state that is not one of a transaction. For those see StatusBadge. *@
 <RadzenBadge BadgeStyle="Appearance.Badge" Variant="Variant.Flat" Shade="Shade.Lighter" IsPill="true" class="@Appearance.BadgeClass">
-  <RadzenIcon Icon="@Appearance.Icon" aria-hidden="true" />
+  <RadzenIcon Icon="@(Icon ?? Appearance.Icon)" aria-hidden="true" />
   <span class="status-text">@Text</span>
 </RadzenBadge>
 
@@ -10,6 +10,10 @@
 
   [Parameter, EditorRequired]
   public string Text { get; set; } = string.Empty;
+
+  /// <summary>Replaces the usual icon of the tone.</summary>
+  [Parameter]
+  public string? Icon { get; set; }
 
   private StatusAppearance Appearance => StatusAppearance.Of(Tone);
 }

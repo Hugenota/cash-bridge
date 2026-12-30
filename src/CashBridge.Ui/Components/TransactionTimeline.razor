@@ -10,7 +10,7 @@ else
     <Items>
       @foreach (var entry in Entries)
       {
-        var appearance = StatusAppearance.Of(entry.Status);
+        var appearance = StatusAppearance.Of(entry.Tone);
         <RadzenTimelineItem Current="ReferenceEquals(entry, Entries[0])" PointSize="PointSize.Small" PointVariant="Variant.Flat" PointShadow="0" PointStyle="appearance.Point" PointClass="@appearance.PointClass">
           <b>@entry.Title</b>
           <div class="timeline-detail">

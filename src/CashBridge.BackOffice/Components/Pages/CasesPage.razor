@@ -1,0 +1,83 @@
+@page "/cases"
+@implements IDisposable
+@inject AdminApi Api
+@inject OpenCases Cases
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+<PageTitle>@Texts["Cases_Title"] · CashBridge BackOffice</PageTitle>
+
+<div class="page-heading">
+  <h1>@Texts["Cases_Title"]</h1>
+  <p>@Texts["Cases_Text"]</p>
+</div>
+
+<div class="cases">
+  <RadzenCard class="card-flush" aria-busy="@(_isLoading ? "true" : "false")">
+    <nav class="kinds" aria-label="@Texts["Cases_Kinds"]">
+      <a href="/cases" aria-current="@(IsClosed ? null : "page")">@(Cases.Count is { } count ? $"{Texts["Cases_Open"]} ({count})" : Texts["Cases_Open"])</a>
+      <a href="/cases?closed=true" aria-current="@(IsClosed ? "page" : null)">@Texts["Cases_Closed"]</a>
+    </nav>
+    @if (_staleSince is { } time)
+    {
+      <div class="stale"><Notice Icon="cloud_off" Role="status"><Phrase Text="@Texts["Stale"]"><Moment Time="time" /></Phrase></Notice></div>
+    }
+    @if (_hasFailed)
+    {
+      <EmptyState Icon="cloud_off" Tone="ResultTone.Attention" Heading="@Texts["Cases_NotLoaded"]" Text="@Texts["NotLoaded_Text"]">
+        <RadzenButton Text="@Texts["TryAgain"]" Click="() => LoadAsync()" />
+      </EmptyState>
+    }
+    else if (_page is null)
+    {
+      <p class="loading">@Texts["Cases_Loading"]</p>
+    }
+    else if (_page.Items.Count == 0)
+    {
+      <EmptyState Icon="task_alt" Tone="@(IsClosed ? ResultTone.Closed : ResultTone.Success)" Heading="@Texts[IsClosed ? "Cases_NoneClosed" : "Cases_NoneOpen"]" Text="@Texts[IsClosed ? "Cases_NoneClosedText" : "Cases_NoneOpenText"]" />
+    }
+    else
+    {
+      <RadzenDataGrid TItem="CaseItem" Data="_page.Items" Count="_page.Total" LoadData="_ => { }" SelectionMode="DataGridSelectionMode.Single" RowSelect="row => Navigation.NavigateTo(AddressOf(row))" AllowAlternatingRows="false" class="transaction-table">
+        <Columns>
+          <RadzenDataGridColumn Title="@Texts["Column_Transaction"]" CssClass="cell-number" Width="10rem">
+            <Template Context="row"><a href="@AddressOf(row)" @onclick:stopPropagation="true">@TransactionNumbers.Shorten(row.TransactionId)</a></Template>
+          </RadzenDataGridColumn>
+          <RadzenDataGridColumn Title="@Texts["Column_Reason"]" CssClass="cell-place" WhiteSpace="WhiteSpace.Wrap">
+            <Template Context="row"><span>@Texts.Reason(row.Reason)</span></Template>
+          </RadzenDataGridColumn>
+          <RadzenDataGridColumn Title="@Texts["Column_Status"]" CssClass="cell-status" Width="13rem">
+            <Template Context="row"><CaseBadge Status="row.Status" /></Template>
+          </RadzenDataGridColumn>
+          <RadzenDataGridColumn Title="@Texts["Column_Amount"]" CssClass="cell-amount" TextAlign="TextAlign.Right" Width="9rem">
+            <Template Context="row"><strong><MoneyDisplay MinorUnits="row.Amount.MinorUnits" Currency="@row.Amount.Currency" /></strong></Template>
+          </RadzenDataGridColumn>
+          <RadzenDataGridColumn Title="@Texts[IsClosed ? "Column_Closed" : "Column_Waiting"]" CssClass="cell-time" WhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Width="@(IsClosed ? "14rem" : "9rem")">
+            <Template Context="row">
+              <span>
+                @if (row.ClosedAt is { } closedAt)
+                {
+                  <Moment Time="closedAt" />
+                }
+                else
+                {
+                  @Texts.Duration(Clock.GetUtcNow() - row.OpenedAt)
+                }
+              </span>
+            </Template>
+          </RadzenDataGridColumn>
+        </Columns>
+      </RadzenDataGrid>
+      @if (_page.Total > PageSize)
+      {
+        <nav class="pager" aria-label="@Texts["Pager"]">
+          <span>@Texts["Pager_Range", ((Number - 1) * PageSize) + 1, ((Number - 1) * PageSize) + _page.Items.Count, _page.Total]</span>
+          <RadzenButton Icon="chevron_left" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" Disabled="Number == 1" Click="() => GoTo(Number - 1)" aria-label="@Texts["Pager_Previous"]" />
+          <RadzenButton Icon="chevron_right" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" Disabled="Number >= LastPage" Click="() => GoTo(Number + 1)" aria-label="@Texts["Pager_Next"]" />
+        </nav>
+      }
+    }
+  </RadzenCard>
+</div>
+<Ticker Period="TimeSpan.FromSeconds(10)" OnTick="RefreshAsync" />

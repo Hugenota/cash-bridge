@@ -3,6 +3,7 @@
 @inject IStringLocalizer<BackOfficeTexts> Texts
 @inject SessionWatch Watch
 @inject AdminApi Api
+@inject OpenCases Cases
 @inject NavigationManager Navigation
 
 <SideNavigationLayout Title="CashBridge" Subtitle="BackOffice">
@@ -10,6 +11,7 @@
     <AuthorizeView>
       <h2>@Texts["Navigation_Operations"]</h2>
       <SideNavigationItem Href="/transactions" Icon="receipt_long" Text="@Texts["Transactions_Title"]" />
+      <SideNavigationItem Href="/cases" Icon="fact_check" Text="@Texts["Cases_Short"]" Count="Cases.Count" />
     </AuthorizeView>
   </Navigation>
   <Account>
@@ -30,13 +32,41 @@
 </SideNavigationLayout>
 
 <AuthorizeView>
-  <Ticker Period="TimeSpan.FromMinutes(1)" OnTick="() => Api.CheckSessionAsync(CancellationToken.None)" />
+  <Ticker Period="TimeSpan.FromMinutes(1)" OnTick="CheckAsync" />
 </AuthorizeView>
 
 @code {
-  protected override void OnInitialized() => Watch.Changed += OnSessionChanged;
+  [CascadingParameter]
+  private Task<AuthenticationState>? User { get; set; }
 
-  public void Dispose() => Watch.Changed -= OnSessionChanged;
+  protected override void OnInitialized()
+  {
+    Watch.Changed += OnSessionChanged;
+    Cases.Changed += OnCountChanged;
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    // The error pages are also for people who have not signed in.
+    if (firstRender && User is not null && (await User).User.Identity?.IsAuthenticated == true)
+    {
+      await Cases.RefreshAsync(CancellationToken.None);
+    }
+  }
+
+  public void Dispose()
+  {
+    Watch.Changed -= OnSessionChanged;
+    Cases.Changed -= OnCountChanged;
+  }
+
+  private async Task CheckAsync()
+  {
+    await Api.CheckSessionAsync(CancellationToken.None);
+    await Cases.RefreshAsync(CancellationToken.None);
+  }
+
+  private void OnCountChanged() => _ = InvokeAsync(StateHasChanged);
 
   private void OnSessionChanged() => _ = InvokeAsync(() =>
   {

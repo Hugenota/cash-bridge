@@ -1,0 +1,10 @@
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+<ToneBadge Tone="Appearance.Tone" Icon="@Appearance.Icon" Text="@Texts[$"CaseStatus_{Status}"]" />
+
+@code {
+  [Parameter, EditorRequired]
+  public CaseStatus Status { get; set; }
+
+  private (ResultTone Tone, string? Icon) Appearance => CaseTexts.Appearance(Status);
+}
