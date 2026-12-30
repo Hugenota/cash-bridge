@@ -1,0 +1,399 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using CashBridge.Devices.Contracts;
+using CashBridge.IntegrationTests.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace CashBridge.IntegrationTests.Devices;
+
+/// <summary>The server believes a journal only up to the first entry that does not fit.</summary>
+public sealed class JournalTests(PostgresFixture postgres) : CommandTest(postgres)
+{
+    private static readonly string EmptyHash = Convert.ToHexStringLower(SHA256.HashData([]));
+
+    [Fact]
+    public async Task Journal_sentInParts_isStoredAsSigned()
+    {
+        var entries = Chain(5);
+
+        (await PositionAsync(await SendAsync(entries[..2]))).ShouldBe(2);
+        (await PositionAsync(await SendAsync([]))).ShouldBe(2);
+        (await PositionAsync(await SendAsync(entries[2..]))).ShouldBe(5);
+
+        (await StoredAsync()).ShouldBe(entries.Select(Convert.ToBase64String));
+        (await BreaksAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Part_repeatedOrOverlapping_changesNothing()
+    {
+        var entries = Chain(4);
+        (await SendAsync(entries[..3])).Dispose();
+
+        (await PositionAsync(await SendAsync(entries[..2]))).ShouldBe(3);
+        (await PositionAsync(await SendAsync(entries[1..]))).ShouldBe(4);
+
+        (await StoredAsync()).Count.ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task Part_sentManyTimesAtOnce_isStoredOnce()
+    {
+        var order = await ClaimedOrderAsync();
+        var entries = Chain(3, Entry(order));
+
+        var statuses = await Task.WhenAll(Enumerable.Range(0, 10).Select(async _ =>
+        {
+            using var response = await SendAsync(entries);
+
+            return response.StatusCode;
+        }));
+
+        statuses.ShouldAllBe(status => status == HttpStatusCode.OK);
+        (await StoredAsync()).Count.ShouldBe(4);
+        (await EventsAsync(order)).ShouldBe(["devices.dispense_claimed", "devices.dispense_reported 50000"]);
+    }
+
+    /// <summary>For the reconciliation: the report was lost, but the journal still tells what happened.</summary>
+    [Fact]
+    public async Task Result_onlyInTheJournal_countsAsReported()
+    {
+        var order = await ClaimedOrderAsync();
+        (await SendAsync(Chain(2, Entry(order, 20_000)))).EnsureSuccessStatusCode().Dispose();
+
+        (await EventsAsync(order)).ShouldBe(["devices.dispense_claimed", "devices.dispense_reported 20000"]);
+        (await ProofsAsync(order)).ShouldBe([(20_000, true)]);
+        (await PayloadAsync("devices.dispense_reported")).GetProperty("journalSequence").GetInt64().ShouldBe(3);
+
+        using var late = await ReportAsync(order, 20_000);
+        late.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await EventsAsync(order)).Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Result_differentFromTheReport_isContradiction()
+    {
+        var order = await ClaimedOrderAsync();
+        (await ReportAsync(order)).Dispose();
+
+        (await SendAsync(Chain(0, Entry(order, 0)))).EnsureSuccessStatusCode().Dispose();
+
+        (await EventsAsync(order)).Last().ShouldBe("devices.dispense_contradicted 0");
+        (await ProofsAsync(order)).ShouldBe([(50_000, true), (0, false)]);
+    }
+
+    [Fact]
+    public async Task Result_ofUnknownCommand_isKeptWithoutBreakingTheJournal()
+    {
+        var order = NewOrder();
+
+        (await PositionAsync(await SendAsync(Chain(1, Entry(order))))).ShouldBe(2);
+
+        (await EventsAsync(order)).ShouldBeEmpty();
+    }
+
+    /// <summary>A device could otherwise settle the withdrawals of all the others.</summary>
+    [Fact]
+    public async Task Result_ofAnotherDevice_isKeptWithoutCounting()
+    {
+        var order = await ClaimedOrderAsync();
+        using var otherKey = NewKey();
+        var other = await RegisteredDeviceAsync(otherKey);
+        var entries = Chain(1, Entry(order, 0)).Select(entry => (entry, otherKey.SignData(entry, HashAlgorithmName.SHA256))).ToList();
+
+        (await PositionAsync(await SendSignedAsync(entries, token: await DeviceTokenAsync(other, otherKey)))).ShouldBe(2);
+
+        (await EventsAsync(order)).ShouldBe(["devices.dispense_claimed"]);
+        (await FindAsync(order.CommandId))!.Entries.ShouldBeEmpty();
+        (await BreaksAsync()).ShouldBeEmpty();
+        (await ReadAsync("SELECT coalesce(command_id::text, 'none') FROM devices.journal_entries")).ShouldAllBe(command => command == "none");
+    }
+
+    [Theory]
+    [InlineData("signature", 3, "signature_invalid")]
+    [InlineData("foreign key", 3, "signature_invalid")]
+    [InlineData("not JSON", 3, "entry_invalid")]
+    [InlineData("gap", 3, "sequence_gap")]
+    [InlineData("swap", 3, "sequence_gap")]
+    [InlineData("chain", 3, "chain_broken")]
+    [InlineData("result", 3, "entry_invalid")]
+    public async Task EntryThatDoesNotFit_sent_breaksTheJournalFromItsNumber(string how, long from, string reason)
+    {
+        using var foreign = NewKey();
+        var entries = Chain(5);
+        var signed = entries.Select(entry => (Entry: entry, Signature: Sign(entry))).ToList();
+        var other = JsonNode.Parse(entries[2])!.AsObject();
+        switch (how)
+        {
+            case "signature": signed[2] = (signed[2].Entry, signed[1].Signature); break;
+            case "foreign key": signed[2] = (signed[2].Entry, foreign.SignData(signed[2].Entry, HashAlgorithmName.SHA256)); break;
+            case "not JSON": signed[2] = Signed(Encoding.UTF8.GetBytes("no")); break;
+            case "gap": signed.RemoveAt(2); break;
+            case "swap": (signed[2], signed[3]) = (signed[3], signed[2]); break;
+            case "chain": other["previousHash"] = EmptyHash; signed[2] = Signed(Bytes(other)); break;
+            case "result": other["type"] = "DispenseResult"; signed[2] = Signed(Bytes(other)); break;
+        }
+
+        using var response = await SendSignedAsync(signed);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var problem = await JsonAsync(response);
+        problem.GetProperty("code").GetString().ShouldBe("journal_broken");
+        problem.GetProperty("brokenFrom").GetInt64().ShouldBe(from);
+        problem.GetProperty("reason").GetString().ShouldBe(reason);
+        problem.GetProperty("lastSequence").GetInt64().ShouldBe(from - 1);
+        (await StoredAsync()).Count.ShouldBe(2);
+        (await BreaksAsync()).ShouldBe([$"{from} {reason}"]);
+
+        // It stays broken, also for the right entries, and nobody is told twice.
+        await ShouldBeRefusedAsync(await SendAsync(entries[2..]), HttpStatusCode.Conflict, "journal_broken");
+        (await BreaksAsync()).Count.ShouldBe(1);
+    }
+
+    /// <summary>An old copy was put back, and the device has gone on from there.</summary>
+    [Fact]
+    public async Task KnownNumber_withOtherContent_breaksTheJournal()
+    {
+        (await SendAsync(Chain(4))).Dispose();
+        var restored = Chain(4);
+        restored[3] = Bytes(Header(4, restored[2], "CassettesLoaded"));
+
+        await ShouldBeRefusedAsync(await SendAsync(restored[2..]), HttpStatusCode.Conflict, "journal_broken");
+
+        (await BreaksAsync()).ShouldBe(["4 conflict"]);
+    }
+
+    /// <summary>The database of the server may be restored from a backup. Then the device simply sends more.</summary>
+    [Fact]
+    public async Task PartThatStartsTooFar_sent_isRefusedWithoutBreaking()
+    {
+        var entries = Chain(4);
+        (await SendAsync(entries[..1])).Dispose();
+
+        using (var response = await SendAsync(entries[2..]))
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+            var problem = await JsonAsync(response);
+            problem.GetProperty("code").GetString().ShouldBe("journal_gap");
+            problem.GetProperty("lastSequence").GetInt64().ShouldBe(1);
+        }
+
+        (await PositionAsync(await SendAsync(entries[1..]))).ShouldBe(4);
+        (await BreaksAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DeviceWithoutTrustInItsJournal_saysIt()
+    {
+        (await SendAsync(Chain(3))).Dispose();
+
+        await ShouldBeRefusedAsync(await SendAsync([], brokenFrom: 2), HttpStatusCode.Conflict, "journal_broken");
+
+        (await BreaksAsync()).ShouldBe(["2 reported_by_device"]);
+    }
+
+    [Fact]
+    public async Task KeyReplaced_journalGoesOn()
+    {
+        var order = await OrderAsync();
+        var entries = Chain(4);
+        (await SendAsync(entries[..2])).Dispose();
+        using var newKey = NewKey();
+        (await ReplaceKeyAsync(Key, newKey, Token)).EnsureSuccessStatusCode().Dispose();
+        var token = await DeviceTokenAsync(Device, newKey);
+
+        var rest = entries[1..].Select(entry => (entry, newKey.SignData(entry, HashAlgorithmName.SHA256))).ToList();
+        (await PositionAsync(await SendSignedAsync(rest, token: token))).ShouldBe(4);
+
+        (await BreaksAsync()).ShouldBeEmpty();
+        (await FindAsync(order.CommandId))!.IsIntact.ShouldBeTrue();
+    }
+
+    /// <summary>The data of the device is gone, so an administrator has registered it again.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeviceRegisteredAgain_mayStartNewJournal(bool wasBroken)
+    {
+        var order = await OrderAsync();
+        (await SendAsync(Chain(3), brokenFrom: wasBroken ? 2 : null)).Dispose();
+        using var newKey = NewKey();
+        (await ReplaceKeyAsync(Key, newKey, Token)).EnsureSuccessStatusCode().Dispose();
+        var token = await DeviceTokenAsync(Device, newKey);
+
+        var fresh = Bytes(Header(1, [], "CassettesLoaded"));
+        using var response = await SendSignedAsync([(fresh, newKey.SignData(fresh, HashAlgorithmName.SHA256))], token: token);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await PositionAsync(response)).ShouldBe(1);
+        (await StoredAsync()).Count.ShouldBe(4);
+        (await BreaksAsync()).ShouldBe([wasBroken ? "2 reported_by_device" : "4 replaced"]);
+        (await FindAsync(order.CommandId))!.IsIntact.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task NewJournal_withTheOldKey_isConflict()
+    {
+        (await SendAsync(Chain(3))).Dispose();
+
+        await ShouldBeRefusedAsync(await SendAsync([Bytes(Header(1, [], "CassettesLoaded"))]), HttpStatusCode.Conflict, "journal_broken");
+
+        (await BreaksAsync()).ShouldBe(["1 conflict"]);
+    }
+
+    [Fact]
+    public async Task Journal_ofSuspendedDevice_isAccepted()
+    {
+        await AdminDoesAsync(Device, "suspend");
+
+        (await PositionAsync(await SendAsync(Chain(1)))).ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData("{\"entries\":[{\"entry\":\"?\",\"signature\":\"\"}]}", "journal_request_invalid")]
+    [InlineData("{\"entries\":[null]}", "journal_request_invalid")]
+    [InlineData("{\"entries\":null}", null)]
+    [InlineData("{}", null)]
+    [InlineData("{\"entries\":[],\"brokenFrom\":0}", "journal_request_invalid")]
+    public async Task UnusableRequest_isRefusedWithoutBreaking(string body, string? code)
+    {
+        using var response = await SendAsync(HttpMethod.Post, "/v1/device/journal", JsonNode.Parse(body), Token);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        if (code is not null)
+        {
+            (await JsonAsync(response)).GetProperty("code").GetString().ShouldBe(code);
+        }
+
+        (await BreaksAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task MoreThanHundredEntries_areRefused()
+    {
+        var entries = Chain(101);
+
+        await ShouldBeRefusedAsync(await SendAsync(entries), HttpStatusCode.BadRequest, "journal_request_invalid");
+        (await PositionAsync(await SendAsync(entries[..100]))).ShouldBe(100);
+    }
+
+    [Fact]
+    public async Task Command_asked_showsItsEntries()
+    {
+        var order = await ClaimedOrderAsync();
+        var other = NewOrder();
+        (await SendAsync(Chain(0, Step(order, "ClaimAttempt"), Step(other, "ClaimAttempt"), Step(order, "DispenseIntent"), Entry(order, 20_000)))).Dispose();
+
+        var journal = (await FindAsync(order.CommandId))!;
+
+        journal.IsIntact.ShouldBeTrue();
+        journal.Entries.Select(entry => (entry.Sequence, entry.Type, entry.Dispensed?.MinorUnits)).ShouldBe(
+            [(1, "ClaimAttempt", null), (3, "DispenseIntent", null), (4, "DispenseResult", 20_000)]);
+        (await FindAsync(Guid.CreateVersion7())).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("UPDATE devices.journal_entries SET type = 'x'")]
+    [InlineData("DELETE FROM devices.journal_entries")]
+    [InlineData("TRUNCATE devices.journal_entries")]
+    public async Task StoredEntry_changedInTheDatabase_isProtected(string sql)
+    {
+        (await SendAsync(Chain(1))).Dispose();
+        await using var connection = await Postgres.OpenConnectionAsync(CancellationToken);
+#pragma warning disable CA2100 // The text comes from the test data above.
+        await using var command = new NpgsqlCommand(sql, connection);
+#pragma warning restore CA2100
+
+        (await Should.ThrowAsync<PostgresException>(() => command.ExecuteNonQueryAsync(CancellationToken))).MessageText.ShouldContain("append-only");
+    }
+
+    private static JsonObject Header(long sequence, byte[] previous, string type) => new()
+    {
+        ["sequence"] = sequence,
+        ["occurredAt"] = "2026-01-01T12:00:05Z",
+        ["previousHash"] = Convert.ToHexStringLower(SHA256.HashData(previous)),
+        ["type"] = type,
+    };
+
+    private static JsonObject Step(DispenseOrder order, string type)
+    {
+        var entry = Entry(order);
+        entry["type"] = type;
+
+        return entry;
+    }
+
+    private static byte[] Bytes(JsonObject entry) => JsonSerializer.SerializeToUtf8Bytes(entry);
+
+    /// <summary>A right journal: some entries without meaning, then the given ones.</summary>
+    private List<byte[]> Chain(int count, params JsonObject[] last)
+    {
+        var chain = new List<byte[]>();
+        foreach (var entry in Enumerable.Range(0, count).Select(_ => Header(0, [], "Test")).Concat(last))
+        {
+            entry["sequence"] = chain.Count + 1;
+            entry["previousHash"] = Convert.ToHexStringLower(SHA256.HashData(chain.LastOrDefault() ?? []));
+            entry["deviceId"] ??= Device;
+            chain.Add(Bytes(entry));
+        }
+
+        return chain;
+    }
+
+    private byte[] Sign(byte[] entry) => Key.SignData(entry, HashAlgorithmName.SHA256);
+
+    private (byte[] Entry, byte[] Signature) Signed(byte[] entry) => (entry, Sign(entry));
+
+    private Task<HttpResponseMessage> SendAsync(IEnumerable<byte[]> entries, long? brokenFrom = null) =>
+        SendSignedAsync([.. entries.Select(Signed)], brokenFrom);
+
+    private Task<HttpResponseMessage> SendSignedAsync(List<(byte[] Entry, byte[] Signature)> entries, long? brokenFrom = null, string? token = null) =>
+        SendAsync(
+            HttpMethod.Post,
+            "/v1/device/journal",
+            new { entries = entries.Select(entry => new { entry = entry.Entry, signature = entry.Signature }), brokenFrom },
+            token ?? Token);
+
+    private static async Task<long> PositionAsync(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(CancellationToken));
+
+        return (await JsonAsync(response)).GetProperty("lastSequence").GetInt64();
+    }
+
+    private async Task<CommandJournal?> FindAsync(Guid command)
+    {
+        await using var scope = Server.Services.CreateAsyncScope();
+
+        return await scope.ServiceProvider.GetRequiredService<IDeviceJournals>().FindAsync(command, CancellationToken);
+    }
+
+    private Task<List<string>> StoredAsync() =>
+        ReadAsync("SELECT encode(e.entry, 'base64') FROM devices.journal_entries e JOIN devices.device_journals j ON j.id = e.journal_id ORDER BY j.started_at, e.sequence");
+
+    private Task<List<string>> BreaksAsync() => ReadAsync(
+        "SELECT (payload ->> 'fromSequence') || ' ' || (payload ->> 'reason') FROM devices.outbox_messages WHERE event_name = 'devices.journal_broken' ORDER BY id");
+
+    private async Task<JsonElement> PayloadAsync(string name) =>
+        JsonDocument.Parse((await ReadAsync($"SELECT payload::text FROM devices.outbox_messages WHERE event_name = '{name}'")).Single()).RootElement;
+
+    private async Task<List<string>> ReadAsync(string sql)
+    {
+        await using var connection = await Postgres.OpenConnectionAsync(CancellationToken);
+#pragma warning disable CA2100 // Every text is a constant of this class.
+        await using var command = new NpgsqlCommand(sql, connection);
+#pragma warning restore CA2100
+        await using var reader = await command.ExecuteReaderAsync(CancellationToken);
+        var rows = new List<string>();
+        while (await reader.ReadAsync(CancellationToken))
+        {
+            rows.Add(reader.GetString(0).Replace("\n", "", StringComparison.Ordinal));
+        }
+
+        return rows;
+    }
+}
