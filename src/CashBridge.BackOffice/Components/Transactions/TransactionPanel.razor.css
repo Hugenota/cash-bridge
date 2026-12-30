@@ -78,6 +78,11 @@ dd {
   font-weight: 600;
 }
 
+.money-trail .amount {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .money-trail ::deep .rzi {
   font-size: 1.25rem;
 }

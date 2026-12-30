@@ -112,6 +112,9 @@ public sealed class CaseEvidenceTests : CaseScreenTest
 
         See(expected);
         See("Taken from the account 0.00\u00a0z\u0142");
+        // An amount stays on one line on a narrow screen. A text may wrap.
+        var states = Screen.FindAll(".money-trail dd");
+        states.Where(state => state.ClassList.Contains("amount")).ShouldBe(states.Where(state => state.TextContent.Contains("z\u0142", StringComparison.Ordinal)));
     }
 
     // A mark that means nothing teaches people to ignore the one that does.
