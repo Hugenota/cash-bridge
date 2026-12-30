@@ -1,7 +1,6 @@
 using System.Net;
 using CashBridge.IntegrationTests.Infrastructure;
 using CashBridge.Participants.Identity;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -172,6 +171,97 @@ public sealed class SignInAttemptsTests(PostgresFixture postgres) : IdentityTest
         (await RequestTokenAsync(Owner)).ShouldBe(HttpStatusCode.Unauthorized);
     }
 
+    /// <summary>The page has no script, so everything that the employee should know has to be on it.</summary>
+    [Fact]
+    public async Task TooManyAttemptsFromOneAddress_showTheLoginPageWithTheReason()
+    {
+        using var browser = Browser(_host);
+        browser.DefaultRequestHeaders.Add(AddressFromHeader.Name, Attacker);
+        for (var i = 0; i < 30; i++)
+        {
+            (await RequestTokenAsync(Attacker)).ShouldBe(HttpStatusCode.Unauthorized);
+        }
+
+        using var response = await new BackOfficeSession(browser).LogInAsync("olga", StaffPassword);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        response.Headers.RetryAfter.ShouldNotBeNull();
+        response.Content.Headers.ContentType!.MediaType.ShouldBe("text/html");
+        response.Headers.GetValues("Content-Security-Policy").ShouldHaveSingleItem().ShouldStartWith("default-src 'none'");
+        var page = await response.Content.ReadAsStringAsync(CancellationToken);
+        page.ShouldContain("Too many sign-in attempts from your network. Try again in a minute.");
+        page.ShouldContain("<form method=\"post\">");
+        await ShouldSignInAsync(Owner, "olga");
+    }
+
+    [Fact]
+    public async Task TooManyAttempts_withForgedReturnAddress_showNoPage()
+    {
+        for (var i = 0; i < 30; i++)
+        {
+            (await RequestTokenAsync(Attacker)).ShouldBe(HttpStatusCode.Unauthorized);
+        }
+
+        using var client = Browser(_host);
+        client.DefaultRequestHeaders.Add(AddressFromHeader.Name, Attacker);
+        using var form = new FormUrlEncodedContent([]);
+        using var response = await client.PostAsync(new Uri("/login?returnUrl=https://evil.example", UriKind.Relative), form, CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
+    }
+
+    /// <summary>
+    /// The BackOffice asks for the tokens of all employees from one address, and any stranger can make it ask with a made-up code.
+    /// </summary>
+    [Fact]
+    public async Task BackOffice_askingForTokens_isNotLimitedLikeAStranger()
+    {
+        for (var i = 0; i < 45; i++)
+        {
+            (await RedeemAsync(Owner, "backoffice", TestIdentity.BackOfficeSecret)).ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        (await RequestTokenAsync(Owner)).ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData("backoffice", "wrong")]
+    [InlineData("backoffice", "")]
+    [InlineData("backoffice", null)]
+    [InlineData("other-provider", "of the BackOffice")]
+    public async Task SecretOfTheBackOffice_guessed_isLimited(string client, string? secret)
+    {
+        secret = secret == "of the BackOffice" ? TestIdentity.BackOfficeSecret : secret;
+        for (var i = 0; i < 30; i++)
+        {
+            (await RedeemAsync(Attacker, client, secret)).ShouldNotBe(HttpStatusCode.TooManyRequests);
+        }
+
+        (await RedeemAsync(Attacker, client, secret)).ShouldBe(HttpStatusCode.TooManyRequests);
+    }
+
+    /// <summary>The secret lifts only the limit of the token endpoint. It is not a way around the limit of passwords.</summary>
+    [Theory]
+    [InlineData("/login")]
+    [InlineData("/connect/authorize")]
+    [InlineData("/v1/device/registration")]
+    public async Task SecretOfTheBackOffice_sentElsewhere_changesNothing(string path)
+    {
+        using var client = Browser(_host);
+        client.DefaultRequestHeaders.Add(AddressFromHeader.Name, Attacker);
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 31; i++)
+        {
+            using var form = Redemption("backoffice", TestIdentity.BackOfficeSecret);
+            using var response = await client.PostAsync(new Uri(path, UriKind.Relative), form, CancellationToken);
+            statuses.Add(response.StatusCode);
+        }
+
+        statuses[..30].ShouldNotContain(HttpStatusCode.TooManyRequests);
+        statuses[30].ShouldBe(HttpStatusCode.TooManyRequests);
+    }
+
     /// <summary>People sometimes type the password into the wrong field.</summary>
     [Fact]
     public async Task TypedName_isNotStoredAsText()
@@ -230,6 +320,35 @@ public sealed class SignInAttemptsTests(PostgresFixture postgres) : IdentityTest
         return response.StatusCode;
     }
 
+    private async Task<HttpStatusCode> RedeemAsync(string address, string clientId, string? secret)
+    {
+        using var client = Browser(_host);
+        client.DefaultRequestHeaders.Add(AddressFromHeader.Name, address);
+        using var form = Redemption(clientId, secret);
+        using var response = await client.PostAsync(new Uri("/connect/token", UriKind.Relative), form, CancellationToken);
+
+        return response.StatusCode;
+    }
+
+    /// <summary>What the BackOffice sends after somebody comes back with a made-up code.</summary>
+    private static FormUrlEncodedContent Redemption(string clientId, string? secret)
+    {
+        var form = new Dictionary<string, string>
+        {
+            ["grant_type"] = "authorization_code",
+            ["code"] = "forged",
+            ["code_verifier"] = new string('a', 43),
+            ["redirect_uri"] = TestIdentity.BackOfficeAddress + "signin-oidc",
+            ["client_id"] = clientId,
+        };
+        if (secret is not null)
+        {
+            form["client_secret"] = secret;
+        }
+
+        return new FormUrlEncodedContent(form);
+    }
+
     private async Task<long> CountAsync(string sql)
     {
         await using var connection = await Postgres.OpenConnectionAsync(CancellationToken);
@@ -238,22 +357,5 @@ public sealed class SignInAttemptsTests(PostgresFixture postgres) : IdentityTest
 #pragma warning restore CA2100
 
         return (long)(await command.ExecuteScalarAsync(CancellationToken))!;
-    }
-
-    /// <summary>The test server has no network, so the test says where a request comes from.</summary>
-    private sealed class AddressFromHeader : IStartupFilter
-    {
-        public const string Name = "X-Test-Address";
-
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.Use((context, following) =>
-            {
-                context.Connection.RemoteIpAddress = IPAddress.Parse(context.Request.Headers[Name].ToString());
-
-                return following(context);
-            });
-            next(app);
-        };
     }
 }
