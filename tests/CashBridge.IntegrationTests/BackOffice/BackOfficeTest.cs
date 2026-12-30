@@ -6,6 +6,7 @@ using BackOffice::CashBridge.BackOffice.Platform;
 using CashBridge.IntegrationTests.Infrastructure;
 using CashBridge.IntegrationTests.Participants;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,13 +40,14 @@ public abstract class BackOfficeTest(PostgresFixture postgres) : IdentityTest(po
         // The library that checks the token of the login reads the system clock.
         Api.Clock.SetUtcNow(DateTimeOffset.UtcNow);
         await InitializeAsync();
-        ApiHost = Host();
+        ApiHost = Host(services: services => services.AddSingleton<IStartupFilter, AddressFromHeader>());
         Gate = new ApiGate(ApiHost.Server.CreateHandler());
         Staff = BackOfficeHost.Create(Gate).WithWebHostBuilder(host => host.ConfigureTestServices(services =>
         {
             services.AddLogging(logging => logging.AddProvider(Logs).AddFilter<RecordingLoggerProvider>("", LogLevel.Trace));
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Api.Clock);
+            services.AddSingleton<IStartupFilter, AddressFromHeader>();
         }));
         Employee = NewBrowser();
     }
@@ -70,11 +72,14 @@ public abstract class BackOfficeTest(PostgresFixture postgres) : IdentityTest(po
         return (services.GetRequiredService<AdminApi>(), services.GetRequiredService<SessionWatch>());
     }
 
-    private protected StaffBrowser NewBrowser() => new(new Dictionary<string, HttpMessageHandler>
+    private protected StaffBrowser NewBrowser(string? networkAddress = null) => new(new Dictionary<string, HttpMessageHandler>
     {
         ["backoffice.test"] = Staff.Server.CreateHandler(),
         ["cashbridge.test"] = ApiHost.Server.CreateHandler(),
-    });
+    })
+    {
+        NetworkAddress = networkAddress,
+    };
 
     /// <summary>Stands between the BackOffice and the API, and sees what the BackOffice sends.</summary>
     internal sealed class ApiGate(HttpMessageHandler api) : DelegatingHandler(api)

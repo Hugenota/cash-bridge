@@ -89,6 +89,15 @@ internal static class LoginEndpoints
             PrincipalOf(user, await session.BeginAsync(user.Id, cancellationToken)), new() { RedirectUri = returnUrl }, IdentityServices.LoginScheme);
     }
 
+    /// <summary>The limit of requests has refused the form before it came here.</summary>
+    public static async Task ExplainLimitAsync(HttpContext http, IAntiforgery antiforgery)
+    {
+        if (http.Request.Path == Path && IsAllowed(http.Request.Query[ReturnUrl].ToString()))
+        {
+            await Page(http, antiforgery, "Too many sign-in attempts from your network. Try again in a minute.").ExecuteAsync(http);
+        }
+    }
+
     /// <summary>
     /// The page is only a step of the authorization, so it never sends the browser anywhere else. The authorization endpoint
     /// encodes its parameters, so any other character means a forged address, which could not be sent in a header anyway.

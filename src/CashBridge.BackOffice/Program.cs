@@ -21,6 +21,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddCashBridgeUi();
 builder.Services.AddHealthChecks();
+builder.Services.AddRateLimiter(_ => { });
 
 var app = builder.Build();
 
@@ -33,6 +34,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseReturnLimit();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
