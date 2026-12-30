@@ -8,6 +8,7 @@ namespace CashBridge.Transactions;
 internal sealed class TransactionsDbContext(DbContextOptions<TransactionsDbContext> options) : ModuleDbContext(options, Schema)
 {
     public const string Schema = "transactions";
+    public const string HoldIndex = "ix_withdrawals_hold";
 
     public DbSet<WithdrawalTransaction> Withdrawals => Set<WithdrawalTransaction>();
 
@@ -40,8 +41,14 @@ internal sealed class TransactionsDbContext(DbContextOptions<TransactionsDbConte
             withdrawal.Property(w => w.Status).HasConversion<string>();
             withdrawal.HasIndex(w => w.SessionId).IsUnique();
             withdrawal.HasIndex(w => w.DeviceId)
-                .HasFilter("status IN ('AwaitingAuthorization', 'Authorized', 'Dispensing')");
+                .HasFilter("status IN ('AwaitingAuthorization', 'Authorized', 'Dispensing', 'DispenseUnknown')");
             withdrawal.HasIndex(w => w.NextProviderAttemptAt).HasFilter("next_provider_attempt_at IS NOT NULL");
+            withdrawal.HasIndex(w => w.DeadlineAt).HasFilter("deadline_at IS NOT NULL");
+            withdrawal.Property(w => w.ReconciliationReason).HasConversion<string>();
+
+            // One hold pays for one withdrawal. Otherwise the mistake would come out after the cash is gone.
+            withdrawal.HasIndex(w => new { w.ProviderId, w.HoldReference }).HasDatabaseName(HoldIndex).IsUnique()
+                .HasFilter("hold_reference IS NOT NULL");
             withdrawal.HasMany(w => w.History).WithOne().HasForeignKey(e => e.WithdrawalId).OnDelete(DeleteBehavior.Restrict);
 
             // Every change is made under a row lock. This stops a change that somebody makes without it.

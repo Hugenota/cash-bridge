@@ -1,4 +1,5 @@
 using CashBridge.SharedKernel;
+using CashBridge.Transactions;
 using CashBridge.Transactions.Contracts;
 using static CashBridge.Transactions.Contracts.WithdrawalStatus;
 
@@ -7,6 +8,7 @@ namespace CashBridge.UnitTests.Transactions;
 public sealed class WithdrawalTransactionTests
 {
     private static readonly DateTimeOffset Now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly WithdrawalTimes Times = new();
     private static readonly Money Amount = new(50_000, Currency.PLN);
 
     [Theory]
@@ -17,7 +19,7 @@ public sealed class WithdrawalTransactionTests
     {
         var withdrawal = WithdrawalTransitionTests.InStatus(AwaitingAuthorization);
 
-        var result = withdrawal.Authorize("hold-1", new Money(minorUnits, Currency.FromCode(currency).Value), "bank", Now);
+        var result = withdrawal.Authorize("hold-1", new Money(minorUnits, Currency.FromCode(currency).Value), "bank", Now, Times);
 
         result.Error.Code.ShouldBe("amount_mismatch");
         withdrawal.Status.ShouldBe(AwaitingAuthorization);
@@ -33,7 +35,7 @@ public sealed class WithdrawalTransactionTests
     {
         var withdrawal = WithdrawalTransitionTests.InStatus(AwaitingAuthorization);
 
-        withdrawal.Authorize(hold, Amount, "bank", Now).Error.Code.ShouldBe("invalid_hold_reference");
+        withdrawal.Authorize(hold, Amount, "bank", Now, Times).Error.Code.ShouldBe("invalid_hold_reference");
         withdrawal.Status.ShouldBe(AwaitingAuthorization);
     }
 
@@ -44,7 +46,7 @@ public sealed class WithdrawalTransactionTests
     {
         var withdrawal = WithdrawalTransitionTests.InStatus(AwaitingAuthorization);
 
-        var result = withdrawal.Authorize("hold-1", Amount, "bank", Now.AddSeconds(seconds));
+        var result = withdrawal.Authorize("hold-1", Amount, "bank", Now.AddSeconds(seconds), Times);
 
         withdrawal.Status.ShouldBe(expected);
         (result.IsSuccess ? null : result.Error.Code).ShouldBe(refusal);
@@ -54,7 +56,7 @@ public sealed class WithdrawalTransactionTests
     public void Authorized_withdrawal_announcesOneCommandForTheDevice()
     {
         var withdrawal = WithdrawalTransitionTests.InStatus(Authorized);
-        withdrawal.Authorize("hold-2", Amount, "bank", Now);
+        withdrawal.Authorize("hold-2", Amount, "bank", Now, Times);
 
         var announced = withdrawal.TakeEvents().ShouldHaveSingleItem().ShouldBeOfType<WithdrawalAuthorized>();
 
@@ -87,6 +89,49 @@ public sealed class WithdrawalTransactionTests
 
         withdrawal.ProviderOperationId.ShouldBe(operation);
         withdrawal.NextProviderAttemptAt.ShouldBe(Now.AddSeconds(2));
+    }
+
+    [Theory]
+    [InlineData(AwaitingAuthorization, 120)]
+    [InlineData(Authorized, 30)]
+    [InlineData(Dispensing, 90)]
+    [InlineData(DispenseUnknown, 900)]
+    [InlineData(Expired, null)]
+    [InlineData(Capturing, null)]
+    [InlineData(Reversing, null)]
+    [InlineData(Completed, null)]
+    [InlineData(ReconciliationRequired, null)]
+    public void Status_reached_hasItsDeadline(WithdrawalStatus status, int? seconds) =>
+        WithdrawalTransitionTests.InStatus(status).DeadlineAt.ShouldBe(seconds is null ? null : Now.AddSeconds(seconds.Value));
+
+    [Theory]
+    [InlineData(50_000, Capturing)]
+    [InlineData(0, Reversing)]
+    [InlineData(50_001, ReconciliationRequired)]
+    public void FirstReport_afterEveryDeadline_stillDecides(long dispensed, WithdrawalStatus expected)
+    {
+        var withdrawal = WithdrawalTransitionTests.InStatus(DispenseUnknown);
+        withdrawal.PassDeadline(Now, Times);
+        withdrawal.ReconciliationReason.ShouldBe(ReconciliationReason.ReportMissing);
+
+        withdrawal.ReportDispense(new Money(dispensed, Currency.PLN), "device", Now).IsSuccess.ShouldBeTrue();
+
+        withdrawal.Status.ShouldBe(expected);
+        withdrawal.ReconciliationReason.ShouldBe(expected is ReconciliationRequired ? ReconciliationReason.ImpossibleResult : null);
+    }
+
+    [Fact]
+    public void Contradiction_afterEveryDeadline_leavesTheDecisionToAPerson()
+    {
+        var withdrawal = WithdrawalTransitionTests.InStatus(DispenseUnknown);
+        withdrawal.PassDeadline(Now, Times);
+
+        withdrawal.ContradictDispense(Amount, "device", Now);
+        withdrawal.ReportDispense(new Money(0, Currency.PLN), "device", Now).IsSuccess.ShouldBeFalse();
+
+        withdrawal.Status.ShouldBe(ReconciliationRequired);
+        withdrawal.ReconciliationReason.ShouldBe(ReconciliationReason.ContradictoryResult);
+        withdrawal.ProviderOperationId.ShouldBeNull();
     }
 
     [Fact]
@@ -128,7 +173,7 @@ public sealed class WithdrawalTransactionTests
     [InlineData(Reversing, 1)]
     [InlineData(Completed, 0)]
     [InlineData(Reversed, 50_000)]
-    [InlineData(ReconciliationRequired, 50_000)]
+    [InlineData(ReconciliationRequired, 49_999)]
     [InlineData(Cancelled, 50_000)]
     public void OtherResult_afterTheFirst_isKeptAsEvidenceOnly(WithdrawalStatus status, long minorUnits)
     {

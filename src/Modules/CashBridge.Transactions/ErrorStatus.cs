@@ -15,7 +15,7 @@ internal static class ErrorStatus
             StatusCodes.Status400BadRequest,
         "participant_suspended" => StatusCodes.Status403Forbidden,
         "session_not_found" or "transaction_not_found" => StatusCodes.Status404NotFound,
-        "session_expired" or "session_already_claimed" or "invalid_transition" or "device_busy" =>
+        "session_expired" or "session_already_claimed" or "invalid_transition" or "device_busy" or "hold_already_used" =>
             StatusCodes.Status409Conflict,
         "too_many_failed_claims" => StatusCodes.Status429TooManyRequests,
         _ => throw new InvalidOperationException($"The refusal {error.Code} has no HTTP status."),
