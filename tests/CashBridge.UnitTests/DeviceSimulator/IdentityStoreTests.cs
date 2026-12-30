@@ -27,7 +27,7 @@ public sealed class IdentityStoreTests : IDisposable
         var device = Guid.CreateVersion7();
         using var first = new IdentityStore(_directory);
         var key = first.PendingPublicKey();
-        first.Accept(device);
+        first.Accept(first.ReadPending(device));
 
         using var restarted = new IdentityStore(_directory);
 
@@ -53,7 +53,7 @@ public sealed class IdentityStoreTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no such file mode.");
         using var store = new IdentityStore(_directory);
         store.PendingPublicKey();
-        store.Accept(Guid.CreateVersion7());
+        store.Accept(store.ReadPending(Guid.CreateVersion7()));
         store.PendingPublicKey();
 
         var files = Directory.GetFiles(_directory);

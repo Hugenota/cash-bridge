@@ -16,8 +16,9 @@ builder.Services.AddHealthChecks();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(options);
 
-builder.Services.AddSingleton(services => new DeviceJournal(Path.Combine(directory, "journal.db"), services.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(_ => new IdentityStore(directory));
+builder.Services.AddSingleton(services => new DeviceJournal(
+    Path.Combine(directory, "journal.db"), services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IdentityStore>().Current));
 builder.Services.AddSingleton<ICashDispenser>(services =>
     new SimulatedDispenser(directory, options.Cassettes, options.TimePerNote, services.GetRequiredService<TimeProvider>()));
 

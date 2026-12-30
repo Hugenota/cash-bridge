@@ -22,6 +22,8 @@ internal sealed partial class AtmEngine(
     TimeProvider clock,
     ILogger<AtmEngine> logger) : IDisposable
 {
+    /// <summary>Not an answer of the server. A device with a broken journal does not even ask.</summary>
+    private const string JournalBroken = "journal_broken";
     private const string SessionSetting = "session";
     private const string AbandonedSetting = "abandoned-session";
     private const string UsedCodeSetting = "used-registration-code";
@@ -325,10 +327,17 @@ internal sealed partial class AtmEngine(
 
     private async Task<string?> TryRegisterAsync(string code, CancellationToken cancellationToken)
     {
+        if (journal.BrokenAt is not null)
+        {
+            return JournalBroken;
+        }
+
         var answer = await platform.RegisterAsync(code, identities.PendingPublicKey(), cancellationToken);
         if (answer.Value is { } registered)
         {
-            identities.Accept(registered.DeviceId);
+            var next = identities.ReadPending(registered.DeviceId);
+            journal.Entrust(identities.Current, next);
+            identities.Accept(next);
             journal.SaveSetting(UsedCodeSetting, Hash(code));
             LogRegistered(registered.DeviceId);
         }

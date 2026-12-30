@@ -55,14 +55,16 @@ internal sealed class IdentityStore : IDisposable
         return Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
     }
 
+    /// <summary>The identity that <see cref="Accept"/> will make the current one.</summary>
+    public DeviceIdentity ReadPending(Guid deviceId) => new(deviceId, ReadKey(File.ReadAllText(_pendingFile)));
+
     /// <summary>The server has registered the new key. From now on the device signs with it.</summary>
-    public void Accept(Guid deviceId)
+    public void Accept(DeviceIdentity next)
     {
-        var pem = File.ReadAllText(_pendingFile);
-        DurableFile.Write(_file, Encoding.ASCII.GetBytes($"{DeviceLine}{deviceId}\n{pem}"));
+        DurableFile.Write(_file, Encoding.ASCII.GetBytes($"{DeviceLine}{next.DeviceId}\n{next.Key.ExportPkcs8PrivateKeyPem()}"));
         File.Delete(_pendingFile);
         // The previous one is not disposed, because a request that is being signed may still use it.
-        Current = new DeviceIdentity(deviceId, ReadKey(pem));
+        Current = next;
     }
 
     /// <summary>The server knows this key already and will never accept it again.</summary>
