@@ -1,0 +1,14 @@
+@page "/"
+@layout AtmLayout
+@inject IStringLocalizer<AtmTexts> Texts
+
+<PageTitle>@Texts["App_Title"]</PageTitle>
+
+<div class="stage">
+  <CustomerScreen />
+  <aside class="panel" aria-label="@Texts["Panel_Note"]">
+    <StatusCard />
+    <CassettesCard />
+    <JournalCard />
+  </aside>
+</div>

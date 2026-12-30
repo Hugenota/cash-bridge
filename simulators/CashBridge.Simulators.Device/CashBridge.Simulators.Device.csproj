@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
+    <NeutralLanguage>en</NeutralLanguage>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <UserSecretsId>cashbridge-device-simulator</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
@@ -7,5 +9,8 @@
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <InternalsVisibleTo Include="CashBridge.IntegrationTests" />
     <InternalsVisibleTo Include="CashBridge.UnitTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CashBridge.Ui\CashBridge.Ui.csproj" />
   </ItemGroup>
 </Project>

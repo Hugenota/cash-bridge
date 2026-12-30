@@ -1,0 +1,8 @@
+@page "/Error"
+@inject IStringLocalizer<AtmTexts> Texts
+
+<PageTitle>@Texts["Error_Title"] · @Texts["App_Title"]</PageTitle>
+
+<h1>@Texts["Error_Title"]</h1>
+<p>@Texts["Error_Text"]</p>
+<ButtonLink Href="/">@Texts["BackToAtm"]</ButtonLink>

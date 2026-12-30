@@ -1,8 +1,10 @@
 using CashBridge.Simulators.Device;
 using CashBridge.Simulators.Device.Cash;
+using CashBridge.Simulators.Device.Components;
 using CashBridge.Simulators.Device.Engine;
 using CashBridge.Simulators.Device.Journal;
 using CashBridge.Simulators.Device.Platform;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,7 +33,31 @@ builder.Services.AddSingleton<AtmEngine>();
 builder.Services.AddHostedService<AtmWorker>();
 builder.Services.AddHostedService<CommandListener>();
 
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
+builder.Services.AddCashBridgeUi();
+
 var app = builder.Build();
+
+app.UseCashBridgeUi();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+}
+
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.Use((context, next) =>
+{
+    // Scripts read these answers, so they must not turn into pages.
+    if (context.Request.Path.StartsWithSegments("/service") && context.Features.Get<IStatusCodePagesFeature>() is { } pages)
+    {
+        pages.Enabled = false;
+    }
+
+    return next(context);
+});
+app.UseAntiforgery();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
@@ -39,6 +65,10 @@ if (app.Environment.IsDevelopment())
 {
     app.MapService();
 }
+
+app.MapStaticAssets();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
 
 // Opened before the first request, so a second process with the same journal stops here.
 app.Services.GetRequiredService<DeviceJournal>();

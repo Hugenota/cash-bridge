@@ -13,11 +13,7 @@
   @ChildContent
 </main>
 
-<div id="blazor-error-ui" role="alert" data-nosnippet>
-  @Texts["UnhandledError"]
-  <a href="." class="reload">@Texts["Reload"]</a>
-  <button type="button" class="dismiss" aria-label="@Texts["Close"]">&times;</button>
-</div>
+<UnhandledErrorBar />
 
 @code {
   /// <summary>The name of the application.</summary>

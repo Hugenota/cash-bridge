@@ -1,0 +1,44 @@
+@inject IStringLocalizer<AtmTexts> Texts
+@inject TimeProvider Clock
+
+@* When the time ends, only the server knows whether the customer was fast enough, so the text changes and the screen stays.
+   Screen readers get a few announcements instead of a text that changes every second. *@
+<p class="time-left" aria-hidden="@(Left == 0 ? null : "true")">
+  @if (Left == 0)
+  {
+    @Texts["Time_Checking"]
+  }
+  else
+  {
+    <Phrase Text="@Text"><Countdown Until="Until" /></Phrase>
+  }
+</p>
+@if (Total is { } total)
+{
+  <div aria-hidden="true">
+    <RadzenProgressBar Value="Math.Min(Left, total.TotalSeconds)" Max="total.TotalSeconds" ShowValue="false" />
+  </div>
+}
+<span class="visually-hidden time-announcement" role="status">@Announcement</span>
+<Ticker Period="TimeSpan.FromSeconds(1)" OnTick="() => { }" />
+
+@code {
+  private static readonly int[] AnnouncedAt = [60, 30, 10];
+
+  [Parameter, EditorRequired]
+  public DateTimeOffset Until { get; set; }
+
+  /// <summary>A sentence with the time in place of {0}.</summary>
+  [Parameter, EditorRequired]
+  public string Text { get; set; } = string.Empty;
+
+  /// <summary>Adds a bar, full at the beginning of this time.</summary>
+  [Parameter]
+  public TimeSpan? Total { get; set; }
+
+  private double Left => Math.Max(0, Math.Ceiling((Until - Clock.GetUtcNow()).TotalSeconds));
+
+  // Stays for a few seconds, so it is not missed when a second is skipped.
+  private string? Announcement =>
+    Array.Find(AnnouncedAt, moment => Left <= moment && Left > moment - 5) is > 0 and var moment ? Texts["Time_Announcement", moment].Value : null;
+}

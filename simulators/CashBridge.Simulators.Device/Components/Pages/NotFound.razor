@@ -1,0 +1,9 @@
+@page "/not-found"
+@layout MainLayout
+@inject IStringLocalizer<AtmTexts> Texts
+
+<PageTitle>@Texts["NotFound_Title"] · @Texts["App_Title"]</PageTitle>
+
+<h1>@Texts["NotFound_Title"]</h1>
+<p>@Texts["NotFound_Text"]</p>
+<ButtonLink Href="/">@Texts["BackToAtm"]</ButtonLink>

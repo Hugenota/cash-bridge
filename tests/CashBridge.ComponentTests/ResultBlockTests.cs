@@ -9,6 +9,7 @@ public sealed class ResultBlockTests : UiTestContext
     [Theory]
     [InlineData(ResultTone.Info, "result-info")]
     [InlineData(ResultTone.Success, "result-success")]
+    [InlineData(ResultTone.Attention, "result-attention")]
     [InlineData(ResultTone.Refused, "result-refused")]
     [InlineData(ResultTone.Closed, "result-closed")]
     public void Result_displayed_hasHeadingDescriptionAndSilentIconInItsTone(ResultTone tone, string expectedClass)

@@ -21,8 +21,10 @@
   {
     if (Left == TimeSpan.Zero && _reported != Until)
     {
-      _reported = Until;
+      var until = Until;
       await OnFinished.InvokeAsync();
+      // Only after a success, so that a failed report is repeated.
+      _reported = until;
     }
   }
 }

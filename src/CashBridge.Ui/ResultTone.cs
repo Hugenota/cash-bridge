@@ -8,6 +8,9 @@ public enum ResultTone
 
     Success,
 
+    /// <summary>The result is not known yet. Not a failure, but someone may have to act.</summary>
+    Attention,
+
     /// <summary>Someone said no.</summary>
     Refused,
 

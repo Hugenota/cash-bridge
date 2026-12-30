@@ -1,0 +1,154 @@
+@inherits EngineComponent
+@inject IStringLocalizer<AtmTexts> Texts
+
+<RadzenCard class="panel-card">
+  <div class="panel-title">
+    <h2 tabindex="-1" @ref="_heading">@Texts["Status_Title"]</h2>
+    <RadzenAppearanceToggle />
+  </div>
+  <p class="secondary">@Texts["Panel_Note"]</p>
+
+  <div role="status">
+    <ToneBadge Tone="Status.Tone" Text="@Texts[$"Status_{Status.Name}"]" />
+    <p>@Texts[Status.Text]</p>
+  </div>
+
+  @switch (View.Reason)
+  {
+    case OutOfServiceReason.CashMustBeCounted when _isAsking:
+      <p tabindex="-1" @ref="_question">@Texts["Count_Question"]</p>
+      <div class="buttons">
+        <RadzenButton Variant="Variant.Outlined" Disabled="_isBusy" Text="@Texts["Count_Back"]" Click="StopAskingAsync" />
+        <RadzenButton Disabled="_isBusy" Text="@Texts["Count_Yes"]" Click="CountAsync" />
+      </div>
+      break;
+    case OutOfServiceReason.CashMustBeCounted:
+      <RadzenButton Text="@Texts["Count_Done"]" Click="() => _isAsking = _isQuestionNew = true" />
+      break;
+    case OutOfServiceReason.NoCash:
+      <RadzenButton Disabled="_isBusy" Text="@Texts["Load"]" Click="LoadAsync" />
+      break;
+    case OutOfServiceReason.NotRegistered:
+      <form @onsubmit="RegisterAsync">
+        <label for="registration-code">@Texts["Register_Code"]</label>
+        @* No name, because a browser puts named fields of a form in the address when the page is not live yet. *@
+        <RadzenTextBox id="registration-code" @bind-Value="_code" MaxLength="200" autocomplete="off" spellcheck="false"
+                       aria-invalid="@(_registrationError is null ? null : "true")"
+                       aria-describedby="@(_registrationError is null ? null : "registration-error")" />
+        @if (_registrationError is not null)
+        {
+          <FieldError Id="registration-error">@Texts[_registrationError]</FieldError>
+        }
+        <RadzenButton ButtonType="ButtonType.Submit" Disabled="_isBusy || !RendererInfo.IsInteractive" Text="@Texts["Register_Submit"]" />
+      </form>
+      break;
+  }
+</RadzenCard>
+
+@code {
+  private ElementReference _heading;
+  private ElementReference _question;
+  private bool _isAsking;
+  private bool _isQuestionNew;
+  private bool _isBusy;
+
+  /// <summary>The last count could not be explained by the withdrawal.</summary>
+  private bool _isCountWrong;
+  private string? _code;
+  private string? _registrationError;
+
+  private (ResultTone Tone, string Name, string Text) Status => View.Reason switch
+  {
+    OutOfServiceReason.CashMustBeCounted when _isCountWrong => Describe(ResultTone.Attention, "CountAgain"),
+    OutOfServiceReason.CashMustBeCounted => Describe(ResultTone.Attention, "CashMustBeCounted"),
+    OutOfServiceReason.Unfinished => Describe(ResultTone.Info, "Unfinished"),
+    OutOfServiceReason.NoConnection => Describe(ResultTone.Info, "NoConnection"),
+    OutOfServiceReason.JournalBroken => Describe(ResultTone.Refused, "JournalBroken"),
+    { } reason => Describe(ResultTone.Closed, reason.ToString()),
+    null => View.Screen switch
+    {
+      AtmScreen.ResultUnknown => (ResultTone.Attention, "CashMustBeCounted", "Status_CountSoonText"),
+      AtmScreen.ScanCode or AtmScreen.WaitForConsent or AtmScreen.Dispensing => (ResultTone.Success, "Ready", "Status_BusyText"),
+      _ => Describe(ResultTone.Success, "Ready"),
+    },
+  };
+
+  private protected override void OnViewChanged()
+  {
+    if (View.Reason != OutOfServiceReason.CashMustBeCounted)
+    {
+      (_isAsking, _isCountWrong) = (false, false);
+    }
+
+    if (View.Reason != OutOfServiceReason.NotRegistered)
+    {
+      (_code, _registrationError) = (null, null);
+    }
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (_isQuestionNew)
+    {
+      // The pressed button is gone, and without this the focus would be lost.
+      _isQuestionNew = false;
+      await _question.FocusAsync();
+    }
+  }
+
+  private static (ResultTone Tone, string Name, string Text) Describe(ResultTone tone, string name) => (tone, name, $"Status_{name}Text");
+
+  private async Task StopAskingAsync()
+  {
+    _isAsking = false;
+    await _heading.FocusAsync();
+  }
+
+  private Task CountAsync() => RunAsync(async () =>
+  {
+    var isExplained = await Engine.CountCashAsync(CancellationToken.None);
+    _isCountWrong = !isExplained && Engine.Current.Reason == OutOfServiceReason.CashMustBeCounted;
+    await StopAskingAsync();
+  });
+
+  private Task LoadAsync() => RunAsync(async () =>
+  {
+    await Engine.LoadCassettesAsync(CancellationToken.None);
+    await _heading.FocusAsync();
+  });
+
+  private Task RegisterAsync() => RunAsync(async () =>
+  {
+    try
+    {
+      var refusal = await Engine.RegisterAsync((_code ?? string.Empty).Trim(), CancellationToken.None);
+      _registrationError = refusal is null ? null : "Register_Refused";
+      if (refusal is null)
+      {
+        Engine.Wake();
+      }
+    }
+    catch (PlatformUnavailableException)
+    {
+      _registrationError = "Register_NoAnswer";
+    }
+  });
+
+  private async Task RunAsync(Func<Task> action)
+  {
+    if (_isBusy)
+    {
+      return;
+    }
+
+    _isBusy = true;
+    try
+    {
+      await action();
+    }
+    finally
+    {
+      _isBusy = false;
+    }
+  }
+}

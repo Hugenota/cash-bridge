@@ -34,14 +34,23 @@ internal sealed record StatusAppearance(
 
     public Shade Shade => Variant == Variant.Flat ? Shade.Lighter : Shade.Default;
 
-    public static StatusAppearance Of(TransactionStatus status) => status switch
+    public static StatusAppearance Of(TransactionStatus status) => Of(status switch
     {
-        TransactionStatus.Completed => Succeeded,
-        TransactionStatus.Declined => Refused,
+        TransactionStatus.Completed => ResultTone.Success,
+        TransactionStatus.Declined => ResultTone.Refused,
         TransactionStatus.DispenseUnknown or TransactionStatus.AcceptanceUnknown
-            or TransactionStatus.ReconciliationRequired => NeedsAttention,
+            or TransactionStatus.ReconciliationRequired => ResultTone.Attention,
         TransactionStatus.Cancelled or TransactionStatus.Expired or TransactionStatus.Reversed
-            or TransactionStatus.SettledManually => Closed,
+            or TransactionStatus.SettledManually => ResultTone.Closed,
+        _ => ResultTone.Info,
+    });
+
+    public static StatusAppearance Of(ResultTone tone) => tone switch
+    {
+        ResultTone.Success => Succeeded,
+        ResultTone.Attention => NeedsAttention,
+        ResultTone.Refused => Refused,
+        ResultTone.Closed => Closed,
         _ => InProgress,
     };
 }
