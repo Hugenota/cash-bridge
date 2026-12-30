@@ -51,5 +51,9 @@ internal sealed record JournalEntryHeader(long Sequence, string PreviousHash, st
     public const int MaxTypeLength = 40;
 
     public static JournalEntryHeader? Read(byte[] bytes) =>
-        SignedJson.Read<JournalEntryHeader>(bytes) is { Sequence: > 0, Type.Length: > 0 and <= MaxTypeLength } header ? header : null;
+        SignedJson.Read<JournalEntryHeader>(bytes) is { Sequence: > 0, Type.Length: > 0 and <= MaxTypeLength } header
+        // The database cannot store the character zero, and no real type has any other of its kind.
+        && !header.Type.Any(char.IsControl)
+            ? header
+            : null;
 }

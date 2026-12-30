@@ -17,6 +17,6 @@ public sealed record CommandJournal(bool IsIntact, IReadOnlyList<CommandJournalE
 
 /// <summary>
 /// <paramref name="Type"/> is for example <c>ClaimAttempt</c>, <c>DispenseIntent</c> or <c>DispenseResult</c>. Only a result
-/// has <paramref name="Dispensed"/>.
+/// has <paramref name="Dispensed"/>, and only a result with cash that the device took back has <paramref name="Retracted"/>.
 /// </summary>
-public sealed record CommandJournalEntry(long Sequence, string Type, Money? Dispensed, DateTimeOffset ReceivedAt);
+public sealed record CommandJournalEntry(long Sequence, string Type, Money? Dispensed, DateTimeOffset ReceivedAt, Money? Retracted = null);

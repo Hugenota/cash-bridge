@@ -83,15 +83,56 @@ public sealed class CommandClaimTests(PostgresFixture postgres) : CommandTest(po
     public async Task Claim_repeatedAfterTheCommandWasClosed_isRefused()
     {
         var order = await ClaimedOrderAsync();
-        await CommandsAsync(commands => commands.CloseAsync(order.CommandId, CancellationToken));
-        await CommandsAsync(commands => commands.CloseAsync(order.CommandId, CancellationToken));
-        await CommandsAsync(commands => commands.CloseAsync(Guid.CreateVersion7(), CancellationToken));
+        (await CloseAsync(order.CommandId)).ShouldBe(CloseAnswer.Closed);
+        (await CloseAsync(order.CommandId)).ShouldBe(CloseAnswer.Closed);
 
         await ShouldBeRefusedAsync(await ClaimAsync(order.CommandId), HttpStatusCode.Conflict, "command_expired");
 
         // A result that comes later is still a proof.
         (await ReportAsync(order)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await EventsAsync(order)).ShouldBe(["devices.dispense_claimed", "devices.dispense_reported 50000"]);
+        (await CloseAsync(order.CommandId)).ShouldBe(CloseAnswer.AlreadyReported);
+    }
+
+    [Fact]
+    public async Task UnknownCommand_closed_isMistakeOfTheCaller() =>
+        await Should.ThrowAsync<InvalidOperationException>(() => CloseAsync(Guid.CreateVersion7()));
+
+    /// <summary>The answer has to be true at the moment when money moves, whichever of the two came first.</summary>
+    [Fact]
+    public async Task Command_closedAndReportedAtOnce_neverHidesTheResult()
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            var order = await ClaimedOrderAsync();
+
+            var close = CloseAsync(order.CommandId);
+            using var report = await ReportAsync(order);
+            var answer = await close;
+
+            report.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+            (await EventsAsync(order)).ShouldBe(["devices.dispense_claimed", "devices.dispense_reported 50000"]);
+            (await CloseAsync(order.CommandId)).ShouldBe(CloseAnswer.AlreadyReported);
+            answer.ShouldBeOneOf(CloseAnswer.Closed, CloseAnswer.AlreadyReported);
+            await ShouldBeRefusedAsync(await ClaimAsync(order.CommandId), HttpStatusCode.Conflict, "command_already_reported");
+        }
+    }
+
+    [Fact]
+    public async Task Command_closedAndClaimedAgainAtOnce_isRefusedAfterTheAnswer()
+    {
+        var order = await ClaimedOrderAsync();
+        var claims = Enumerable.Range(0, 5).Select(_ => ClaimAsync(order.CommandId)).ToList();
+
+        (await CloseAsync(order.CommandId)).ShouldBe(CloseAnswer.Closed);
+        await ShouldBeRefusedAsync(await ClaimAsync(order.CommandId), HttpStatusCode.Conflict, "command_expired");
+
+        foreach (var response in await Task.WhenAll(claims))
+        {
+            // Repeated before the end of the command or after it, but never anything else.
+            response.StatusCode.ShouldBeOneOf(HttpStatusCode.OK, HttpStatusCode.Conflict);
+            response.Dispose();
+        }
     }
 
     [Fact]
@@ -235,4 +276,7 @@ public sealed class CommandClaimTests(PostgresFixture postgres) : CommandTest(po
         result.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await EventsAsync(waiting)).ShouldBeEmpty();
     }
+
+    private Task<CloseAnswer> CloseAsync(Guid command) =>
+        CommandsAsync(commands => commands.CloseAsync(command, CancellationToken));
 }
