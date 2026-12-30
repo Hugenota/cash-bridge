@@ -28,7 +28,23 @@ For development, start only PostgreSQL and the Aspire Dashboard (http://localhos
 ```bash
 docker compose up -d --wait
 dotnet user-secrets set "ConnectionStrings:CashBridge" "Host=localhost;Database=cashbridge;Username=cashbridge;Password=<APP_DB_PASSWORD>" --project src/CashBridge.Api
+dotnet user-secrets set "Participants:019b6a00-0000-7000-8000-00000000000a:ClientSecret" "<DEMO_BANK_CLIENT_SECRET>" --project src/CashBridge.Api
+dotnet user-secrets set "Identity:BackOffice:ClientSecret" "<BACKOFFICE_CLIENT_SECRET>" --project src/CashBridge.Api
+dotnet user-secrets set "Identity:Users:admin:Password" "<ADMIN_PASSWORD>" --project src/CashBridge.Api
 ```
+
+The provider simulator needs its own database and the credentials shared with the API:
+
+```bash
+dotnet user-secrets set "Providers:019b6a00-0000-7000-8000-00000000000a:Adapter" "DemoBank" --project src/CashBridge.Api
+dotnet user-secrets set "Providers:019b6a00-0000-7000-8000-00000000000a:BaseAddress" "http://localhost:5300" --project src/CashBridge.Api
+dotnet user-secrets set "Providers:019b6a00-0000-7000-8000-00000000000a:ApiKey" "<DEMO_BANK_API_KEY>" --project src/CashBridge.Api
+dotnet user-secrets set "ConnectionStrings:Bank" "Host=localhost;Database=provider_simulator;Username=provider_simulator;Password=<APP_DB_PASSWORD>" --project simulators/CashBridge.Simulators.Provider
+dotnet user-secrets set "Bank:ApiKey" "<DEMO_BANK_API_KEY>" --project simulators/CashBridge.Simulators.Provider
+dotnet user-secrets set "CashBridge:ClientSecret" "<DEMO_BANK_CLIENT_SECRET>" --project simulators/CashBridge.Simulators.Provider
+```
+
+The demo bank opens two accounts, PLN and EUR, with the PIN 1234. The accounts are fictional.
 
 | Application | Command | Address |
 |---|---|---|
@@ -40,11 +56,50 @@ dotnet user-secrets set "ConnectionStrings:CashBridge" "Host=localhost;Database=
 Every commit on `main` that passes the vulnerability scan is also published as four container images, tagged with the full commit SHA:
 
 ```bash
-docker run --rm -p 127.0.0.1:5100:8080 ghcr.io/hugenota/cash-bridge/api:<commit SHA>
+docker compose up -d --wait        # PostgreSQL
+docker run --rm --network cashbridge_default -p 127.0.0.1:5100:8080 \
+  -e ASPNETCORE_ENVIRONMENT=Development \
+  -e "ConnectionStrings__CashBridge=Host=postgres;Database=cashbridge;Username=cashbridge;Password=<APP_DB_PASSWORD>" \
+  -e "Participants__019b6a00-0000-7000-8000-00000000000a__ClientSecret=<DEMO_BANK_CLIENT_SECRET>" \
+  -e "Identity__BackOffice__ClientSecret=<BACKOFFICE_CLIENT_SECRET>" \
+  -e "Identity__Users__admin__Password=<ADMIN_PASSWORD>" \
+  ghcr.io/hugenota/cash-bridge/api:<commit SHA>
 ```
 
-Each application exposes `/health/live` and `/health/ready`.
+Each application exposes `/health/live` and `/health/ready`. The BackOffice shows every shared component and transaction state at `/component-preview`.
+
+The API needs its database: it applies migrations at startup and stops with an error when the database is missing.
+
+## Identity
+
+The API is its own OAuth 2.0 and OpenID Connect server. Partners use client credentials, and employees sign in to the BackOffice with the authorization code flow and PKCE.
+
+The configuration is the complete list of participants, clients, and employees. There are no default secrets, so the API does not start without them. Changing a secret, a password, or a role and restarting the API also ends the tokens issued before.
+
+```bash
+curl -s http://localhost:5100/connect/token -d grant_type=client_credentials -d scope=partner.transactions -d client_id=demo-bank -d client_secret=<DEMO_BANK_CLIENT_SECRET>
+```
+
+Outside Development the API also needs its own keys. Without them it does not start:
+
+| Setting | How to create it |
+|---|---|
+| `Identity__SigningKey` | `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 \| openssl pkcs8 -topk8 -nocrypt -outform DER \| base64 -w0` |
+| `Identity__EncryptionKey` | `openssl rand -base64 32` |
+
+## Database migrations
+
+Every module has its own schema and its own migrations. After changing the model of a module, create a migration:
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <Name> --project src/Modules/CashBridge.Transactions --startup-project src/CashBridge.Api --context TransactionsDbContext
+```
+
+Then change the generated class from `public` to `internal`, because only `Contracts` may be public. The architecture tests check it.
 
 ## Structure
 
 The API is a modular monolith. Each project in `src/Modules` keeps its types `internal` and exposes only its `Contracts` namespace and one registration class. Simulators and the BackOffice talk to the API over HTTP and never reference a module. `tests/CashBridge.ArchitectureTests` enforces these rules.
+
+`src/CashBridge.Ui` is the component library shared by all user interfaces: theme, layout, amounts, transaction states, and texts in English and Polish. It references no other project, so simulators stay independent of platform code. A new text needs an entry in both `.resx` files.

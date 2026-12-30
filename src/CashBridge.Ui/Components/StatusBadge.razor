@@ -1,0 +1,13 @@
+@inject IStringLocalizer<UiTexts> Texts
+
+<RadzenBadge BadgeStyle="Appearance.Badge" Variant="Appearance.Variant" Shade="Appearance.Shade" IsPill="true" class="@Appearance.BadgeClass">
+  <RadzenIcon Icon="@Appearance.Icon" aria-hidden="true" />
+  <span class="status-text">@Texts[$"Status_{Status}"]</span>
+</RadzenBadge>
+
+@code {
+  [Parameter, EditorRequired]
+  public TransactionStatus Status { get; set; }
+
+  private StatusAppearance Appearance => StatusAppearance.Of(Status);
+}

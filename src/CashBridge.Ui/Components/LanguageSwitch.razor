@@ -1,0 +1,24 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject IStringLocalizer<UiTexts> Texts
+
+<nav class="language-switch" aria-label="@Texts["Language"]">
+  @foreach (var language in UiLanguages.All)
+  {
+    @* The target makes Blazor leave the link to the browser, because the address is an endpoint and not a page. *@
+    <a href="@SwitchUrl(language)" target="_top" lang="@language" aria-current="@(IsCurrent(language) ? "true" : null)">@language.ToUpperInvariant()</a>
+  }
+</nav>
+
+@code {
+  protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+  public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+  private static bool IsCurrent(string language) => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == language;
+
+  private string SwitchUrl(string language) =>
+    $"{UiLanguages.SwitchPath}?culture={language}&returnUrl={Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri))}";
+
+  private void OnLocationChanged(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(StateHasChanged);
+}

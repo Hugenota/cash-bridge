@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BackToHome" xml:space="preserve">
+    <value>Wróć na stronę główną</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Zamknij</value>
+  </data>
+  <data name="DarkTheme" xml:space="preserve">
+    <value>Ciemny motyw</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Język</value>
+  </data>
+  <data name="Reconnect_Failed" xml:space="preserve">
+    <value>Nie udało się połączyć. Spróbuj ponownie lub odśwież stronę.</value>
+  </data>
+  <data name="Reconnect_Paused" xml:space="preserve">
+    <value>Serwer wstrzymał sesję.</value>
+  </data>
+  <data name="Reconnect_Rejoining" xml:space="preserve">
+    <value>Łączenie z serwerem…</value>
+  </data>
+  <data name="Reconnect_Resume" xml:space="preserve">
+    <value>Wznów</value>
+  </data>
+  <data name="Reconnect_ResumeFailed" xml:space="preserve">
+    <value>Nie udało się wznowić sesji. Spróbuj ponownie lub odśwież stronę.</value>
+  </data>
+  <data name="Reconnect_Retry" xml:space="preserve">
+    <value>Spróbuj ponownie</value>
+  </data>
+  <data name="Reconnect_RetryIn" xml:space="preserve">
+    <value>Następna próba za {0} s</value>
+  </data>
+  <data name="Reload" xml:space="preserve">
+    <value>Odśwież</value>
+  </data>
+  <data name="SimulationNotice" xml:space="preserve">
+    <value>Wersja demonstracyjna. Środki są symulowane.</value>
+  </data>
+  <data name="Status_AcceptanceUnknown" xml:space="preserve">
+    <value>Nieznany wynik wpłaty</value>
+  </data>
+  <data name="Status_Accepting" xml:space="preserve">
+    <value>Przyjmowanie gotówki</value>
+  </data>
+  <data name="Status_Authorized" xml:space="preserve">
+    <value>Autoryzowana</value>
+  </data>
+  <data name="Status_AwaitingAuthorization" xml:space="preserve">
+    <value>Oczekuje na autoryzację</value>
+  </data>
+  <data name="Status_AwaitingCash" xml:space="preserve">
+    <value>Oczekuje na gotówkę</value>
+  </data>
+  <data name="Status_AwaitingDestination" xml:space="preserve">
+    <value>Oczekuje na rachunek docelowy</value>
+  </data>
+  <data name="Status_Cancelled" xml:space="preserve">
+    <value>Anulowana</value>
+  </data>
+  <data name="Status_Capturing" xml:space="preserve">
+    <value>Pobieranie środków</value>
+  </data>
+  <data name="Status_Completed" xml:space="preserve">
+    <value>Zakończona</value>
+  </data>
+  <data name="Status_Crediting" xml:space="preserve">
+    <value>Uznawanie rachunku</value>
+  </data>
+  <data name="Status_Declined" xml:space="preserve">
+    <value>Odrzucona</value>
+  </data>
+  <data name="Status_DispenseUnknown" xml:space="preserve">
+    <value>Nieznany wynik wypłaty</value>
+  </data>
+  <data name="Status_Dispensing" xml:space="preserve">
+    <value>Wydawanie gotówki</value>
+  </data>
+  <data name="Status_Expired" xml:space="preserve">
+    <value>Wygasła</value>
+  </data>
+  <data name="Status_ReconciliationRequired" xml:space="preserve">
+    <value>Wymaga wyjaśnienia</value>
+  </data>
+  <data name="Status_Reversed" xml:space="preserve">
+    <value>Środki zwolnione</value>
+  </data>
+  <data name="Status_Reversing" xml:space="preserve">
+    <value>Zwalnianie środków</value>
+  </data>
+  <data name="Status_SettledManually" xml:space="preserve">
+    <value>Rozliczona ręcznie</value>
+  </data>
+  <data name="Timeline_Empty" xml:space="preserve">
+    <value>Brak zdarzeń.</value>
+  </data>
+  <data name="UnhandledError" xml:space="preserve">
+    <value>Wystąpił nieoczekiwany błąd.</value>
+  </data>
+</root>

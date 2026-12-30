@@ -16,4 +16,9 @@ public sealed class ProjectReferenceTests
     [Fact]
     public void SharedKernel_referencesProjects_none() =>
         Solution.ProjectReferencesOf("src/CashBridge.SharedKernel").ShouldBeEmpty();
+
+    // Simulators use this library too, and they must not depend on platform code.
+    [Fact]
+    public void Ui_referencesProjects_none() =>
+        Solution.ProjectReferencesOf("src/CashBridge.Ui").ShouldBeEmpty();
 }

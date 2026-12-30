@@ -7,6 +7,7 @@
     <Project Path="src/CashBridge.Api/CashBridge.Api.csproj" />
     <Project Path="src/CashBridge.BackOffice/CashBridge.BackOffice.csproj" />
     <Project Path="src/CashBridge.SharedKernel/CashBridge.SharedKernel.csproj" />
+    <Project Path="src/CashBridge.Ui/CashBridge.Ui.csproj" />
   </Folder>
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/CashBridge.Devices/CashBridge.Devices.csproj" />
@@ -21,6 +22,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CashBridge.ArchitectureTests/CashBridge.ArchitectureTests.csproj" />
+    <Project Path="tests/CashBridge.ComponentTests/CashBridge.ComponentTests.csproj" />
     <Project Path="tests/CashBridge.E2ETests/CashBridge.E2ETests.csproj" />
     <Project Path="tests/CashBridge.IntegrationTests/CashBridge.IntegrationTests.csproj" />
     <Project Path="tests/CashBridge.UnitTests/CashBridge.UnitTests.csproj" />

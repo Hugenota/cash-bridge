@@ -1,0 +1,38 @@
+@inject IStringLocalizer<UiTexts> Texts
+
+<script type="module" src="@Assets["_content/CashBridge.Ui/Components/ReconnectModal.razor.js"]"></script>
+
+<dialog id="components-reconnect-modal" data-nosnippet>
+    <div class="components-reconnect-container">
+        <div class="components-rejoining-animation" aria-hidden="true">
+            <div></div>
+            <div></div>
+        </div>
+        <p class="components-reconnect-first-attempt-visible">
+            @Texts["Reconnect_Rejoining"]
+        </p>
+        <p class="components-reconnect-repeated-attempt-visible">
+            @RetryIn[0]<span id="components-seconds-to-next-attempt"></span>@RetryIn[1]
+        </p>
+        <p class="components-reconnect-failed-visible">
+            @Texts["Reconnect_Failed"]
+        </p>
+        <button type="button" id="components-reconnect-button" class="rz-button rz-button-md rz-variant-filled rz-primary rz-shade-default components-reconnect-failed-visible">
+            @Texts["Reconnect_Retry"]
+        </button>
+        <p class="components-pause-visible">
+            @Texts["Reconnect_Paused"]
+        </p>
+        <p class="components-resume-failed-visible">
+            @Texts["Reconnect_ResumeFailed"]
+        </p>
+        <button type="button" id="components-resume-button" class="rz-button rz-button-md rz-variant-filled rz-primary rz-shade-default components-pause-visible components-resume-failed-visible">
+            @Texts["Reconnect_Resume"]
+        </button>
+    </div>
+</dialog>
+
+@code {
+  // The script of Blazor writes the seconds into the element that stands in place of {0}.
+  private string[] RetryIn => Texts["Reconnect_RetryIn"].Value.Split("{0}");
+}
