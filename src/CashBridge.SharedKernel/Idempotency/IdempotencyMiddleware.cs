@@ -82,6 +82,10 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider c
         }
 
         var context = (ModuleDbContext)http.RequestServices.GetRequiredService(metadata.ContextType);
+
+        // Reads the whole body first. A client that sends it slowly must not keep others out.
+        var requestHash = await HashRequestAsync(http.Request, http.RequestAborted);
+
         // Waiting here is harmless, because the request holds no connection yet.
         using var permit = await _running.AcquireAsync(1, http.RequestAborted);
         if (!permit.IsAcquired)
@@ -92,13 +96,13 @@ internal sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider c
             return;
         }
 
-        await ExecuteOnceAsync(http, context, clientId, key);
+        await ExecuteOnceAsync(http, context, clientId, key, requestHash);
     }
 
-    private async Task ExecuteOnceAsync(HttpContext http, ModuleDbContext context, string clientId, string key)
+    private async Task ExecuteOnceAsync(
+        HttpContext http, ModuleDbContext context, string clientId, string key, byte[] requestHash)
     {
         var keyHash = SHA256.HashData(Encoding.UTF8.GetBytes($"{clientId}\n{key}"));
-        var requestHash = await HashRequestAsync(http.Request, http.RequestAborted);
         await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, http.RequestAborted);
 
         // The lock belongs to the transaction. It disappears with a lost connection, so a key can never get stuck.
