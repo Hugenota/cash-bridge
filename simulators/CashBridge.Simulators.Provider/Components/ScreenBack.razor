@@ -1,0 +1,9 @@
+@* The back arrow of a screen, displayed in the header by MainLayout. *@
+<SectionContent SectionName="@MainLayout.BackSection">
+  <BackLink Href="@Href" />
+</SectionContent>
+
+@code {
+  [Parameter, EditorRequired]
+  public string Href { get; set; } = string.Empty;
+}

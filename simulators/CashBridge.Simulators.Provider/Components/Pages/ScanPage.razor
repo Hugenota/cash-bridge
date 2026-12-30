@@ -1,0 +1,9 @@
+@page "/scan"
+
+@* The key gives every account a screen of its own, as in PaymentPage. *@
+<ScanScreen @key="@(Account ?? string.Empty)" Account="@Account" />
+
+@code {
+  [SupplyParameterFromQuery]
+  private string? Account { get; set; }
+}

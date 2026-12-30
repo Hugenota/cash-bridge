@@ -1,0 +1,101 @@
+/* A phone application: one column, with the buttons at the bottom of the window. */
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+main {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  width: 100%;
+}
+
+.screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.5;
+  margin: 0 auto;
+  max-width: 28rem;
+  min-width: 0;
+}
+
+.screen p {
+  margin: 0 0 0.75rem;
+}
+
+.screen-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.actions {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: auto;
+  padding-top: 1.5rem;
+}
+
+.screen .rz-button.rz-button-md {
+  min-height: 3.25rem;
+  width: 100%;
+}
+
+.amount {
+  display: block;
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 0.5rem;
+}
+
+.secondary {
+  color: var(--rz-text-secondary-color);
+}
+
+.small {
+  font-size: 0.875rem;
+}
+
+.field-error {
+  align-items: flex-start;
+  color: var(--rz-danger);
+  display: flex;
+  font-weight: 500;
+  gap: 0.375rem;
+}
+
+.visually-hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.account.rz-card {
+  margin-bottom: 1rem;
+  padding: 1rem;
+}
+
+/* The name of the account looks like a part of the card, and not like a field to fill in. */
+.account .rz-dropdown {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  display: flex;
+  height: 2.75rem;
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+  width: auto;
+}
+
+.details.rz-card {
+  margin-bottom: 1rem;
+  padding: 1rem;
+}

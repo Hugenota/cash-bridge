@@ -1,0 +1,90 @@
+@inject IJSRuntime Script
+@inject IStringLocalizer<BankTexts> Texts
+@inject PaymentService Payments
+@inject TimeProvider Clock
+
+@if (_payments is null)
+{
+  return;
+}
+
+@if (_payments.Count == 0)
+{
+  <p class="secondary">@Texts["Withdrawals_Empty"]</p>
+}
+else
+{
+  <ul>
+    @foreach (var payment in _payments.Take(Max ?? int.MaxValue))
+    {
+      var stage = payment.GetStage(Clock.GetUtcNow());
+      <li @key="payment.Id">
+        <a class="withdrawal" href="/payments/@payment.Id">
+          <span class="operator">@payment.OperatorName</span>
+          <MoneyDisplay MinorUnits="payment.PaidAmount ?? payment.Amount" Currency="@payment.Currency" />
+          <span class="time">
+            @FormatTime(payment.CreatedAt)
+            @if (stage == PaymentStage.PartlyPaidOut)
+            {
+              <text> · @Texts["Withdrawals_Of"] <MoneyDisplay MinorUnits="payment.Amount" Currency="@payment.Currency" /></text>
+            }
+          </span>
+          <StatusBadge Status="stage.GetLook()" Text="@Texts[$"Label_{stage}"]" />
+        </a>
+      </li>
+    }
+  </ul>
+
+  @if (_payments.Count > Max)
+  {
+    <p><a href="/withdrawals?account=@AccountId">@Texts["Account_AllWithdrawals"]</a></p>
+  }
+}
+<Ticker Period="TimeSpan.FromSeconds(3)" OnTick="LoadAsync" />
+
+@code {
+  private IReadOnlyList<PaymentView>? _payments;
+  private TimeZoneInfo? _zone;
+
+  [Parameter, EditorRequired]
+  public Guid AccountId { get; set; }
+
+  /// <summary>Shows only the latest ones and a link to the rest.</summary>
+  [Parameter]
+  public int? Max { get; set; }
+
+  protected override Task OnParametersSetAsync() => LoadAsync();
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await using var module = await Script.InvokeAsync<IJSObjectReference>("import", "./Components/WithdrawalList.razor.js");
+      var id = await module.InvokeAsync<string?>("getTimeZone");
+      _zone = id is not null && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone : TimeZoneInfo.Utc;
+      StateHasChanged();
+    }
+  }
+
+  private async Task LoadAsync() => _payments = await Payments.GetHistoryAsync(AccountId, CancellationToken.None);
+
+  // Empty until the browser tells its time zone, so that a wrong hour does not flash.
+  private string? FormatTime(DateTimeOffset time)
+  {
+    if (_zone is null)
+    {
+      return null;
+    }
+
+    var local = TimeZoneInfo.ConvertTime(time, _zone);
+    var today = TimeZoneInfo.ConvertTime(Clock.GetUtcNow(), _zone).Date;
+    var day = (today - local.Date).Days switch
+    {
+      0 => Texts["Withdrawals_Today"].Value,
+      1 => Texts["Withdrawals_Yesterday"].Value,
+      _ => local.ToString(local.Year == today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.CurrentCulture),
+    };
+
+    return $"{day}, {local.ToString("H:mm", CultureInfo.InvariantCulture)}{(_zone == TimeZoneInfo.Utc ? " UTC" : null)}";
+  }
+}

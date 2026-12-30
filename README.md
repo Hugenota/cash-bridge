@@ -46,6 +46,8 @@ dotnet user-secrets set "CashBridge:ClientSecret" "<DEMO_BANK_CLIENT_SECRET>" --
 
 The demo bank opens two accounts, PLN and EUR, with the PIN 1234. The accounts are fictional.
 
+The provider simulator is also the application of the bank's customer. Open it on a phone or in a narrow window next to the ATM. It reads the QR code with the camera, or you can paste the code. Browsers allow the camera only on `localhost` and over HTTPS. The camera uses [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0), stored in the repository with its license.
+
 | Application | Command | Address |
 |---|---|---|
 | API | `dotnet run --project src/CashBridge.Api` | http://localhost:5100 |

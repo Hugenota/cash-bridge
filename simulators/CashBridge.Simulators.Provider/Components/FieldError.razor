@@ -1,0 +1,12 @@
+<p id="@Id" class="field-error" role="alert">
+  <RadzenIcon Icon="error" aria-hidden="true" />
+  <span>@ChildContent</span>
+</p>
+
+@code {
+  [Parameter]
+  public string? Id { get; set; }
+
+  [Parameter, EditorRequired]
+  public RenderFragment? ChildContent { get; set; }
+}

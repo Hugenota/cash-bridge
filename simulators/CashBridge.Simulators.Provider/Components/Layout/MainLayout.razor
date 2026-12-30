@@ -1,0 +1,15 @@
+@inherits LayoutComponentBase
+
+<UiLayout Title="Demo Bank">
+  <HeaderStart><SectionOutlet SectionName="@BackSection" /></HeaderStart>
+  <ChildContent>
+    <div class="screen">
+      @Body
+    </div>
+  </ChildContent>
+</UiLayout>
+
+@code {
+  /// <summary>The place in the header where a screen puts its back arrow.</summary>
+  public const string BackSection = "back";
+}

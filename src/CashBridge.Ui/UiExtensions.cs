@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Radzen;
 
@@ -18,6 +19,7 @@ public static class UiExtensions
         services.AddRadzenComponents();
         services.AddRadzenCookieThemeService(options => options.Name = UiTheme.CookieName);
         services.AddLocalization();
+        services.TryAddSingleton(TimeProvider.System);
         services.Configure<RequestLocalizationOptions>(options => options
             .SetDefaultCulture(UiLanguages.All[0])
             .AddSupportedCultures(UiLanguages.All)
