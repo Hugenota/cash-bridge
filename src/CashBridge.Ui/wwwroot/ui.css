@@ -194,6 +194,12 @@ h1:focus {
   font-size: inherit;
 }
 
+/* A long name of a state takes two lines instead of losing its end. */
+.rz-data-grid .rz-badge {
+  text-align: start;
+  white-space: normal;
+}
+
 .rz-data-grid [aria-selected="true"] small {
   color: inherit;
 }
@@ -244,7 +250,7 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
   color: var(--rz-text-color);
 }
 
-@media (width >= 56.25rem) {
+@media (width >= 64rem) {
   body:has(.side-layout) {
     --rz-dropdown-item-font-size: 0.875rem;
     --rz-input-font-size: 0.875rem;
@@ -264,7 +270,7 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
 
 /* A table of transactions becomes a list: the number and the amount, the state and the time, the place. The cells keep
    their roles, because Radzen writes them down. */
-@media (width < 56.25rem) {
+@media (width < 64rem) {
   .transaction-table :is(table, tbody) {
     display: block;
   }
@@ -306,7 +312,6 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
   .transaction-table .cell-status .rz-badge {
     grid-area: status;
     justify-self: start;
-    white-space: normal;
   }
 
   .transaction-table .cell-place span {

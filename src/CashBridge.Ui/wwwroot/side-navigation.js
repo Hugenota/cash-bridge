@@ -24,7 +24,7 @@ document.addEventListener('toggle', event => {
 }, true);
 
 // In a wide window the navigation is a part of the page.
-matchMedia('(width >= 56.25rem)').addEventListener('change', () => {
+matchMedia('(width >= 64rem)').addEventListener('change', () => {
   const menu = document.querySelector('#side-navigation:popover-open');
   menu?.hidePopover();
 });

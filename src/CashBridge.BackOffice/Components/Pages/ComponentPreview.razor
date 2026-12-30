@@ -20,7 +20,7 @@
       <RadzenDataGridColumn Title="@Texts["Preview_Transaction"]" CssClass="cell-number">
         <Template Context="row"><a href="component-preview">@row.Number</a><small>@row.Time UTC</small></Template>
       </RadzenDataGridColumn>
-      <RadzenDataGridColumn Title="@Texts["Preview_Status"]" CssClass="cell-status" Width="15rem">
+      <RadzenDataGridColumn Title="@Texts["Preview_Status"]" CssClass="cell-status" Width="16.5rem">
         <Template Context="row"><StatusBadge Status="row.Status" /></Template>
       </RadzenDataGridColumn>
       <RadzenDataGridColumn Title="@Texts["Preview_Atm"]" CssClass="cell-place" WhiteSpace="WhiteSpace.Wrap">
