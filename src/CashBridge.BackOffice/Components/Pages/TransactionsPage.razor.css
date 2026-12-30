@@ -1,0 +1,67 @@
+.page-heading {
+  margin-bottom: 1.5rem;
+}
+
+.page-heading h1 {
+  margin-bottom: 0.25rem;
+}
+
+.page-heading p {
+  color: var(--rz-text-secondary-color);
+  margin: 0;
+}
+
+.stale {
+  padding: 0 1rem 1rem;
+}
+
+.skeleton {
+  border-top: 1px solid var(--cb-border);
+  display: grid;
+  gap: 2.75rem;
+  padding: 1.75rem 1rem;
+}
+
+.skeleton span {
+  background: var(--cb-neutral-lighter);
+  border-radius: 0.4375rem;
+  height: 0.875rem;
+}
+
+.pager {
+  align-items: center;
+  border-top: 1px solid var(--cb-border);
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+}
+
+.pager span {
+  color: var(--rz-text-secondary-color);
+  flex: 1;
+}
+
+@media (width >= 75rem) {
+  .with-details .split {
+    align-items: start;
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: minmax(0, 1fr) 26.25rem;
+  }
+}
+
+/* No room for both, so the open transaction takes the place of the list. */
+@media (width < 75rem) {
+  .with-details :is(.tiles, .list) {
+    display: none;
+  }
+
+  .with-details .page-heading {
+    clip-path: inset(50%);
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+}

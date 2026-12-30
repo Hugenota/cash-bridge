@@ -283,7 +283,7 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
     border-top: 1px solid var(--cb-border);
     display: grid;
     gap: 0.25rem 0.75rem;
-    grid-template: "number amount" "status time" "place place" / minmax(0, 1fr) auto;
+    grid-template: "number amount" "status time" "place paid" / minmax(0, 1fr) auto;
     padding: 0.875rem 1rem;
   }
 
@@ -325,6 +325,15 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
 
   .transaction-table .cell-amount strong {
     grid-area: amount;
+  }
+
+  .transaction-table .cell-amount small {
+    grid-area: paid;
+    text-align: end;
+  }
+
+  .transaction-table .cell-bank .rz-cell-data {
+    display: none;
   }
 }
 

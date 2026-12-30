@@ -1,0 +1,94 @@
+@inject TimeProvider Clock
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+<div class="filter-bar">
+  <div class="number-filter">
+    <RadzenIcon Icon="search" aria-hidden="true" />
+    <RadzenTextBox Value="@Filter.Number" Change="number => ChangeAsync(Filter with { Number = TransactionFilter.CleanNumber(number) })" Placeholder="@Texts["Filter_NumberExample"]" MaxLength="50" aria-label="@Texts["Filter_Number"]" aria-describedby="@(Filter.Number is null ? null : "number-hint")" autocomplete="off" spellcheck="false" />
+  </div>
+  <div class="filter-switch">
+    <RadzenButton Icon="tune" Text="@SwitchText" Variant="Variant.Outlined" Click="() => _isOpen = !_isOpen" aria-expanded="@(_isOpen ? "true" : "false")" aria-controls="more-filters" />
+  </div>
+  <div id="more-filters" class="more-filters @(_isOpen ? "open" : null)">
+    <RadzenDropDown TValue="Period" Value="Filter.Period" ValueChanged="ChangePeriodAsync" Data="Periods" TextProperty="Text" ValueProperty="Value" InputAttributes="@Label("Filter_Period")" />
+    @if (Filter.Period == Period.Custom)
+    {
+      <RadzenDatePicker TValue="DateOnly?" Value="Filter.From" ValueChanged="ChangeFromAsync" DateFormat="d MMM yyyy" Max="ToDateTime(Filter.To)" AllowClear="false" InputAttributes="@Label("Filter_From")" ToggleAriaLabel="@Texts["Filter_OpenCalendar"]" />
+      <RadzenDatePicker TValue="DateOnly?" Value="Filter.To" ValueChanged="ChangeToAsync" DateFormat="d MMM yyyy" Min="ToDateTime(Filter.From)" AllowClear="false" InputAttributes="@Label("Filter_To")" ToggleAriaLabel="@Texts["Filter_OpenCalendar"]" />
+    }
+    <RadzenDropDown TValue="string" Value="@ChosenAtm" ValueChanged="ChangeAtmAsync" Data="Atms" TextProperty="Text" ValueProperty="Value" InputAttributes="@Label("Filter_Atm")">
+      <Template Context="option"><span class="@((option as Option)?.CssClass)">@((option as Option)?.Text)</span></Template>
+    </RadzenDropDown>
+    <RadzenDropDown TValue="string" Value="@(Filter.BankId?.ToString() ?? string.Empty)" ValueChanged="ChangeBankAsync" Data="Banks" TextProperty="Text" ValueProperty="Value" InputAttributes="@Label("Filter_Bank")" />
+  </div>
+  @if (Filter.Number is not null)
+  {
+    <p id="number-hint" class="filter-hint">@Texts["Filter_WholeHistory"]</p>
+  }
+</div>
+
+@code {
+  private const string OperatorPrefix = "operator:";
+
+  private bool _isOpen;
+
+  [Parameter, EditorRequired]
+  public TransactionFilter Filter { get; set; } = new();
+
+  [Parameter, EditorRequired]
+  public EventCallback<TransactionFilter> FilterChanged { get; set; }
+
+  /// <summary>Null until the names are loaded.</summary>
+  [Parameter, EditorRequired]
+  public NameDirectory? Names { get; set; }
+
+  private string SwitchText => Filter.HiddenFilterCount == 0
+    ? Texts["Filter_More"]
+    : $"{Texts["Filter_More"]} ({Filter.HiddenFilterCount})";
+
+  private IEnumerable<PeriodOption> Periods => Enum.GetValues<Period>().Select(period => new PeriodOption(period, Texts[$"Period_{period}"]));
+
+  private string ChosenAtm => Filter.OperatorId is { } id ? OperatorPrefix + id : Filter.AtmId?.ToString() ?? string.Empty;
+
+  // The ATMs of an operator follow the operator, who can also be chosen as all of them.
+  private IEnumerable<Option> Atms => (Names?.Operators ?? []).SelectMany(owner => Names!.AtmsOf(owner.Id)
+      .Select(atm => new Option(atm.Id.ToString(), atm.Address, "atm-option"))
+      .Prepend(new Option(OperatorPrefix + owner.Id, Texts["Filter_AllOf", owner.Name], "operator-option")))
+    .Prepend(new Option(string.Empty, Texts["Filter_AllAtms"]));
+
+  private IEnumerable<Option> Banks => (Names?.Banks ?? [])
+    .Select(bank => new Option(bank.Id.ToString(), bank.Name))
+    .Prepend(new Option(string.Empty, Texts["Filter_AllBanks"]));
+
+  private Dictionary<string, object> Label(string text) => new() { ["aria-label"] = Texts[text].Value };
+
+  private static DateTime? ToDateTime(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
+
+  private Task ChangePeriodAsync(Period period)
+  {
+    var today = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime);
+
+    return ChangeAsync(period == Period.Custom
+      ? Filter with { Period = period, From = today.AddDays(-6), To = today }
+      : Filter with { Period = period, From = null, To = null });
+  }
+
+  // Typed dates can be in the wrong order. The other end moves, so there is always a period to show.
+  private Task ChangeFromAsync(DateOnly? from) =>
+    from is null ? Task.CompletedTask : ChangeAsync(Filter with { From = from, To = from > Filter.To ? from : Filter.To });
+
+  private Task ChangeToAsync(DateOnly? to) =>
+    to is null ? Task.CompletedTask : ChangeAsync(Filter with { To = to, From = to < Filter.From ? to : Filter.From });
+
+  private Task ChangeAtmAsync(string value) => value.StartsWith(OperatorPrefix, StringComparison.Ordinal)
+    ? ChangeAsync(Filter with { AtmId = null, OperatorId = Guid.Parse(value[OperatorPrefix.Length..]) })
+    : ChangeAsync(Filter with { AtmId = Guid.TryParse(value, out var id) ? id : null, OperatorId = null });
+
+  private Task ChangeBankAsync(string value) => ChangeAsync(Filter with { BankId = Guid.TryParse(value, out var id) ? id : null });
+
+  private Task ChangeAsync(TransactionFilter filter) => FilterChanged.InvokeAsync(filter with { Page = 1 });
+
+  private sealed record PeriodOption(Period Value, string Text);
+
+  private sealed record Option(string Value, string Text, string? CssClass = null);
+}

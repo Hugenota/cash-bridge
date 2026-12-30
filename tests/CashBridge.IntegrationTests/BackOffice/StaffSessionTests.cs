@@ -4,7 +4,6 @@ using System.Net;
 using BackOffice::CashBridge.BackOffice.Identity;
 using BackOffice::CashBridge.BackOffice.Platform;
 using CashBridge.IntegrationTests.Infrastructure;
-using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -169,15 +168,5 @@ public sealed class StaffSessionTests(PostgresFixture postgres) : BackOfficeTest
         await Should.ThrowAsync<AdminApiException>(() => screen.Api.CheckSessionAsync(CancellationToken));
 
         screen.Watch.State.ShouldBe(SessionState.Refused);
-    }
-
-    /// <summary>What a live connection of the signed-in employee has for itself.</summary>
-    private (AdminApi Api, SessionWatch Watch) OpenScreen()
-    {
-        var services = Staff.Services.CreateScope().ServiceProvider;
-        ((IHostEnvironmentAuthenticationStateProvider)services.GetRequiredService<AuthenticationStateProvider>())
-            .SetAuthenticationState(Task.FromResult(new AuthenticationState(Session.Ticket.Principal)));
-
-        return (services.GetRequiredService<AdminApi>(), services.GetRequiredService<SessionWatch>());
     }
 }

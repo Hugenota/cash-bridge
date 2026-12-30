@@ -2,8 +2,10 @@ extern alias BackOffice;
 
 using System.Collections.Concurrent;
 using BackOffice::CashBridge.BackOffice.Identity;
+using BackOffice::CashBridge.BackOffice.Platform;
 using CashBridge.IntegrationTests.Infrastructure;
 using CashBridge.IntegrationTests.Participants;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,6 +56,16 @@ public abstract class BackOfficeTest(PostgresFixture postgres) : IdentityTest(po
         Logs.Dispose();
         await DisposeAsync();
         GC.SuppressFinalize(this);
+    }
+
+    /// <summary>What a live connection of the signed-in employee has for itself.</summary>
+    private protected (AdminApi Api, SessionWatch Watch) OpenScreen()
+    {
+        var services = Staff.Services.CreateScope().ServiceProvider;
+        ((IHostEnvironmentAuthenticationStateProvider)services.GetRequiredService<AuthenticationStateProvider>())
+            .SetAuthenticationState(Task.FromResult(new AuthenticationState(Session.Ticket.Principal)));
+
+        return (services.GetRequiredService<AdminApi>(), services.GetRequiredService<SessionWatch>());
     }
 
     private protected StaffBrowser NewBrowser() => new(new Dictionary<string, HttpMessageHandler>

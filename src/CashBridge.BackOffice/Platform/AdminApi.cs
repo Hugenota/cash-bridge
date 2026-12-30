@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using CashBridge.BackOffice.Identity;
 using Microsoft.AspNetCore.Components.Authorization;
 
@@ -22,6 +23,30 @@ internal sealed class AdminApi(
     /// <summary>Notices the end of the session and a lost role also on a screen that asks the API for nothing.</summary>
     public Task CheckSessionAsync(CancellationToken cancellationToken) => ReadAsync<object>("admin/participants", cancellationToken);
 
+    /// <param name="query">Built by the filter of the list, with the question mark.</param>
+    /// <param name="cancellationToken">Stops the request.</param>
+    public Task<TransactionPage> GetTransactionsAsync(string query, CancellationToken cancellationToken) =>
+        ReadListAsync<TransactionPage>("admin/transactions" + query, cancellationToken);
+
+    /// <summary>The number of transactions in every state.</summary>
+    public Task<TransactionCounts> CountTransactionsAsync(string query, CancellationToken cancellationToken) =>
+        ReadListAsync<TransactionCounts>("admin/transactions/counts" + query, cancellationToken);
+
+    /// <returns>Null when there is no such transaction.</returns>
+    public Task<TransactionDetails?> FindTransactionAsync(Guid id, CancellationToken cancellationToken) =>
+        ReadAsync<TransactionDetails>($"admin/transactions/{id}", cancellationToken);
+
+    public Task<IReadOnlyList<Device>> GetDevicesAsync(CancellationToken cancellationToken) =>
+        ReadListAsync<IReadOnlyList<Device>>("admin/devices", cancellationToken);
+
+    public Task<IReadOnlyList<Participant>> GetParticipantsAsync(CancellationToken cancellationToken) =>
+        ReadListAsync<IReadOnlyList<Participant>>("admin/participants", cancellationToken);
+
+    /// <summary>For addresses that always exist.</summary>
+    private async Task<T> ReadListAsync<T>(string path, CancellationToken cancellationToken)
+        where T : class =>
+        await ReadAsync<T>(path, cancellationToken) ?? throw new AdminApiException("The API gave nothing.");
+
     /// <returns>Null when the API does not know the thing.</returns>
     /// <exception cref="AdminApiException">The API did not answer, or it refused. <see cref="SessionWatch"/> knows more.</exception>
     private async Task<T?> ReadAsync<T>(string path, CancellationToken cancellationToken)
@@ -40,7 +65,7 @@ internal sealed class AdminApi(
             return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
         }
         catch (Exception exception) when (
-            exception is HttpRequestException or System.Text.Json.JsonException
+            exception is HttpRequestException or JsonException
             || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             throw new AdminApiException("The API did not give the data.", exception);
