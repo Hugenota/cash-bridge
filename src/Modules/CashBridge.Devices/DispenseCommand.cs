@@ -87,7 +87,17 @@ internal sealed class DispenseCommand : AggregateRoot
         return null;
     }
 
-    public void Close() => IsClosed = true;
+    public CloseAnswer Close()
+    {
+        if (Status == CommandStatus.Reported)
+        {
+            return CloseAnswer.AlreadyReported;
+        }
+
+        IsClosed = true;
+
+        return CloseAnswer.Closed;
+    }
 
     public WithdrawalAnswer Withdraw()
     {

@@ -1,7 +1,7 @@
 namespace CashBridge.Devices.Contracts;
 
 /// <summary>
-/// Orders for devices. Both methods save at once, may be repeated with the same order, and do not wait for the device,
+/// Orders for devices. All methods save at once, may be repeated, and do not wait for the device,
 /// so an event handler may call them.
 /// </summary>
 public interface IDispenseCommands
@@ -16,9 +16,9 @@ public interface IDispenseCommands
     Task<WithdrawalAnswer> WithdrawAsync(DispenseOrder order, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Ends a command that a device took over without ever reporting a result. Call it before funds are released, after a
-    /// person has decided that no cash came out. The device can no longer get it by repeating its claim. A result that comes
-    /// later still raises its event, because it is a proof. Changes nothing for an unknown command.
+    /// Ends a command that a device took over without ever reporting a result. Call it before a decision of a person moves
+    /// any money, and go on only after <see cref="CloseAnswer.Closed"/>. The device can no longer get the command by repeating
+    /// its claim. A result that comes later still raises its event, because it is a proof.
     /// </summary>
-    Task CloseAsync(Guid commandId, CancellationToken cancellationToken);
+    Task<CloseAnswer> CloseAsync(Guid commandId, CancellationToken cancellationToken);
 }

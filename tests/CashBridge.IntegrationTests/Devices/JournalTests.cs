@@ -117,6 +117,7 @@ public sealed class JournalTests(PostgresFixture postgres) : CommandTest(postgre
     [InlineData("signature", 3, "signature_invalid")]
     [InlineData("foreign key", 3, "signature_invalid")]
     [InlineData("not JSON", 3, "entry_invalid")]
+    [InlineData("zero character", 3, "entry_invalid")]
     [InlineData("gap", 3, "sequence_gap")]
     [InlineData("swap", 3, "sequence_gap")]
     [InlineData("chain", 3, "chain_broken")]
@@ -135,6 +136,7 @@ public sealed class JournalTests(PostgresFixture postgres) : CommandTest(postgre
             case "gap": signed.RemoveAt(2); break;
             case "swap": (signed[2], signed[3]) = (signed[3], signed[2]); break;
             case "chain": other["previousHash"] = EmptyHash; signed[2] = Signed(Bytes(other)); break;
+            case "zero character": other["type"] = "Test\0"; signed[2] = Signed(Bytes(other)); break;
             case "result": other["type"] = "DispenseResult"; signed[2] = Signed(Bytes(other)); break;
         }
 
@@ -286,13 +288,15 @@ public sealed class JournalTests(PostgresFixture postgres) : CommandTest(postgre
     {
         var order = await ClaimedOrderAsync();
         var other = NewOrder();
-        (await SendAsync(Chain(0, Step(order, "ClaimAttempt"), Step(other, "ClaimAttempt"), Step(order, "DispenseIntent"), Entry(order, 20_000)))).Dispose();
+        var result = Entry(order, 20_000);
+        result["retracted"] = new JsonObject { ["minorUnits"] = 5_000, ["currency"] = "PLN" };
+        (await SendAsync(Chain(0, Step(order, "ClaimAttempt"), Step(other, "ClaimAttempt"), Step(order, "DispenseIntent"), result))).Dispose();
 
         var journal = (await FindAsync(order.CommandId))!;
 
         journal.IsIntact.ShouldBeTrue();
-        journal.Entries.Select(entry => (entry.Sequence, entry.Type, entry.Dispensed?.MinorUnits)).ShouldBe(
-            [(1, "ClaimAttempt", null), (3, "DispenseIntent", null), (4, "DispenseResult", 20_000)]);
+        journal.Entries.Select(entry => (entry.Sequence, entry.Type, entry.Dispensed?.MinorUnits, entry.Retracted?.MinorUnits)).ShouldBe(
+            [(1, "ClaimAttempt", null, null), (3, "DispenseIntent", null, null), (4, "DispenseResult", 20_000, 5_000)]);
         (await FindAsync(Guid.CreateVersion7())).ShouldBeNull();
     }
 

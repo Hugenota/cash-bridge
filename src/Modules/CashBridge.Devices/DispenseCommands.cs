@@ -41,15 +41,16 @@ internal sealed partial class DispenseCommands(
         return answer;
     }
 
-    public async Task CloseAsync(Guid commandId, CancellationToken cancellationToken)
+    public async Task<CloseAnswer> CloseAsync(Guid commandId, CancellationToken cancellationToken)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        if (await LockAsync(commandId, cancellationToken) is { } command)
-        {
-            command.Close();
-            await context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
+        var command = await LockAsync(commandId, cancellationToken)
+            ?? throw new InvalidOperationException($"Command {commandId} was never ordered, so there is nothing to close.");
+        var answer = command.Close();
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return answer;
     }
 
     /// <summary>What the device may take over now, the most urgent first.</summary>

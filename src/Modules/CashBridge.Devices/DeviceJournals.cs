@@ -89,8 +89,15 @@ internal sealed partial class DeviceJournals(
             .Select(e => e.Entry)
             .ToListAsync(cancellationToken);
 
-        return new CommandJournal(!isBroken, [.. entries.Select(e => new CommandJournalEntry(
-            e.Sequence, e.Type, e.Type == DispenseResultEntry.TypeName ? DispenseResultEntry.Read(e.Entry)?.Dispensed : null, e.ReceivedAt))]);
+        return new CommandJournal(!isBroken, [.. entries.Select(Describe)]);
+    }
+
+    private static CommandJournalEntry Describe(JournalEntry entry)
+    {
+        var result = entry.Type == DispenseResultEntry.TypeName ? DispenseResultEntry.Read(entry.Entry) : null;
+
+        return new CommandJournalEntry(
+            entry.Sequence, entry.Type, result?.Dispensed, entry.ReceivedAt, result?.RetractedMinorUnits is null ? null : result.Retracted);
     }
 
     /// <summary>
