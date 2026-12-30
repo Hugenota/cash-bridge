@@ -84,6 +84,13 @@ namespace CashBridge.Transactions.Migrations
                 WHERE dispensed_amount_minor_units IS NOT NULL OR EXISTS (
                     SELECT 1 FROM transactions.transaction_events e WHERE e.withdrawal_id = w.id AND e.name = 'contradictory_result');
 
+                -- A late first result has answered the question about the missing report.
+                UPDATE transactions.withdrawals w SET settled_sequence = answer.sequence
+                FROM transactions.transaction_events answer
+                WHERE answer.withdrawal_id = w.id AND answer.name = 'dispensed' AND EXISTS (
+                    SELECT 1 FROM transactions.transaction_events e
+                    WHERE e.withdrawal_id = w.id AND e.name = 'report_not_found' AND e.sequence < answer.sequence);
+
                 INSERT INTO transactions.outbox_messages (id, event_name, payload, occurred_at, next_attempt_at, status, attempts)
                 SELECT gen_random_uuid(), 'transactions.withdrawal_disputed',
                     jsonb_build_object(
@@ -97,7 +104,9 @@ namespace CashBridge.Transactions.Migrations
                         'occurredAt', e.occurred_at),
                     now(), now(), 'Pending', 0
                 FROM transactions.transaction_events e
-                WHERE e.name IN ('report_not_found', 'impossible_result', 'provider_rejected', 'contradictory_result');
+                JOIN transactions.withdrawals w ON w.id = e.withdrawal_id
+                WHERE e.sequence > w.settled_sequence
+                    AND e.name IN ('report_not_found', 'impossible_result', 'provider_rejected', 'contradictory_result');
                 """);
         }
 
