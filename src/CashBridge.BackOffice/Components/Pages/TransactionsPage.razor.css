@@ -11,6 +11,10 @@
   margin: 0;
 }
 
+.list ::deep .transaction-table {
+  border-top: 1px solid var(--cb-border);
+}
+
 .stale {
   padding: 0 1rem 1rem;
 }
@@ -39,6 +43,10 @@
 .pager span {
   color: var(--rz-text-secondary-color);
   flex: 1;
+}
+
+.pager ::deep .rz-button:disabled {
+  box-shadow: none;
 }
 
 @media (width >= 75rem) {

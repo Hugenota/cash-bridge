@@ -114,7 +114,7 @@ public sealed class StaffSessionTests(PostgresFixture postgres) : BackOfficeTest
 
     [Theory]
     [InlineData(TokenPath)]
-    [InlineData("/admin/participants")]
+    [InlineData("/admin/me")]
     public async Task Api_notResponding_doesNotEndTheSession(string path)
     {
         await Employee.SignInAsync(Home, "olga", StaffPassword);

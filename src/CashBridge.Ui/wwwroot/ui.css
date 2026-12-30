@@ -14,8 +14,10 @@
 
   /* Radzen marks the focus and the chosen date with a second main color, which we do not use. */
   --rz-on-secondary: var(--rz-on-primary);
+  --rz-on-secondary-light: var(--rz-on-primary);
   --rz-on-secondary-lighter: var(--rz-on-primary-lighter);
   --rz-secondary: var(--rz-primary);
+  --rz-secondary-light: var(--rz-primary);
   --rz-secondary-lighter: var(--rz-primary-lighter);
 
   --rz-card-border-radius: var(--cb-card-radius);
@@ -89,6 +91,10 @@ h1:focus {
   min-height: 2.75rem;
   min-width: 2.75rem;
   text-transform: none;
+}
+
+.rz-calendar button {
+  font-family: inherit;
 }
 
 /* Without a fill, because the faded one of the theme is hard to read. */
@@ -307,6 +313,12 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
 
   .transaction-table .cell-number small {
     grid-area: time;
+    text-align: end;
+  }
+
+  /* Leaves the room for the state. A row of another day still has its date. */
+  .transaction-table .today {
+    display: none;
   }
 
   .transaction-table .cell-status .rz-badge {

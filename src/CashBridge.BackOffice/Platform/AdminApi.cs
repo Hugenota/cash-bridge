@@ -21,7 +21,7 @@ internal sealed class AdminApi(
     private static readonly TimeSpan JustSignedIn = TimeSpan.FromSeconds(10);
 
     /// <summary>Notices the end of the session and a lost role also on a screen that asks the API for nothing.</summary>
-    public Task CheckSessionAsync(CancellationToken cancellationToken) => ReadAsync<object>("admin/participants", cancellationToken);
+    public Task CheckSessionAsync(CancellationToken cancellationToken) => ReadAsync<object>("admin/me", cancellationToken);
 
     /// <param name="query">Built by the filter of the list, with the question mark.</param>
     /// <param name="cancellationToken">Stops the request.</param>

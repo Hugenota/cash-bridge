@@ -1,5 +1,7 @@
+using System.Globalization;
 using CashBridge.Ui;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -21,9 +23,12 @@ public static class UiExtensions
         // category does not turn it on.
         services.AddLogging(logging => logging.AddFilter("Microsoft.AspNetCore.SignalR.Internal", LogLevel.Information));
         // English everywhere, whatever the browser or the server prefers. It also gives the format of amounts and dates.
+        // Calendars start on Monday, as is usual where the banks and ATMs are.
+        var culture = new CultureInfo("en") { DateTimeFormat = { FirstDayOfWeek = DayOfWeek.Monday } };
         services.Configure<RequestLocalizationOptions>(options =>
         {
-            options.SetDefaultCulture("en").AddSupportedCultures("en").AddSupportedUICultures("en");
+            options.DefaultRequestCulture = new RequestCulture(culture);
+            options.SupportedCultures = options.SupportedUICultures = [culture];
             options.RequestCultureProviders.Clear();
         });
 
