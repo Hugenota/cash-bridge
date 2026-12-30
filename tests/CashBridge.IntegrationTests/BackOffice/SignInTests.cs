@@ -23,6 +23,21 @@ public sealed class SignInTests(PostgresFixture postgres) : BackOfficeTest(postg
         page.Html.ShouldMatch($"<b[^>]*>{user}</b><small[^>]*>{role}</small>");
     }
 
+    // A browser reads "//host" at the start of an address as another server, which could ask for the password "again".
+    [Theory]
+    [InlineData("/evil.example/x")]
+    [InlineData("/evil.example/x?state=attention")]
+    [InlineData("//evil.example")]
+    [InlineData("%5Cevil.example/x")]
+    [InlineData("%2Fevil.example/x")]
+    public async Task Address_leadingElsewhere_staysInTheBackOfficeAfterTheLogin(string path)
+    {
+        var page = await Employee.SignInAsync(Home + path, "olga", StaffPassword);
+
+        page.Address.Host.ShouldBe(new Uri(Home).Host);
+        Employee.Visited.ShouldAllBe(address => address.Host.EndsWith(".test", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Login_started_sendsTheBrowserToThePublicAddressWithProofKey()
     {

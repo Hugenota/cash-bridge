@@ -34,7 +34,7 @@ dotnet user-secrets set "Identity:Users:admin:Password" "<ADMIN_PASSWORD>" --pro
 dotnet user-secrets set "CashBridge:ClientSecret" "<BACKOFFICE_CLIENT_SECRET>" --project src/CashBridge.BackOffice
 ```
 
-Sign in to the BackOffice as `admin`. It needs the running API. Its session cookie is always `Secure`, which Chrome and Firefox accept on `http://localhost` and Safari does not.
+Sign in to the BackOffice as `admin`. It needs the running API.
 
 The provider simulator needs its own database and the credentials shared with the API:
 
