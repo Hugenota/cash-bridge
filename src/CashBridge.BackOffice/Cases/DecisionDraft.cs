@@ -21,23 +21,25 @@ public sealed partial class DecisionDraft
 
     /// <summary>The amount from 0.01 to the ordered one, or null when the field holds something else.</summary>
     public Money? AmountUpTo(Money ordered) =>
-        ParseMinorUnits(AmountText) is { } amount && amount > 0 && amount <= ordered.MinorUnits ? ordered with { MinorUnits = amount } : null;
+        ParseMinorUnits(AmountText, ordered.Currency) is { } amount && amount > 0 && amount <= ordered.MinorUnits ? ordered with { MinorUnits = amount } : null;
 
     /// <summary>The API counts in the same way.</summary>
     public static bool IsExplained(string? text) => text?.Trim().Length is >= MinTextLength and <= MaxTextLength;
 
-    /// <summary>Strict, because "300,50" could be read as thirty thousand. The currency may be there or not.</summary>
-    private static long? ParseMinorUnits(string? text)
+    /// <summary>Strict, because "300,50" could be read as thirty thousand. The currency may be missing, but not a different one.</summary>
+    private static long? ParseMinorUnits(string? text, string currency)
     {
         var match = Amount().Match(text?.Trim() ?? string.Empty);
 
         return match.Success
+            && match.Groups[2].Value is var symbol
+            && (symbol.Length == 0 || symbol == currency || (symbol, currency) is ("z\u0142", "PLN") or ("\u20ac", "EUR"))
             && decimal.TryParse(match.Groups[1].Value.Replace(",", null, StringComparison.Ordinal), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
             && amount < 1_000_000_000
             ? (long)(amount * 100)
             : null;
     }
 
-    [GeneratedRegex(@"^((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,12})(?:\.[0-9]{1,2})?)[\s\u00a0]*(?:z\u0142|PLN|\u20ac|EUR)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,12})(?:\.[0-9]{1,2})?)[\s\u00a0]*(z\u0142|PLN|\u20ac|EUR)?$", RegexOptions.CultureInvariant)]
     private static partial Regex Amount();
 }
