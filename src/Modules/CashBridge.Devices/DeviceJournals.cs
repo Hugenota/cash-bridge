@@ -1,0 +1,222 @@
+using CashBridge.Devices.Contracts;
+using CashBridge.SharedKernel;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace CashBridge.Devices;
+
+/// <summary>Receives the journals of devices. A device repeats what it is not sure about, so known entries change nothing.</summary>
+internal sealed partial class DeviceJournals(
+    DevicesDbContext context, DispenseCommands commands, TimeProvider clock, ILogger<DeviceJournals> logger) : IDeviceJournals
+{
+    /// <summary>
+    /// Takes entries until the first one that does not fit. A result among them counts exactly like one that was reported
+    /// on its own, so it also settles a withdrawal whose report never came. <paramref name="brokenFrom"/> is set when the
+    /// device itself does not trust its journal any more.
+    /// </summary>
+    public async Task<JournalAnswer> ReceiveAsync(
+        DeviceId device, IReadOnlyList<SignedBytes> entries, long? brokenFrom, CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        // One batch at a time, and no change of the key in the meantime.
+        await context.Database.ExecuteSqlAsync($"SELECT 1 FROM devices.devices WHERE id = {device.Value} FOR NO KEY UPDATE", cancellationToken);
+        if (await context.Keys.AsNoTracking().SingleOrDefaultAsync(k => k.DeviceId == device && k.EndedAt == null, cancellationToken) is not { } key)
+        {
+            // Access has ended since the request came in.
+            return new JournalAnswer(0, JournalErrors.NoKey);
+        }
+
+        var journal = await context.Journals.SingleOrDefaultAsync(j => j.DeviceId == device && j.IsCurrent, cancellationToken);
+        if (journal is not null && entries.Count > 0 && await IsNewStartAsync(journal, key, entries[0], cancellationToken))
+        {
+            journal.Replace(clock.GetUtcNow());
+            LogBroken(device.Value, journal.BrokenFrom!.Value, journal.BreakReason!);
+            // Saved first, because a device has only one current journal.
+            await context.SaveChangesAsync(cancellationToken);
+            journal = null;
+        }
+
+        if (journal is null && entries.Count == 0 && brokenFrom is null)
+        {
+            return new JournalAnswer(0, null);
+        }
+
+        if (journal is null)
+        {
+            journal = DeviceJournal.Start(device, key.Id, clock.GetUtcNow());
+            context.Add(journal);
+        }
+
+        var wasBroken = journal.BrokenFrom is not null;
+        if (!wasBroken)
+        {
+            if (await AddAsync(journal, key, entries, cancellationToken) is { } gap)
+            {
+                return new JournalAnswer(journal.LastSequence, gap);
+            }
+
+            if (brokenFrom is { } from)
+            {
+                journal.Break(from, JournalBreakReasons.ReportedByDevice, clock.GetUtcNow());
+            }
+
+            if (journal.BrokenFrom is { } position)
+            {
+                LogBroken(device.Value, position, journal.BreakReason!);
+            }
+
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return new JournalAnswer(
+            journal.LastSequence, journal.BrokenFrom is null ? null : JournalErrors.Broken, journal.BrokenFrom, journal.BreakReason);
+    }
+
+    public async Task<CommandJournal?> FindAsync(Guid commandId, CancellationToken cancellationToken)
+    {
+        if (await context.Commands.AsNoTracking().SingleOrDefaultAsync(c => c.Id == commandId, cancellationToken) is not { } command)
+        {
+            return null;
+        }
+
+        var isBroken = await context.Journals.AnyAsync(
+            j => j.DeviceId == command.DeviceId && j.BrokenFrom != null && (j.IsCurrent || j.BrokenAt >= command.CreatedAt), cancellationToken);
+        var entries = await context.JournalEntries.AsNoTracking()
+            .Where(e => e.CommandId == commandId)
+            .Join(context.Journals.Where(j => j.DeviceId == command.DeviceId), e => e.JournalId, j => j.Id, (e, j) => new { Entry = e, j.StartedAt })
+            .OrderBy(e => e.StartedAt).ThenBy(e => e.Entry.Sequence)
+            .Select(e => e.Entry)
+            .ToListAsync(cancellationToken);
+
+        return new CommandJournal(!isBroken, [.. entries.Select(Describe)]);
+    }
+
+    private static CommandJournalEntry Describe(JournalEntry entry)
+    {
+        var result = entry.Type == DispenseResultEntry.TypeName ? DispenseResultEntry.Read(entry.Entry) : null;
+
+        return new CommandJournalEntry(
+            entry.Sequence, entry.Type, result?.Dispensed, entry.ReceivedAt, result?.RetractedMinorUnits is null ? null : result.Retracted);
+    }
+
+    /// <summary>
+    /// Whether a device that was registered again begins from the first number with other content. With the same key it would
+    /// be a journal that somebody has replaced.
+    /// </summary>
+    private async Task<bool> IsNewStartAsync(DeviceJournal journal, DeviceKey key, SignedBytes first, CancellationToken cancellationToken)
+    {
+        if (journal.KeyId == key.Id
+            || journal is { LastSequence: 0, BrokenFrom: null }
+            || !key.Verifies(first.Entry, first.Signature)
+            || JournalEntryHeader.Read(first.Entry) is not { Sequence: 1 })
+        {
+            return false;
+        }
+
+        return await FindEntryAsync(journal, 1, cancellationToken) is not { } known || !known.Entry.AsSpan().SequenceEqual(first.Entry);
+    }
+
+    /// <summary>
+    /// Stops at the first entry that breaks the journal. Returns an error only when the batch starts too far: then the server
+    /// has lost entries that the device still has, which is no fault of the device.
+    /// </summary>
+    private async Task<Error?> AddAsync(
+        DeviceJournal journal, DeviceKey key, IReadOnlyList<SignedBytes> entries, CancellationToken cancellationToken)
+    {
+        var expected = 0L;
+        foreach (var (entry, signature) in entries)
+        {
+            var isFirst = expected == 0;
+            var at = isFirst ? journal.LastSequence + 1 : expected;
+            var header = JournalEntryHeader.Read(entry);
+            var reason = !key.Verifies(entry, signature) ? JournalBreakReasons.SignatureInvalid
+                : header is null ? JournalBreakReasons.EntryInvalid
+                : !isFirst && header.Sequence != expected ? JournalBreakReasons.SequenceGap
+                : null;
+            if (reason is null && isFirst)
+            {
+                if (header!.Sequence > at)
+                {
+                    return JournalErrors.Gap;
+                }
+
+                at = header.Sequence;
+            }
+
+            reason ??= at > journal.LastSequence
+                ? await AddNewAsync(journal, key, header!, entry, signature, cancellationToken)
+                : (await FindEntryAsync(journal, at, cancellationToken))!.Entry.AsSpan().SequenceEqual(entry) ? null : JournalBreakReasons.Conflict;
+            if (reason is not null)
+            {
+                journal.Break(at, reason, clock.GetUtcNow());
+
+                return null;
+            }
+
+            expected = at + 1;
+        }
+
+        return null;
+    }
+
+    /// <summary>Returns the reason why the entry breaks the journal, or null.</summary>
+    private async Task<string?> AddNewAsync(
+        DeviceJournal journal, DeviceKey key, JournalEntryHeader header, byte[] entry, byte[] signature, CancellationToken cancellationToken)
+    {
+        if (header.PreviousHash != journal.LastHash)
+        {
+            return JournalBreakReasons.ChainBroken;
+        }
+
+        // A device that got the identity of another one goes on with the same journal. The old entries are not its own.
+        var isOwn = header.DeviceId == journal.DeviceId.Value;
+        DispenseResultEntry? result = null;
+        if (isOwn && header.Type == DispenseResultEntry.TypeName && (result = DispenseResultEntry.Read(entry)) is null)
+        {
+            return JournalBreakReasons.EntryInvalid;
+        }
+
+        journal.Add(header.Sequence, entry, key.Id);
+        context.Add(new JournalEntry
+        {
+            JournalId = journal.Id,
+            Sequence = header.Sequence,
+            Type = header.Type,
+            CommandId = isOwn ? header.CommandId : null,
+            KeyId = key.Id,
+            Entry = entry,
+            Signature = signature,
+            ReceivedAt = clock.GetUtcNow(),
+        });
+        if (result is not null && !(await commands.RecordAsync(result, entry, signature, key, cancellationToken)).IsSuccess)
+        {
+            LogResultNotAccepted(journal.DeviceId.Value, header.Sequence, result.CommandId);
+        }
+
+        return null;
+    }
+
+    private Task<JournalEntry?> FindEntryAsync(DeviceJournal journal, long sequence, CancellationToken cancellationToken) =>
+        context.JournalEntries.AsNoTracking()
+            .SingleOrDefaultAsync(e => e.JournalId == journal.Id && e.Sequence == sequence, cancellationToken);
+
+    [LoggerMessage(LogLevel.Error, "The journal of device {DeviceId} cannot be trusted from entry {Sequence}: {Reason}")]
+    private partial void LogBroken(Guid deviceId, long sequence, string reason);
+
+    [LoggerMessage(LogLevel.Warning, "Entry {Sequence} of device {DeviceId} has a result that does not fit command {CommandId}")]
+    private partial void LogResultNotAccepted(Guid deviceId, long sequence, Guid commandId);
+}
+
+internal sealed record SignedBytes(byte[] Entry, byte[] Signature);
+
+/// <summary><paramref name="LastSequence"/> is the last entry that the server has. The device goes on with the next one.</summary>
+internal sealed record JournalAnswer(long LastSequence, Error? Error, long? BrokenFrom = null, string? Reason = null);
+
+internal static class JournalErrors
+{
+    public static readonly Error Broken = new("journal_broken", "The journal cannot be trusted from the given entry. Put the device out of service.");
+    public static readonly Error Gap = new("journal_gap", "Entries between the last known one and the first sent one are missing. Send them first.");
+    public static readonly Error NoKey = new("invalid_transition", "The device has no key any more.");
+    public static readonly Error Invalid = new("journal_request_invalid", "Send at most 100 entries, each with a signature, in base64.");
+}

@@ -52,6 +52,9 @@ internal sealed class DeviceJournal : IDisposable
 
     public JournalState State { get; private set; } = new();
 
+    /// <summary>The number of the last entry.</summary>
+    public long Last => _last;
+
     public JournalEntry Append(DeviceIdentity identity, JournalEntry entry)
     {
         lock (_lock)
@@ -110,12 +113,26 @@ internal sealed class DeviceJournal : IDisposable
     {
         lock (_lock)
         {
+            // A new signature under a changed entry would make it look right.
+            ThrowIfBroken();
             using var command = Command("SELECT bytes, signature, key_id FROM entries WHERE sequence = $1", sequence);
             using var reader = command.ExecuteReader();
             reader.Read();
             var bytes = reader.GetFieldValue<byte[]>(0);
 
             return (bytes, reader.GetString(2) == identity.KeyId ? reader.GetFieldValue<byte[]>(1) : Sign(identity, bytes));
+        }
+    }
+
+    /// <summary>
+    /// Takes no more entries, because the server knows something about this journal that does not fit. The next start asks the
+    /// server again before anything else, so this is not stored.
+    /// </summary>
+    public void Distrust(long from)
+    {
+        lock (_lock)
+        {
+            BrokenAt ??= from;
         }
     }
 

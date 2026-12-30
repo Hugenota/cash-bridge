@@ -15,6 +15,10 @@ internal sealed class DevicesDbContext(DbContextOptions<DevicesDbContext> option
 
     public DbSet<DispenseResult> Results => Set<DispenseResult>();
 
+    public DbSet<DeviceJournal> Journals => Set<DeviceJournal>();
+
+    public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -59,6 +63,29 @@ internal sealed class DevicesDbContext(DbContextOptions<DevicesDbContext> option
             // The rule of the aggregate once more: a command never has two binding results.
             result.HasIndex(r => r.CommandId, "Binding").HasDatabaseName("ix_dispense_results_binding").IsUnique().HasFilter("is_binding");
             result.HasIndex(r => r.CommandId);
+        });
+
+        modelBuilder.Entity<DeviceJournal>(journal =>
+        {
+            journal.ToTable("device_journals");
+            journal.Property(j => j.Id).ValueGeneratedNever();
+            journal.Property(j => j.StartedAt);
+            journal.Property(j => j.LastHash).HasMaxLength(64);
+            journal.Property(j => j.BreakReason).HasMaxLength(40);
+            journal.HasOne<Device>().WithMany().HasForeignKey(j => j.DeviceId).OnDelete(DeleteBehavior.Restrict);
+            journal.HasOne<DeviceKey>().WithMany().HasForeignKey(j => j.KeyId).OnDelete(DeleteBehavior.Restrict);
+            journal.HasIndex(j => j.DeviceId, "Current").HasDatabaseName("ix_device_journals_current").IsUnique().HasFilter("is_current");
+            journal.HasIndex(j => j.DeviceId);
+        });
+
+        modelBuilder.Entity<JournalEntry>(entry =>
+        {
+            entry.ToTable("journal_entries");
+            entry.HasKey(e => new { e.JournalId, e.Sequence });
+            entry.Property(e => e.Type).HasMaxLength(JournalEntryHeader.MaxTypeLength);
+            entry.HasOne<DeviceJournal>().WithMany().HasForeignKey(e => e.JournalId).OnDelete(DeleteBehavior.Restrict);
+            entry.HasOne<DeviceKey>().WithMany().HasForeignKey(e => e.KeyId).OnDelete(DeleteBehavior.Restrict);
+            entry.HasIndex(e => e.CommandId);
         });
 
         modelBuilder.Entity<DeviceAction>(action =>

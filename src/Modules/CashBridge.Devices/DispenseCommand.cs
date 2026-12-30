@@ -47,6 +47,12 @@ internal sealed class DispenseCommand : AggregateRoot
     /// <summary>The binding amount, set together with <see cref="CommandStatus.Reported"/>.</summary>
     public long? DispensedMinorUnits { get; private set; }
 
+    /// <summary>The part of the binding amount that the device took back, or null when there was none.</summary>
+    public long? RetractedMinorUnits { get; private set; }
+
+    /// <summary>Set when somebody has decided without a result. The device cannot repeat its claim any more.</summary>
+    public bool IsClosed { get; private set; }
+
     public bool IsClaimable(DateTimeOffset now) => Status == CommandStatus.Pending && ClaimDeadline > now;
 
     public bool Matches(DispenseOrder order) =>
@@ -58,6 +64,11 @@ internal sealed class DispenseCommand : AggregateRoot
         if (Status == CommandStatus.Reported)
         {
             return CommandErrors.AlreadyReported;
+        }
+
+        if (IsClosed)
+        {
+            return CommandErrors.Expired;
         }
 
         if (Status == CommandStatus.Claimed)
@@ -74,6 +85,18 @@ internal sealed class DispenseCommand : AggregateRoot
         Raise(new DispenseClaimed(Id, TransactionId, DeviceId));
 
         return null;
+    }
+
+    public CloseAnswer Close()
+    {
+        if (Status == CommandStatus.Reported)
+        {
+            return CloseAnswer.AlreadyReported;
+        }
+
+        IsClosed = true;
+
+        return CloseAnswer.Closed;
     }
 
     public WithdrawalAnswer Withdraw()
@@ -93,20 +116,24 @@ internal sealed class DispenseCommand : AggregateRoot
     }
 
     /// <summary>Accepts the first result after a claim, and the same one again. Returns why any other cannot be true.</summary>
-    public Error? Report(Money dispensed)
+    public Error? Report(DispenseResultEntry result)
     {
+        var dispensed = result.Dispensed;
+        var retracted = result.RetractedMinorUnits;
         if (Status == CommandStatus.Claimed)
         {
-            (Status, DispensedMinorUnits) = (CommandStatus.Reported, dispensed.MinorUnits);
-            Raise(new DispenseReported(Id, TransactionId, DeviceId, dispensed));
+            (Status, DispensedMinorUnits, RetractedMinorUnits) = (CommandStatus.Reported, dispensed.MinorUnits, retracted);
+            Raise(new DispenseReported(
+                Id, TransactionId, DeviceId, dispensed, result.Sequence, retracted is null ? null : result.Retracted));
 
             return null;
         }
 
         return Status != CommandStatus.Reported ? CommandErrors.NotClaimed
-            : DispensedMinorUnits != dispensed.MinorUnits ? CommandErrors.ResultConflict
+            : (DispensedMinorUnits, RetractedMinorUnits) != (dispensed.MinorUnits, retracted) ? CommandErrors.ResultConflict
             : null;
     }
 
-    public void Contradict(Money dispensed) => Raise(new DispenseContradicted(Id, TransactionId, DeviceId, dispensed));
+    public void Contradict(DispenseResultEntry result) =>
+        Raise(new DispenseContradicted(Id, TransactionId, DeviceId, result.Dispensed, result.Sequence));
 }

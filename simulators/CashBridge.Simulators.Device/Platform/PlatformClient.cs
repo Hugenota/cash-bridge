@@ -40,6 +40,16 @@ internal sealed class PlatformClient(IHttpClientFactory httpClients)
     public Task<Answer<object>> ReportAsync(Guid commandId, byte[] entry, byte[] signature, CancellationToken cancellationToken) =>
         SendAsync<object>(HttpMethod.Post, $"v1/device/commands/{commandId}/result", new { entry, signature }, null, cancellationToken);
 
+    /// <summary><paramref name="brokenFrom"/> tells the server that the journal cannot be trusted any more.</summary>
+    public Task<Answer<JournalPosition>> SendJournalAsync(
+        IEnumerable<(byte[] Bytes, byte[] Signature)> entries, long? brokenFrom, CancellationToken cancellationToken) =>
+        SendAsync<JournalPosition>(
+            HttpMethod.Post,
+            "v1/device/journal",
+            new { entries = entries.Select(entry => new { entry = entry.Bytes, signature = entry.Signature }), brokenFrom },
+            null,
+            cancellationToken);
+
     private async Task<Answer<T>> SendAsync<T>(
         HttpMethod method, string path, object? body, string? key, CancellationToken cancellationToken, string client = HttpClientName)
         where T : class
@@ -86,20 +96,23 @@ internal sealed class PlatformClient(IHttpClientFactory httpClients)
             throw new HttpRequestException($"The answer was {(int)response.StatusCode}.");
         }
 
-        var code = response.StatusCode == HttpStatusCode.Forbidden
-            ? Refusals.Forbidden
-            : (await response.Content.ReadFromJsonAsync<Problem>(cancellationToken))?.Code;
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return new Answer<T>(null, Refusals.Forbidden);
+        }
 
-        return new Answer<T>(null, code ?? throw new JsonException("A refusal without a code."));
+        var problem = await response.Content.ReadFromJsonAsync<Problem>(cancellationToken);
+
+        return new Answer<T>(null, problem?.Code ?? throw new JsonException("A refusal without a code."), problem.BrokenFrom);
     }
 
-    private sealed record Problem(string? Code);
+    private sealed record Problem(string? Code, long? BrokenFrom);
 }
 
 internal sealed class PlatformUnavailableException(string message, Exception inner) : Exception(message, inner);
 
-/// <summary>The content of a success, or the code of a refusal.</summary>
-internal sealed record Answer<T>(T? Value, string? Refusal)
+/// <summary>The content of a success, or the code of a refusal. Only a broken journal has <paramref name="BrokenFrom"/>.</summary>
+internal sealed record Answer<T>(T? Value, string? Refusal, long? BrokenFrom = null)
     where T : class;
 
 internal static class Refusals
@@ -109,9 +122,14 @@ internal static class Refusals
 
     public const string DeviceBusy = "device_busy";
     public const string KeyInvalid = "public_key_invalid";
+    public const string JournalBroken = "journal_broken";
+    public const string JournalGap = "journal_gap";
 }
 
 internal sealed record Registration([property: JsonRequired] Guid DeviceId);
+
+/// <summary>The last entry that the server has.</summary>
+internal sealed record JournalPosition([property: JsonRequired] long LastSequence);
 
 internal sealed record OwnState(
     [property: JsonRequired] string OperatorName, [property: JsonRequired] string Address, [property: JsonRequired] bool IsActive);
