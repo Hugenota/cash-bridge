@@ -210,6 +210,33 @@ public sealed class WithdrawalAcceptanceTests(PostgresFixture postgres) : Transa
         (await StatusAsync(id)).ShouldBe("Reversed");
     }
 
+    /// <summary>A few slow bodies of one device must not take the places of all the other clients.</summary>
+    [Fact]
+    public async Task ManyRequestsWithUnfinishedBodies_ofOneClient_doNotStopTheOthers()
+    {
+        var id = await StartedAsync();
+        var gate = new TaskCompletionSource();
+        var started = new CountdownEvent(60);
+        var slow = Enumerable.Range(0, 60).Select(async _ =>
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/device/sessions") { Content = new UnfinishedBody(started, gate.Task) };
+            request.Headers.Authorization = new("Bearer", Token);
+            request.Headers.Add("Idempotency-Key", RequestKey());
+            (await Caller.SendAsync(request, CancellationToken)).Dispose();
+        }).ToList();
+        started.Wait(TimeSpan.FromSeconds(10), CancellationToken).ShouldBeTrue();
+        await Task.Delay(500, CancellationToken);
+
+        var other = StepAsync(id, "decline");
+        var first = await Task.WhenAny(other, Task.Delay(TimeSpan.FromSeconds(5), CancellationToken));
+        gate.SetResult();
+        await Task.WhenAll(slow);
+        started.Dispose();
+
+        first.ShouldBeSameAs(other, "The other client waited for the bodies of this one.");
+        (await other).Status.ShouldBe(HttpStatusCode.OK);
+    }
+
     // A-02, A-13
     [Fact]
     public async Task TokenOfTheOtherSide_used_isForbidden()
@@ -437,5 +464,25 @@ public sealed class WithdrawalAcceptanceTests(PostgresFixture postgres) : Transa
         }
 
         return text.ToString();
+    }
+
+    /// <summary>Sends the first byte and keeps the rest until the gate opens.</summary>
+    private sealed class UnfinishedBody(CountdownEvent started, Task gate) : HttpContent
+    {
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            await stream.WriteAsync("{"u8.ToArray());
+            await stream.FlushAsync();
+            started.Signal();
+            await gate;
+            await stream.WriteAsync("}"u8.ToArray());
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 2;
+
+            return true;
+        }
     }
 }
