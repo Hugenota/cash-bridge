@@ -39,6 +39,7 @@ public static class TransactionsModule
     {
         DeviceEndpoints.Map(endpoints);
         PartnerEndpoints.Map(endpoints);
+        AdminEndpoints.Map(endpoints);
 
         return endpoints;
     }
