@@ -204,6 +204,20 @@ public sealed class AtmPanelTests(PostgresFixture postgres) : AtmScreenTest(post
         ButtonsOf(Panel).ShouldNotContain("Show older");
     }
 
+    [Fact]
+    public async Task Journal_unreadable_isLoggedAndThePageLivesOn()
+    {
+        await OpenRegisteredAsync();
+        LoseJournal();
+
+        await Atm.FinishAsync(CancellationToken);
+
+        Page.WaitForAssertion(() => Logs.Messages.ShouldContain(message => message.Contains("could not follow the device", StringComparison.Ordinal)));
+        await PressAsync("Other amount");
+        SeeHeading("Enter amount");
+        JournalRows().Count.ShouldBe(1);
+    }
+
     private async Task StartUnknownResultAsync(Func<Notes, Notes> dispensed)
     {
         Dispenser.Behaviour = dispensed;

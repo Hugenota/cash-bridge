@@ -20,6 +20,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using DeviceJournal = DeviceSimulator::CashBridge.Simulators.Device.Journal.DeviceJournal;
 
 namespace CashBridge.IntegrationTests.DeviceSimulator;
 
@@ -127,6 +128,9 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
         await StopAsync();
         await StartAsync();
     }
+
+    /// <summary>From now on every read of the journal fails.</summary>
+    private protected void LoseJournal() => _device!.Services.GetRequiredService<DeviceJournal>().Dispose();
 
     /// <summary>Loads pages of the running device.</summary>
     private protected HttpClient CreateBrowser() => _device!.CreateClient();

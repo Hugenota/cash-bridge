@@ -4,9 +4,12 @@ using Microsoft.AspNetCore.Components;
 namespace CashBridge.Simulators.Device.Components;
 
 /// <summary>A part of the page that draws itself again after every change of the device.</summary>
-public abstract class EngineComponent : ComponentBase, IDisposable
+public abstract partial class EngineComponent : ComponentBase, IDisposable
 {
     private ExecutionContext? _page;
+
+    [Inject]
+    private ILogger<EngineComponent> Logger { get; set; } = null!;
 
     [Inject]
     private protected AtmEngine Engine { get; set; } = null!;
@@ -42,7 +45,19 @@ public abstract class EngineComponent : ComponentBase, IDisposable
     // customer, which belongs to the context of the page.
     private void OnEngineChanged() => ExecutionContext.Run(_page!, _ => _ = InvokeAsync(() =>
     {
-        Update();
-        StateHasChanged();
+        try
+        {
+            Update();
+            StateHasChanged();
+        }
+#pragma warning disable CA1031 // The next change tries again, so one lost read must not end the page.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            LogFailed(Logger, exception);
+        }
     }), null);
+
+    [LoggerMessage(LogLevel.Error, "A part of the page could not follow the device")]
+    private static partial void LogFailed(ILogger logger, Exception exception);
 }

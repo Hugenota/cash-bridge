@@ -7,6 +7,7 @@ using CashBridge.IntegrationTests.Infrastructure;
 using DeviceSimulator::CashBridge.Simulators.Device.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace CashBridge.IntegrationTests.DeviceSimulator;
 
@@ -44,6 +45,7 @@ public abstract class AtmScreenTest(PostgresFixture postgres) : AtmTest(postgres
         _browser.Services.AddSingleton<TimeProvider>(DeviceClock);
         _browser.Services.AddCashBridgeUi();
         _browser.Services.AddSingleton(Atm);
+        _browser.Services.AddSingleton<ILoggerFactory>(new LoggerFactory([Logs]));
         _browser.JSInterop.Mode = JSRuntimeMode.Loose;
         Focus = _browser.JSInterop.SetupModule("./Components/CustomerScreen.razor.js");
         Focus.Mode = JSRuntimeMode.Loose;
