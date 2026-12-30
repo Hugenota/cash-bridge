@@ -92,12 +92,13 @@ public abstract class TransactionsApiTest(PostgresFixture postgres) : CommandTes
             SELECT EXISTS (SELECT 1 FROM transactions.outbox_messages WHERE status = 'Pending')
                 OR EXISTS (SELECT 1 FROM devices.outbox_messages WHERE status = 'Pending')
                 OR EXISTS (SELECT 1 FROM sessions.outbox_messages WHERE status = 'Pending')
-                OR EXISTS (SELECT 1 FROM transactions.withdrawals WHERE next_provider_attempt_at <= {Api.Clock.GetUtcNow()}) AS "Value"
+                OR EXISTS (SELECT 1 FROM transactions.withdrawals WHERE next_provider_attempt_at <= {Api.Clock.GetUtcNow()} OR deadline_at <= {Api.Clock.GetUtcNow()}) AS "Value"
             """).SingleAsync(limit.Token)))
         {
             await Server.Services.GetRequiredService<OutboxDispatcher<SessionsDbContext>>().DispatchBatchAsync(limit.Token);
             await Server.Services.GetRequiredService<OutboxDispatcher<TransactionsDbContext>>().DispatchBatchAsync(limit.Token);
             await Server.Services.GetRequiredService<OutboxDispatcher<DevicesDbContext>>().DispatchBatchAsync(limit.Token);
+            await Server.Services.GetRequiredService<WithdrawalDeadlines>().RunDueAsync(limit.Token);
             await Server.Services.GetRequiredService<ProviderOperations>().RunDueAsync(limit.Token);
         }
     }

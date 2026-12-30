@@ -50,7 +50,7 @@ public sealed class WithdrawalStorageTests(PostgresFixture postgres) : Withdrawa
 
             await Task.WhenAll(Enumerable.Range(0, 30).Select(i => ChangeAsync(id, w => results.Add((i % 3) switch
             {
-                0 => w.Authorize($"hold-{i}", Amount, $"bank-{i}", Now),
+                0 => w.Authorize($"hold-{round}-{i}", Amount, $"bank-{i}", Now, Times),
                 1 => w.Cancel($"bank-{i}", Now),
                 _ => w.Decline($"bank-{i}", Now),
             }))));
@@ -76,7 +76,7 @@ public sealed class WithdrawalStorageTests(PostgresFixture postgres) : Withdrawa
         var stale = await context.Withdrawals.SingleAsync(w => w.Id == id, CancellationToken);
         await ChangeAsync(id, w => w.Cancel("bank", Now));
 
-        stale.Authorize("hold-1", Amount, "bank", Now);
+        stale.Authorize("hold-1", Amount, "bank", Now, Times);
 
         await Should.ThrowAsync<DbUpdateException>(() => context.SaveChangesAsync(CancellationToken));
         (await LoadAsync(id)).Status.ShouldBe(WithdrawalStatus.Cancelled);

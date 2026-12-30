@@ -134,7 +134,7 @@ public sealed class ProviderOperationsTests(PostgresFixture postgres) : Withdraw
     {
         for (var i = 0; i < 25; i++)
         {
-            await CreateDispensedAsync(50_000);
+            await CreateDispensedAsync(50_000, $"hold-{i}");
         }
 
         await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => RunAsync()));

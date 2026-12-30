@@ -10,6 +10,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace CashBridge.Transactions;
 
@@ -17,6 +19,9 @@ namespace CashBridge.Transactions;
 internal static class PartnerEndpoints
 {
     private static readonly Error NotFound = new("transaction_not_found", "There is no such transaction.");
+
+    private static readonly Error HoldAlreadyUsed =
+        new("hold_already_used", "This hold already pays for another withdrawal.");
 
     private static readonly Error Suspended =
         new("participant_suspended", "A suspended participant cannot start new operations.");
@@ -31,8 +36,14 @@ internal static class PartnerEndpoints
         var transaction = partner.MapGroup("transactions/{id:guid}");
         transaction.MapGet("", FindAsync).RequireAuthorization(AccessPolicies.Partner);
         transaction.MapPost("authorize", (
-            Guid id, AuthorizeRequest request, ClaimsPrincipal user, TransactionsDbContext context, TimeProvider clock, CancellationToken cancellationToken) =>
-            ChangeAsync(id, user, context, clock, (w, actor, now) => Task.FromResult(w.Authorize(request.HoldReference, request.Amount, actor, now)), cancellationToken))
+            Guid id,
+            AuthorizeRequest request,
+            ClaimsPrincipal user,
+            TransactionsDbContext context,
+            IOptions<WithdrawalTimes> times,
+            TimeProvider clock,
+            CancellationToken cancellationToken) =>
+            ChangeAsync(id, user, context, clock, (w, actor, now) => Task.FromResult(w.Authorize(request.HoldReference, request.Amount, actor, now, times.Value)), cancellationToken))
             .RequireAuthorization(AccessPolicies.Provider)
             .RequireIdempotency<TransactionsDbContext>();
         transaction.MapPost("decline", (
@@ -110,7 +121,16 @@ internal static class PartnerEndpoints
         }
 
         var result = await change(withdrawal, $"client:{user.FindFirst("sub")!.Value}", clock.GetUtcNow());
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { ConstraintName: TransactionsDbContext.HoldIndex })
+        {
+            // Nothing has been saved, so there is no command for the device either.
+            return HoldAlreadyUsed.ToProblem();
+        }
 
         return result.IsSuccess ? View(withdrawal, clock) : result.Error.ToProblem();
     }

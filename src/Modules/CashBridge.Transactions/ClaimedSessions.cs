@@ -3,6 +3,7 @@ using CashBridge.SharedKernel;
 using CashBridge.SharedKernel.Events;
 using CashBridge.SharedKernel.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace CashBridge.Transactions;
 
@@ -11,7 +12,8 @@ namespace CashBridge.Transactions;
 /// so the process may stop between the two steps. The event about the claim then creates the missing transaction.
 /// </summary>
 [EventHandlerName("transactions.create_claimed_withdrawal")]
-internal sealed class ClaimedSessions(ISessions sessions, TransactionsDbContext context) : IIntegrationEventHandler<SessionClaimed>
+internal sealed class ClaimedSessions(ISessions sessions, TransactionsDbContext context, IOptions<WithdrawalTimes> times)
+    : IIntegrationEventHandler<SessionClaimed>
 {
     /// <summary>Must run inside a database transaction, as an endpoint with an idempotency key does.</summary>
     public async Task<Result<WithdrawalTransaction>> ClaimAsync(
@@ -35,7 +37,7 @@ internal sealed class ClaimedSessions(ISessions sessions, TransactionsDbContext 
             return existing;
         }
 
-        var withdrawal = WithdrawalTransaction.From(claim);
+        var withdrawal = WithdrawalTransaction.From(claim, times.Value);
         context.Add(withdrawal);
         await context.SaveChangesAsync(cancellationToken);
 
