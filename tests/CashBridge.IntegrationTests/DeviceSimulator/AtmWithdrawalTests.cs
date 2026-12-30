@@ -150,6 +150,27 @@ public sealed class AtmWithdrawalTests(PostgresFixture postgres) : AtmTest(postg
         View.Screen.ShouldBe(AtmScreen.ChooseAmount);
     }
 
+    /// <summary>The screen shows how much time is left, so a state without the deadline cannot be shown.</summary>
+    [Theory]
+    [InlineData("WaitingForScan")]
+    [InlineData("WaitingForConsent")]
+    public async Task Deadline_missingInTheAnswer_countsAsNoAnswer(string status)
+    {
+        await StartAsync(withCode: true);
+        await StartWithdrawalAsync();
+        Sessions.Status = status;
+        Sessions.HidesDeadline = true;
+
+        await StepAsync();
+        (View.Screen, View.IsReconnecting).ShouldBe((AtmScreen.ScanCode, true));
+        View.ExpiresAt.ShouldNotBeNull();
+
+        Sessions.HidesDeadline = false;
+        await StepAsync();
+        View.IsReconnecting.ShouldBeFalse();
+        View.ExpiresAt.ShouldNotBeNull();
+    }
+
     [Fact]
     public async Task Connection_lostWithoutOperation_takesTheDeviceOutOfService()
     {

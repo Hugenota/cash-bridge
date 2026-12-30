@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CashBridge.Simulators.Provider.Customers;
+using CashBridge.Simulators.Provider.Failures;
 
 namespace CashBridge.Simulators.Provider.Platform;
 
@@ -28,7 +29,8 @@ internal sealed record ClaimedSession(
 }
 
 /// <summary>Calls the Partner API of CashBridge. No method throws when CashBridge does not answer.</summary>
-internal sealed partial class PartnerApiClient(IHttpClientFactory httpClients, TimeProvider clock, ILogger<PartnerApiClient> logger)
+internal sealed partial class PartnerApiClient(
+    IHttpClientFactory httpClients, BankFailures failures, TimeProvider clock, ILogger<PartnerApiClient> logger)
 {
     public const string HttpClientName = "cashbridge";
     private const int LostClaims = 3;
@@ -87,14 +89,20 @@ internal sealed partial class PartnerApiClient(IHttpClientFactory httpClients, T
     public async Task<bool> AuthorizeAsync(
         Guid transactionId, Guid idempotencyKey, Guid hold, AmountDto amount, CancellationToken cancellationToken)
     {
-        var (status, _, _) = await SendAsync(
-            HttpMethod.Post,
-            $"v1/partner/transactions/{transactionId}/authorize",
-            idempotencyKey,
-            new { holdReference = hold.ToString(), amount },
-            cancellationToken);
+        var (status, _, _) = await SendOnceAsync(idempotencyKey);
+        if (failures.Take(BankFailure.DuplicateCallback) is { } duplicate)
+        {
+            await SendOnceAsync(duplicate.NewKey == true ? Guid.CreateVersion7() : idempotencyKey);
+        }
 
         return status is >= 200 and < 300;
+
+        Task<(int? Status, byte[] Body, TimeSpan? RetryAfter)> SendOnceAsync(Guid key) => SendAsync(
+            HttpMethod.Post,
+            $"v1/partner/transactions/{transactionId}/authorize",
+            key,
+            new { holdReference = hold.ToString(), amount },
+            cancellationToken);
     }
 
     public Task DeclineAsync(Guid transactionId, CancellationToken cancellationToken) =>

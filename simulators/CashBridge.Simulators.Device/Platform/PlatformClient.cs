@@ -40,13 +40,17 @@ internal sealed class PlatformClient(IHttpClientFactory httpClients)
     public Task<Answer<object>> ReportAsync(Guid commandId, byte[] entry, byte[] signature, CancellationToken cancellationToken) =>
         SendAsync<object>(HttpMethod.Post, $"v1/device/commands/{commandId}/result", new { entry, signature }, null, cancellationToken);
 
-    /// <summary><paramref name="brokenFrom"/> tells the server that the journal cannot be trusted any more.</summary>
+    /// <summary><paramref name="report"/> tells the server that the journal cannot be trusted any more.</summary>
     public Task<Answer<JournalPosition>> SendJournalAsync(
-        IEnumerable<(byte[] Bytes, byte[] Signature)> entries, long? brokenFrom, CancellationToken cancellationToken) =>
+        IEnumerable<(byte[] Bytes, byte[] Signature)> entries, (byte[] Bytes, byte[] Signature)? report, CancellationToken cancellationToken) =>
         SendAsync<JournalPosition>(
             HttpMethod.Post,
             "v1/device/journal",
-            new { entries = entries.Select(entry => new { entry = entry.Bytes, signature = entry.Signature }), brokenFrom },
+            new
+            {
+                entries = entries.Select(entry => new { entry = entry.Bytes, signature = entry.Signature }),
+                broken = report is { } signed ? new { entry = signed.Bytes, signature = signed.Signature } : null,
+            },
             null,
             cancellationToken);
 
@@ -146,7 +150,17 @@ internal enum SessionStatus
 internal sealed record OpenedSession(
     [property: JsonRequired] Guid SessionId, [property: JsonRequired] string QrContent, [property: JsonRequired] DateTimeOffset ExpiresAt);
 
-internal sealed record SessionState([property: JsonRequired] SessionStatus Status, DateTimeOffset? ExpiresAt);
+internal sealed record SessionState([property: JsonRequired] SessionStatus Status, DateTimeOffset? ExpiresAt) : IJsonOnDeserialized
+{
+    /// <summary>The screen shows how much time is left, so a waiting session without the deadline is no usable answer.</summary>
+    public void OnDeserialized()
+    {
+        if (ExpiresAt is null && Status is (SessionStatus.WaitingForScan or SessionStatus.WaitingForConsent))
+        {
+            throw new JsonException("A waiting session without its deadline.");
+        }
+    }
+}
 
 internal sealed record PendingCommand(
     [property: JsonRequired] Guid CommandId,

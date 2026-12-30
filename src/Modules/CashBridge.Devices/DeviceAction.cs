@@ -8,6 +8,12 @@ internal sealed class DeviceAction(DateTimeOffset at, DeviceId deviceId, string 
     /// <summary>The actor when the device itself registers or replaces its key.</summary>
     public const string ByDevice = "device";
 
+    /// <summary>The actor when the server suspends a device whose journal cannot be trusted.</summary>
+    public const string ByServer = "server";
+
+    /// <summary>The device has exchanged a code from an administrator for access.</summary>
+    public const string Registered = "registered";
+
     public long Id { get; private init; }
 
     public DateTimeOffset At { get; private init; } = at;

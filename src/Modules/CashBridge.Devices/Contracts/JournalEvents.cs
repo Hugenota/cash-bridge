@@ -12,9 +12,6 @@ public sealed record JournalBroken(DeviceId DeviceId, long FromSequence, string 
 
 public static class JournalBreakReasons
 {
-    /// <summary>An entry is not signed with the current key of the device.</summary>
-    public const string SignatureInvalid = "signature_invalid";
-
     /// <summary>A signed entry cannot be read.</summary>
     public const string EntryInvalid = "entry_invalid";
 
