@@ -32,6 +32,8 @@ internal sealed partial class DeviceJournals(
         {
             if (!key.Verifies(report.Entry, report.Signature))
             {
+                LogNotSigned(device.Value);
+
                 return new JournalAnswer(0, CommandErrors.SignatureInvalid);
             }
 
@@ -44,7 +46,13 @@ internal sealed partial class DeviceJournals(
         }
 
         var journal = await context.Journals.SingleOrDefaultAsync(j => j.DeviceId == device && j.IsCurrent, cancellationToken);
-        if (journal is not null && entries.Count > 0 && await IsNewStartAsync(journal, key, entries[0], cancellationToken))
+        // Before anything else, because entries that the device has not signed must not suspend it either.
+        if (await CheckSignaturesAsync(device, key, entries, cancellationToken) is { } unsigned)
+        {
+            return new JournalAnswer(journal?.LastSequence ?? 0, unsigned);
+        }
+
+        if (journal is not null && entries.Count > 0 && await IsNewStartAsync(journal, key, entries[0].Entry, cancellationToken))
         {
             journal.Replace(clock.GetUtcNow());
             LogBroken(device.Value, journal.BrokenFrom!.Value, journal.BreakReason!);
@@ -139,17 +147,16 @@ internal sealed partial class DeviceJournals(
     /// Whether a device that was registered again begins from the first number with other content. Otherwise it would be a
     /// journal that somebody has replaced. A new key alone proves nothing, because the device can replace it without anybody.
     /// </summary>
-    private async Task<bool> IsNewStartAsync(DeviceJournal journal, DeviceKey key, SignedBytes first, CancellationToken cancellationToken)
+    private async Task<bool> IsNewStartAsync(DeviceJournal journal, DeviceKey key, byte[] first, CancellationToken cancellationToken)
     {
         if (journal.KeyId == key.Id
             || journal is { LastSequence: 0, BrokenFrom: null }
-            || !key.Verifies(first.Entry, first.Signature)
-            || JournalEntryHeader.Read(first.Entry) is not { Sequence: 1 })
+            || JournalEntryHeader.Read(first) is not { Sequence: 1 })
         {
             return false;
         }
 
-        if (await FindEntryAsync(journal, 1, cancellationToken) is { } known && known.Entry.AsSpan().SequenceEqual(first.Entry))
+        if (await FindEntryAsync(journal, 1, cancellationToken) is { } known && known.Entry.AsSpan().SequenceEqual(first))
         {
             return false;
         }
@@ -174,13 +181,6 @@ internal sealed partial class DeviceJournals(
         {
             var isFirst = expected == 0;
             var at = isFirst ? journal.LastSequence + 1 : expected;
-            if (!key.Verifies(entry, signature))
-            {
-                return await IsSignedBeforeAsync(journal.DeviceId, entry, signature, cancellationToken)
-                    ? JournalErrors.KeyReplaced
-                    : CommandErrors.SignatureInvalid;
-            }
-
             var header = JournalEntryHeader.Read(entry);
             var reason = header is null ? JournalBreakReasons.EntryInvalid
                 : !isFirst && header.Sequence != expected ? JournalBreakReasons.SequenceGap
@@ -209,6 +209,24 @@ internal sealed partial class DeviceJournals(
         }
 
         return null;
+    }
+
+    private async Task<Error?> CheckSignaturesAsync(
+        DeviceId device, DeviceKey key, IReadOnlyList<SignedBytes> entries, CancellationToken cancellationToken)
+    {
+        if (entries.FirstOrDefault(e => !key.Verifies(e.Entry, e.Signature)) is not { } wrong)
+        {
+            return null;
+        }
+
+        if (await IsSignedBeforeAsync(device, wrong.Entry, wrong.Signature, cancellationToken))
+        {
+            return JournalErrors.KeyReplaced;
+        }
+
+        LogNotSigned(device.Value);
+
+        return CommandErrors.SignatureInvalid;
     }
 
     private async Task<bool> IsSignedBeforeAsync(DeviceId device, byte[] entry, byte[] signature, CancellationToken cancellationToken) =>
@@ -261,6 +279,9 @@ internal sealed partial class DeviceJournals(
 
     [LoggerMessage(LogLevel.Error, "Device {DeviceId} is suspended until an administrator registers it again")]
     private partial void LogSuspended(Guid deviceId);
+
+    [LoggerMessage(LogLevel.Warning, "A part of the journal of device {DeviceId} was refused, because it is not signed by the device")]
+    private partial void LogNotSigned(Guid deviceId);
 
     [LoggerMessage(LogLevel.Warning, "Entry {Sequence} of device {DeviceId} has a result that does not fit command {CommandId}")]
     private partial void LogResultNotAccepted(Guid deviceId, long sequence, Guid commandId);

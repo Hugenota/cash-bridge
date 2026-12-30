@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using CashBridge.Devices.Contracts;
 using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace CashBridge.IntegrationTests.Devices;
@@ -363,6 +364,53 @@ public sealed class JournalTests(PostgresFixture postgres) : CommandTest(postgre
         await ShouldBeUntouchedAsync();
         signed[2] = right;
         (await PositionAsync(await SendSignedAsync(signed))).ShouldBe(3);
+    }
+
+    /// <summary>
+    /// The broken journal stays the current one until the device starts a new one, and in the meantime a token must not be enough either.
+    /// </summary>
+    [Theory]
+    [InlineData("unknown key", HttpStatusCode.BadRequest, "signature_invalid")]
+    [InlineData("previous key", HttpStatusCode.Conflict, "journal_key_replaced")]
+    [InlineData("second entry", HttpStatusCode.BadRequest, "signature_invalid")]
+    public async Task DeviceRegisteredAgain_entryNotSignedByIt_doesNotSuspend(string how, HttpStatusCode status, string code)
+    {
+        var entries = Chain(3);
+        (await SendAsync(entries, 2)).Dispose();
+        using var newKey = NewKey();
+        using var otherKey = NewKey();
+        var token = await RegisterAgainAsync(newKey);
+        var foreign = (entries[1], otherKey.SignData(entries[1], HashAlgorithmName.SHA256));
+        List<(byte[], byte[])> signed = how switch
+        {
+            "previous key" => [Signed(entries[0])],
+            "second entry" => [(entries[0], newKey.SignData(entries[0], HashAlgorithmName.SHA256)), foreign],
+            _ => [foreign],
+        };
+
+        await ShouldBeRefusedAsync(await SendSignedAsync(signed, token: token), status, code);
+
+        (await StateAsync()).ShouldBe("Active");
+        (await PositionAsync(await StartNewJournalAsync(newKey, token))).ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WrongSignature_leavesAWarning(bool isReport)
+    {
+        using var log = new RecordingLoggerProvider();
+        Server.Services.GetRequiredService<ILoggerFactory>().AddProvider(log);
+        using var otherKey = NewKey();
+        var entry = Chain(1)[0];
+
+        using var response = isReport
+            ? await SendSignedAsync([], 1, key: otherKey)
+            : await SendSignedAsync([(entry, otherKey.SignData(entry, HashAlgorithmName.SHA256))]);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        log.Messages.ShouldContain(message => message.Contains("not signed by", StringComparison.Ordinal)
+            && message.Contains(Device.ToString(), StringComparison.Ordinal));
     }
 
     /// <summary>The same for the statement of the device that it does not trust its journal.</summary>

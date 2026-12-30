@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CashBridge.Devices.Contracts;
@@ -113,6 +114,25 @@ public sealed class BrokenJournalAcceptanceTests(PostgresFixture postgres) : Com
         accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await ProofsAsync(order)).ShouldBe([(50_000, true)]);
         (await EventsAsync(order)).Count(name => name == "devices.dispense_reported 50000").ShouldBe(1);
+    }
+
+    /// <summary>Somebody with only the token adds a wrong entry to one that would break the journal by itself.</summary>
+    [Fact]
+    public async Task EntryThatDoesNotFitTogetherWithAWrongSignature_breaksNothingUntilTheDeviceSendsItAlone()
+    {
+        using var stranger = NewKey();
+        var wrong = Encoding.UTF8.GetBytes("not an entry");
+
+        using (var refused = await SendBatchAsync((wrong, Key), (wrong, stranger)))
+        {
+            refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        (await DeviceAsync(Device)).ShouldBe(("Active", false));
+
+        using var broken = await SendBatchAsync((wrong, Key));
+        broken.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await DeviceAsync(Device)).ShouldBe(("Suspended", true));
     }
 
     private Task<HttpResponseMessage> SendBatchAsync(params (byte[] Entry, ECDsa Key)[] entries) => SendAsync(
