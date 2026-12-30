@@ -1,6 +1,7 @@
 using CashBridge.Simulators.Provider.Bank;
 using CashBridge.Simulators.Provider.Components;
 using CashBridge.Simulators.Provider.Customers;
+using CashBridge.Simulators.Provider.Failures;
 using CashBridge.Simulators.Provider.Platform;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -29,6 +30,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddCashBridgeUi();
 
+builder.Services.AddSingleton<BankFailures>();
 builder.Services.AddSingleton<OperationProcessor>();
 builder.Services.AddSingleton<PaymentService>();
 builder.Services.AddHostedService<BankStartup>();
@@ -47,7 +49,8 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.Use((context, next) =>
 {
     // CashBridge reads the refusals of the API, so they must not turn into pages.
-    if (context.Request.Path.StartsWithSegments("/v1") && context.Features.Get<IStatusCodePagesFeature>() is { } pages)
+    if ((context.Request.Path.StartsWithSegments("/v1") || context.Request.Path.StartsWithSegments(FailureEndpoints.Path))
+        && context.Features.Get<IStatusCodePagesFeature>() is { } pages)
     {
         pages.Enabled = false;
     }
@@ -59,6 +62,11 @@ app.UseAntiforgery();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 app.MapOperations(apiKey);
+if (app.Configuration.GetValue<bool>(FailureEndpoints.Setting))
+{
+    app.MapFailures();
+}
+
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

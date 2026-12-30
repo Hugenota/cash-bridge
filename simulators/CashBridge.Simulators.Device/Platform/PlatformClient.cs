@@ -146,7 +146,17 @@ internal enum SessionStatus
 internal sealed record OpenedSession(
     [property: JsonRequired] Guid SessionId, [property: JsonRequired] string QrContent, [property: JsonRequired] DateTimeOffset ExpiresAt);
 
-internal sealed record SessionState([property: JsonRequired] SessionStatus Status, DateTimeOffset? ExpiresAt);
+internal sealed record SessionState([property: JsonRequired] SessionStatus Status, DateTimeOffset? ExpiresAt) : IJsonOnDeserialized
+{
+    /// <summary>The screen shows how much time is left, so a waiting session without the deadline is no usable answer.</summary>
+    public void OnDeserialized()
+    {
+        if (ExpiresAt is null && Status is (SessionStatus.WaitingForScan or SessionStatus.WaitingForConsent))
+        {
+            throw new JsonException("A waiting session without its deadline.");
+        }
+    }
+}
 
 internal sealed record PendingCommand(
     [property: JsonRequired] Guid CommandId,

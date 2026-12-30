@@ -54,6 +54,11 @@ internal sealed record JournalEntry
 
     public Notes? Notes { get; init; }
 
+    /// <summary>The part of <see cref="Dispensed"/> that nobody took, so it is in the device again. Missing when there is none.</summary>
+    public Money? Retracted { get; init; }
+
+    public Notes? RetractedNotes { get; init; }
+
     /// <summary>The Idempotency-Key of the claim.</summary>
     public string? AttemptKey { get; init; }
 

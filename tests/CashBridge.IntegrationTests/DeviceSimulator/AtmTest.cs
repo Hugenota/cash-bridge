@@ -39,6 +39,9 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
 
     private protected string DataDirectory => _directory;
 
+    /// <summary>The dispenser of the simulator with its files, and the way to cause failures.</summary>
+    private protected virtual bool UsesRealDispenser => false;
+
     private protected FakeSessions Sessions { get; } = new();
 
     private protected TestDispenser Dispenser { get; } = new();
@@ -84,6 +87,8 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
         {
             host.UseSetting("CashBridge:BaseAddress", Caller.BaseAddress!.ToString());
             host.UseSetting("Device:DataDirectory", _directory);
+            host.UseSetting("Device:MillisecondsPerNote", "0");
+            host.UseSetting("Demo:Failures", UsesRealDispenser ? "true" : "false");
             host.UseSetting("Device:RegistrationCode", code);
             foreach (var (denomination, count) in TestDispenser.Full)
             {
@@ -95,7 +100,11 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
             {
                 services.AddSingleton<ILoggerProvider>(Logs);
                 services.AddSingleton<TimeProvider>(DeviceClock);
-                services.AddSingleton<ICashDispenser>(Dispenser);
+                if (!UsesRealDispenser)
+                {
+                    services.AddSingleton<ICashDispenser>(Dispenser);
+                }
+
                 foreach (var client in new[] { PlatformClient.HttpClientName, DeviceTokens.HttpClientName })
                 {
                     services.AddHttpClient(client).ConfigurePrimaryHttpMessageHandler(() =>
@@ -213,9 +222,13 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
             return dispensed;
         }
 
+        public Task<Notes> TakeBackAsync(Notes dispensed) => Task.FromResult(Notes.None);
+
         public Notes Load() => _cassettes = Full;
 
         public Notes Count() => _cassettes;
+
+        public Notes CountTakenBack() => Notes.None;
     }
 
     /// <summary>One session at a time, in the state that the test gives it.</summary>
@@ -226,6 +239,9 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
         public string Status { get; set; } = "WaitingForScan";
 
         public DateTimeOffset ExpiresAt { get; set; }
+
+        /// <summary>An answer that the platform should never give.</summary>
+        public bool HidesDeadline { get; set; }
 
         public bool IsBusy { get; set; }
 
@@ -280,13 +296,18 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
         {
             id.ShouldBe(Opened[^1]);
 
-            return Results.Ok(new { sessionId = id, status = Status, expiresAt = Status.StartsWith("Waiting", StringComparison.Ordinal) ? ExpiresAt : (DateTimeOffset?)null });
+            return Results.Ok(new { sessionId = id, status = Status, expiresAt = !HidesDeadline && Status.StartsWith("Waiting", StringComparison.Ordinal) ? ExpiresAt : (DateTimeOffset?)null });
         }
     }
 
     /// <summary>A connection that can lose a request or its answer.</summary>
     private protected sealed class FakeNetwork
     {
+        private int _results;
+
+        /// <summary>How many results have been sent.</summary>
+        public int Results => _results;
+
         /// <summary>Requests whose path ends so never arrive.</summary>
         public string? LosesRequest { get; set; }
 
@@ -305,6 +326,11 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
             {
                 var path = request.RequestUri!.AbsolutePath;
                 network.Authorization = request.Headers.Authorization ?? network.Authorization;
+                if (path.EndsWith("/result", StringComparison.Ordinal))
+                {
+                    Interlocked.Increment(ref network._results);
+                }
+
                 if (network.LosesRequest is { } lost && path.EndsWith(lost, StringComparison.Ordinal))
                 {
                     throw new HttpRequestException("The cable is out.");
