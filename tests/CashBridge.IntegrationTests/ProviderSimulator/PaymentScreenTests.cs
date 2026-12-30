@@ -1,5 +1,6 @@
 extern alias ProviderSimulator;
 
+using System.Globalization;
 using Bunit;
 using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -223,6 +224,59 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
         Screen.FindAll("main form, main button").ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("", "en", "Withdrawal cancelled", "The withdrawal was cancelled at the ATM. Nothing was taken from your account.")]
+    [InlineData("?step=pin", "en", "Withdrawal cancelled", "The withdrawal was cancelled at the ATM. Nothing was taken from your account.")]
+    [InlineData("", "pl", "Wyp\u0142ata anulowana", "Wyp\u0142at\u0119 anulowano na bankomacie. Nic nie pobrano z rachunku.")]
+    public async Task Withdrawal_cancelledAtTheAtm_isExplainedWithoutButtonsToConfirm(string step, string language, string heading, string text)
+    {
+        await OpenPaymentAsync(step, language);
+        // The test clock runs the timers in the language of the test and not of the page.
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+        See("1 Test Street");
+        CashBridge.Status = "Cancelled";
+
+        await SeeLaterAsync(heading);
+
+        See(text);
+        Screen.FindAll("main form, main button").ShouldBeEmpty();
+        // The screen changed on its own, so the element that had the focus is gone.
+        Screen.WaitForAssertion(() => FocusedElements.ShouldNotBeEmpty());
+    }
+
+    [Fact]
+    public async Task Decline_pressedAfterCancellation_showsTheCancellation()
+    {
+        var payment = await OpenPaymentAsync();
+        See("2:00");
+        await CancelInDatabaseAsync(payment);
+
+        await PressAsync("Decline");
+
+        SeeHeading("Withdrawal cancelled");
+        TextOf("main").ShouldNotContain("already closed");
+    }
+
+    [Fact]
+    public async Task PinBeingChecked_withdrawalCancelled_theAnswerToThePinDecides()
+    {
+        var payment = await OpenPaymentAsync("?step=pin");
+        See("Enter your PIN");
+        await using (var db = await OpenDbAsync())
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(CancellationToken);
+            await db.LockAccountAsync(Account, CancellationToken);
+            _ = EnterPinAsync(Pin);
+            await CancelInDatabaseAsync(payment);
+            Wait(Refresh);
+            await Task.Delay(500, CancellationToken);
+            TextOf("h1").ShouldStartWith("Enter your PIN");
+        }
+
+        SeeHeading("Withdrawal cancelled");
+        TextOf("main").ShouldNotContain("already closed");
+    }
+
     [Fact]
     public async Task Screen_leftWhileConfirming_doesNotPullCustomerBack()
     {
@@ -249,6 +303,13 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
         Open($"/payments/{Guid.CreateVersion7()}");
 
         SeeHeading("Page not found");
+    }
+
+    private async Task CancelInDatabaseAsync(Guid id)
+    {
+        await using var db = await OpenDbAsync();
+        (await db.Payments.SingleAsync(payment => payment.Id == id, CancellationToken)).Cancel();
+        await db.SaveChangesAsync(CancellationToken);
     }
 
     private async Task<Guid> OpenPaymentAsync(string query = "", string language = "en")

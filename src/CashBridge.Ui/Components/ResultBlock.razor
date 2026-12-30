@@ -3,11 +3,13 @@
   <div class="result-icon result-@Tone.ToString().ToLowerInvariant()" aria-hidden="true">
     <RadzenIcon Icon="@Icon" />
   </div>
-  <h1 tabindex="-1">@Heading</h1>
+  <h1 tabindex="-1" @ref="_heading">@Heading</h1>
   @ChildContent
 </div>
 
 @code {
+  private ElementReference _heading;
+
   [Parameter, EditorRequired]
   public string Icon { get; set; } = string.Empty;
 
@@ -19,4 +21,7 @@
 
   [Parameter]
   public RenderFragment? ChildContent { get; set; }
+
+  /// <summary>For a result that replaced the screen on its own, together with the element that had the focus.</summary>
+  public ValueTask FocusAsync() => _heading.FocusAsync();
 }

@@ -45,6 +45,9 @@
   <data name="Label_AwaitingConsent" xml:space="preserve">
     <value>Czeka na zgodę</value>
   </data>
+  <data name="Label_Cancelled" xml:space="preserve">
+    <value>Anulowana</value>
+  </data>
   <data name="Label_Declined" xml:space="preserve">
     <value>Odrzucona</value>
   </data>
@@ -131,6 +134,12 @@
   </data>
   <data name="Pin_WrongLast" xml:space="preserve">
     <value>Błędny PIN. Pozostała 1 próba.</value>
+  </data>
+  <data name="Result_Cancelled" xml:space="preserve">
+    <value>Wypłata anulowana</value>
+  </data>
+  <data name="Result_CancelledText" xml:space="preserve">
+    <value>Wypłatę anulowano na bankomacie. Nic nie pobrano z rachunku.</value>
   </data>
   <data name="Result_Confirming" xml:space="preserve">
     <value>Potwierdzamy wypłatę</value>
