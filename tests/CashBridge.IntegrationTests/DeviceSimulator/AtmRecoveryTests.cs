@@ -217,6 +217,66 @@ public sealed class AtmRecoveryTests(PostgresFixture postgres) : AtmTest(postgre
         (await EventsAsync(order)).ShouldBe(["claimed", "reported 38000"]);
     }
 
+    /// <summary>An administrator gives the code of another device. The server takes results only from the device that paid out.</summary>
+    [Theory]
+    [InlineData("result", 38_000)]
+    [InlineData("claim", 0)]
+    [InlineData("intent", 38_000)]
+    public async Task CodeOfAnotherDevice_duringUnfinishedWork_isRefused(string unfinished, long reported)
+    {
+        await StartAsync(withCode: true);
+        await StartWithdrawalAsync();
+        var order = await AuthorizeAsync();
+        if (unfinished == "intent")
+        {
+            var dispensing = new TaskCompletionSource();
+            Dispenser.Ending = () =>
+            {
+                dispensing.SetResult();
+
+                return new TaskCompletionSource().Task;
+            };
+            _ = StepAsync();
+            await dispensing.Task.WaitAsync(TimeSpan.FromSeconds(10), CancellationToken);
+        }
+        else
+        {
+            Network.LosesAnswer = unfinished == "claim" ? "/claim" : null;
+            Network.LosesRequest = unfinished == "result" ? "/result" : null;
+            await StepAsync();
+        }
+
+        await StopAsync();
+        await StartAsync(code: await CreateCodeAsync(await CreateDeviceAsync()));
+
+        Logs.Messages.ShouldContain(message => message.Contains("unfinished_work", StringComparison.Ordinal));
+        (Network.LosesAnswer, Network.LosesRequest) = (null, null);
+        await StepAsync();
+        if (unfinished == "intent")
+        {
+            (await Atm.CountCashAsync(CancellationToken)).ShouldBeTrue();
+        }
+
+        await StepAsync();
+        await StepAsync();
+        (await EventsAsync(order)).ShouldBe(["claimed", $"reported {reported}"]);
+
+        // The right code still works, although the refused one has used up a key.
+        await AdminDoesAsync(DeviceId, "revoke-key");
+        (await Atm.RegisterAsync(await CreateCodeAsync(DeviceId), CancellationToken)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task CodeOfAnotherDevice_withNothingUnfinished_changesTheDevice()
+    {
+        await StartAsync(withCode: true);
+
+        (await Atm.RegisterAsync(await CreateCodeAsync(await CreateDeviceAsync()), CancellationToken)).ShouldBeNull();
+        await RestartAsync();
+
+        View.Screen.ShouldBe(AtmScreen.ChooseAmount);
+    }
+
     /// <summary>A service person only sets the new code and starts the device again.</summary>
     [Fact]
     public async Task Key_revoked_isReplacedWithTheCodeFromTheSettings()

@@ -24,6 +24,8 @@ internal sealed partial class AtmEngine(
 {
     /// <summary>Not an answer of the server. A device with a broken journal does not even ask.</summary>
     private const string JournalBroken = "journal_broken";
+    /// <summary>The code was made for another device, and this one still owes the server a result.</summary>
+    private const string UnfinishedWork = "unfinished_work";
     private const string SessionSetting = "session";
     private const string AbandonedSetting = "abandoned-session";
     private const string UsedCodeSetting = "used-registration-code";
@@ -335,6 +337,16 @@ internal sealed partial class AtmEngine(
         var answer = await platform.RegisterAsync(code, identities.PendingPublicKey(), cancellationToken);
         if (answer.Value is { } registered)
         {
+            if (identities.Current is { } current && current.DeviceId != registered.DeviceId && journal.State.IsUnfinished)
+            {
+                // The server takes a result only from the device that claimed the command. The key belongs to the other
+                // device now, so the right code will need a new one.
+                identities.DropPending();
+                LogNotRegistered(UnfinishedWork);
+
+                return UnfinishedWork;
+            }
+
             var next = identities.ReadPending(registered.DeviceId);
             journal.Entrust(identities.Current, next);
             identities.Accept(next);

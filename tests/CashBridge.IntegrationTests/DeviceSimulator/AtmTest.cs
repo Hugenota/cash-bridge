@@ -236,7 +236,8 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
 
         public void Map(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder app)
         {
-            var sessions = app.MapGroup("/v1/device/sessions").RequireAuthorization(DevicePolicies.ActiveDevice);
+            // Goes before the endpoints of the platform, once it has them.
+            var sessions = app.MapGroup("/v1/device/sessions").WithOrder(-1).RequireAuthorization(DevicePolicies.ActiveDevice);
             sessions.MapPost("", (JsonElement request, HttpContext http, TimeProvider clock) =>
             {
                 request.GetProperty("operationType").GetString().ShouldBe("Withdrawal");
