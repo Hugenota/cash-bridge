@@ -100,6 +100,7 @@ internal static class AdminEndpoints
                 withdrawal.StatusAt(clock.GetUtcNow()).ToString(),
                 withdrawal.Amount,
                 withdrawal.DispensedAmount,
+                withdrawal.RetractedAmount,
                 withdrawal.DeviceId,
                 withdrawal.ProviderId,
                 withdrawal.CreatedAt,
@@ -119,7 +120,9 @@ internal static class AdminEndpoints
                     entry.Actor,
                     entry.OccurredAt,
                     entry.Amount,
-                    entry.Reason))]));
+                    entry.Reason,
+                    entry.Retracted,
+                    entry.JournalSequence))]));
     }
 
     private sealed record ListResponse(IReadOnlyList<TransactionItem> Items, int Total);
@@ -141,6 +144,7 @@ internal static class AdminEndpoints
         string Status,
         Money Amount,
         Money? DispensedAmount,
+        Money? RetractedAmount,
         DeviceId DeviceId,
         ParticipantId ProviderId,
         DateTimeOffset CreatedAt,
@@ -162,5 +166,7 @@ internal static class AdminEndpoints
         string Actor,
         DateTimeOffset OccurredAt,
         Money? Amount,
-        string? Reason);
+        string? Reason,
+        Money? Retracted,
+        long? JournalSequence);
 }

@@ -12,7 +12,11 @@ namespace CashBridge.Transactions;
 /// </summary>
 [EventHandlerName("transactions.follow_dispense")]
 internal sealed partial class DispenseProgress(
-    TransactionsDbContext context, IOptions<WithdrawalTimes> times, TimeProvider clock, ILogger<DispenseProgress> logger)
+    TransactionsDbContext context,
+    DispenseOrders orders,
+    IOptions<WithdrawalTimes> times,
+    TimeProvider clock,
+    ILogger<DispenseProgress> logger)
     : IIntegrationEventHandler<DispenseClaimed>,
         IIntegrationEventHandler<DispenseWithdrawn>,
         IIntegrationEventHandler<DispenseReported>,
@@ -33,7 +37,12 @@ internal sealed partial class DispenseProgress(
         integrationEvent.TransactionId,
         (withdrawal, now) =>
         {
-            if (!withdrawal.ReportDispense(integrationEvent.Dispensed, Actor(integrationEvent.DeviceId), now).IsSuccess)
+            if (!withdrawal.ReportDispense(
+                    integrationEvent.Dispensed,
+                    Actor(integrationEvent.DeviceId),
+                    now,
+                    integrationEvent.Retracted,
+                    integrationEvent.JournalSequence).IsSuccess)
             {
                 LogContradiction(withdrawal.Id.Value, integrationEvent.Dispensed.MinorUnits, withdrawal.Status);
             }
@@ -42,21 +51,40 @@ internal sealed partial class DispenseProgress(
 
     public Task HandleAsync(DispenseContradicted integrationEvent, CancellationToken cancellationToken) => ChangeAsync(
         integrationEvent.TransactionId,
-        (withdrawal, now) =>
+        async (withdrawal, now) =>
         {
-            withdrawal.ContradictDispense(integrationEvent.Dispensed, Actor(integrationEvent.DeviceId), now);
+            if (withdrawal.Status is Contracts.WithdrawalStatus.Authorized)
+            {
+                // Cash may already be out, so nobody may pay it out again while a person decides. When the device has taken
+                // the command over in the meantime, its result still comes and is added to the evidence.
+                await orders.TakeBackAsync(withdrawal, cancellationToken);
+            }
+
+            withdrawal.ContradictDispense(
+                integrationEvent.Dispensed, Actor(integrationEvent.DeviceId), now, integrationEvent.JournalSequence);
             LogContradiction(withdrawal.Id.Value, integrationEvent.Dispensed.MinorUnits, withdrawal.Status);
         },
         cancellationToken);
 
     private static string Actor(DeviceId device) => $"device:{device.Value}";
 
+    private Task ChangeAsync(
+        TransactionId id, Action<WithdrawalTransaction, DateTimeOffset> change, CancellationToken cancellationToken) => ChangeAsync(
+        id,
+        (withdrawal, now) =>
+        {
+            change(withdrawal, now);
+
+            return Task.CompletedTask;
+        },
+        cancellationToken);
+
     private async Task ChangeAsync(
-        TransactionId id, Action<WithdrawalTransaction, DateTimeOffset> change, CancellationToken cancellationToken)
+        TransactionId id, Func<WithdrawalTransaction, DateTimeOffset, Task> change, CancellationToken cancellationToken)
     {
         var withdrawal = await context.FindForUpdateAsync(id, cancellationToken)
             ?? throw new InvalidOperationException($"A device has a command of the unknown transaction {id.Value}.");
-        change(withdrawal, clock.GetUtcNow());
+        await change(withdrawal, clock.GetUtcNow());
         await context.SaveChangesAsync(cancellationToken);
     }
 

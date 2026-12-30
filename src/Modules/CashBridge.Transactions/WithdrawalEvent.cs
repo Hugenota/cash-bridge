@@ -20,7 +20,7 @@ internal sealed class WithdrawalEvent
 
     public required WithdrawalStatus To { get; init; }
 
-    /// <summary>The API client, the device, or "system".</summary>
+    /// <summary>The API client, the device, the employee, or "system".</summary>
     public required string Actor { get; init; }
 
     public required DateTimeOffset OccurredAt { get; init; }
@@ -30,4 +30,10 @@ internal sealed class WithdrawalEvent
 
     /// <summary>The code with which the provider refused.</summary>
     public string? Reason { get; init; }
+
+    /// <summary>The part of <see cref="Amount"/> that the device took back.</summary>
+    public Money? Retracted { get; init; }
+
+    /// <summary>The entry in the journal of the device that proves the amount.</summary>
+    public long? JournalSequence { get; init; }
 }

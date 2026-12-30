@@ -195,7 +195,7 @@ public sealed class WithdrawalFlowTests(PostgresFixture postgres) : Transactions
     }
 
     [Fact]
-    public async Task ResultWithoutClaim_reported_changesNoFunds()
+    public async Task ResultWithoutClaim_reported_keepsTheHoldForAPerson()
     {
         var (id, _) = await AuthorizedAsync();
         await SettleAsync();
@@ -203,8 +203,10 @@ public sealed class WithdrawalFlowTests(PostgresFixture postgres) : Transactions
 
         (await ReportStatusAsync(order, 50_000)).ShouldBe(HttpStatusCode.Conflict);
         await SettleAsync();
+        Api.Clock.Advance(TimeSpan.FromSeconds(30));
+        await SettleAsync();
 
-        (await StatusAsync(id)).ShouldBe("Authorized");
+        (await StatusAsync(id)).ShouldBe("ReconciliationRequired");
         (await HistoryAsync(id))[^1].Name.ShouldBe("contradictory_result");
         BankServer.Movements.ShouldBeEmpty();
     }

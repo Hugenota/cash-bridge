@@ -129,11 +129,7 @@ internal sealed partial class ProviderOperations(
     [LoggerMessage(LogLevel.Warning, "The outcome of operation {OperationId} of transaction {TransactionId} is unknown after attempt {Attempt}.")]
     private partial void LogOutcomeUnknown(Guid operationId, Guid transactionId, int attempt);
 
-    /// <param name="TransactionId"></param>
-
-    /// <param name="Provider"></param>
-    /// <param name="OperationId"></param>
-    /// <param name="HoldReference"></param>    /// <param name="CaptureAmount">Null means a release.</param>
+    /// <summary>Without an amount to capture, it is a release.</summary>
     private sealed record DueOperation(
         TransactionId TransactionId, ParticipantId Provider, Guid OperationId, string HoldReference, Money? CaptureAmount);
 }

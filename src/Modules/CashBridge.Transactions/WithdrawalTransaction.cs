@@ -14,6 +14,12 @@ internal sealed class WithdrawalTransaction : AggregateRoot
     /// <summary>The actor of a step that nobody asked for.</summary>
     public const string System = "system";
 
+    /// <summary>The name of the line in the history about a refusal of the provider.</summary>
+    public const string Rejected = "provider_rejected";
+
+    public static readonly Error EvidenceChanged =
+        new("evidence_changed", "Something has happened since the decision was proposed. Look at the evidence again.");
+
     private const int MaxHoldReferenceLength = 100;
 
     /// <summary>One call takes at most 30 seconds.</summary>
@@ -69,8 +75,20 @@ internal sealed class WithdrawalTransaction : AggregateRoot
     /// <summary>Set exactly in <see cref="WithdrawalStatus.ReconciliationRequired"/>.</summary>
     public ReconciliationReason? ReconciliationReason { get; private set; }
 
-    /// <summary>The first result reported by the device.</summary>
+    /// <summary>The first result reported by the device, or what a person has decided. Null as long as nobody knows it.</summary>
     public Money? DispensedAmount { get; private set; }
+
+    /// <summary>The part of the reported result that the device took back, or null when there was none.</summary>
+    public Money? RetractedAmount { get; private set; }
+
+    /// <summary>Whether the binding result of the device has reached this module, no matter what it has changed.</summary>
+    public bool IsResultKnown { get; private set; }
+
+    /// <summary>Every dispute up to this line of the history is settled.</summary>
+    public int SettledSequence { get; private set; }
+
+    /// <summary>The last decision of a person that was carried out.</summary>
+    public Guid? DecisionId { get; private set; }
 
     /// <summary>
     /// The capture or the release. It is saved together with the state that needs it, so it exists before the first
@@ -201,7 +219,7 @@ internal sealed class WithdrawalTransaction : AggregateRoot
                 DeadlineAt = now + times.MissingReport;
                 break;
             case WithdrawalStatus.DispenseUnknown:
-                RequireReconciliation(Transactions.ReconciliationReason.ReportMissing, "report_not_found", System, now);
+                RequireReconciliation(Contracts.ReconciliationReason.ReportMissing, "report_not_found", System, now);
                 break;
             default:
                 return InvalidTransition();
@@ -214,8 +232,10 @@ internal sealed class WithdrawalTransaction : AggregateRoot
     /// The physical result. Only the first one counts. A different later one is kept as evidence and changes nothing,
     /// because the funds may already be moving.
     /// </summary>
-    public Result ReportDispense(Money dispensed, string actor, DateTimeOffset now)
+    public Result ReportDispense(
+        Money dispensed, string actor, DateTimeOffset now, Money? retracted = null, long? journalSequence = null)
     {
+        IsResultKnown = true;
         if (Status is WithdrawalStatus.Authorized)
         {
             // The result may overtake the message that the command was claimed.
@@ -224,49 +244,132 @@ internal sealed class WithdrawalTransaction : AggregateRoot
 
         // A late first report is as good as one in time. It is the answer that a person would look for.
         var isAwaited = Status is WithdrawalStatus.Dispensing or WithdrawalStatus.DispenseUnknown
-            || ReconciliationReason is Transactions.ReconciliationReason.ReportMissing;
+            || ReconciliationReason is Contracts.ReconciliationReason.ReportMissing;
         if (!isAwaited)
         {
-            if (DispensedAmount != dispensed)
+            if (DispensedAmount != dispensed || RetractedAmount != retracted)
             {
-                AddToHistory(Status, "contradictory_result", actor, now, dispensed);
+                var (name, reason) = DecisionId is null
+                    ? ("contradictory_result", Contracts.ReconciliationReason.ContradictoryResult)
+                    : ("late_result", Contracts.ReconciliationReason.LateResult);
+                AddToHistory(Status, name, actor, now, dispensed, retracted: retracted, journalSequence: journalSequence);
+                Dispute(reason, now);
             }
 
             return InvalidTransition();
         }
 
-        DispensedAmount = dispensed;
+        var wasDisputed = Status is WithdrawalStatus.ReconciliationRequired;
+        (DispensedAmount, RetractedAmount) = (dispensed, retracted);
         var isPossible = dispensed.Currency == Amount.Currency && dispensed.MinorUnits >= 0 && dispensed <= Amount;
         if (!isPossible)
         {
-            RequireReconciliation(Transactions.ReconciliationReason.ImpossibleResult, "impossible_result", actor, now, dispensed);
+            RequireReconciliation(Contracts.ReconciliationReason.ImpossibleResult, "impossible_result", actor, now, dispensed, retracted, journalSequence);
 
             return Result.Success;
         }
 
-        Move(dispensed.MinorUnits > 0 ? WithdrawalStatus.Capturing : WithdrawalStatus.Reversing, "dispensed", actor, now, dispensed);
+        if (retracted is not null)
+        {
+            RequireReconciliation(Contracts.ReconciliationReason.CashRetracted, "cash_retracted", actor, now, dispensed, retracted, journalSequence);
+
+            return Result.Success;
+        }
+
+        Move(dispensed.MinorUnits > 0 ? WithdrawalStatus.Capturing : WithdrawalStatus.Reversing, "dispensed", actor, now, dispensed, journalSequence: journalSequence);
         ScheduleProviderOperation(now);
+        if (wasDisputed)
+        {
+            Settle(null, journalSequence, now);
+        }
 
         return Result.Success;
     }
 
     /// <summary>
     /// A signed result that cannot be true together with the binding one, or a result of a command that the device never
-    /// took over. While the result is not known, nobody can tell which result is true, so a person decides. In any other status it is
-    /// only evidence.
+    /// took over. While the binding result is not known, nobody can tell what is true, so the funds stay on hold and a person
+    /// decides. In any other status it is only evidence. In <see cref="WithdrawalStatus.Authorized"/> the command has to be
+    /// taken back first, see <see cref="DispenseOrders.TakeBackAsync"/>.
     /// </summary>
-    public void ContradictDispense(Money dispensed, string actor, DateTimeOffset now)
+    public void ContradictDispense(Money dispensed, string actor, DateTimeOffset now, long? journalSequence = null)
     {
         const string Name = "contradictory_result";
-        if (Status is WithdrawalStatus.Dispensing or WithdrawalStatus.DispenseUnknown
-            || ReconciliationReason is Transactions.ReconciliationReason.ReportMissing)
+        if (Status is WithdrawalStatus.Authorized or WithdrawalStatus.Dispensing or WithdrawalStatus.DispenseUnknown
+            || ReconciliationReason is Contracts.ReconciliationReason.ReportMissing)
         {
-            RequireReconciliation(Transactions.ReconciliationReason.ContradictoryResult, Name, actor, now, dispensed);
+            RequireReconciliation(Contracts.ReconciliationReason.ContradictoryResult, Name, actor, now, dispensed, journalSequence: journalSequence);
         }
         else
         {
-            AddToHistory(Status, Name, actor, now, dispensed);
+            AddToHistory(Status, Name, actor, now, dispensed, journalSequence: journalSequence);
+            Dispute(Contracts.ReconciliationReason.ContradictoryResult, now);
         }
+    }
+
+    /// <summary>
+    /// Whether a person may decide this now. After the end, or while the funds are moving, the only thing left is to note
+    /// that the matter has been settled outside the platform.
+    /// </summary>
+    public Result CanDecide(WithdrawalDecision decision)
+    {
+        if (DecisionId == decision.Id)
+        {
+            return Result.Success;
+        }
+
+        if (HistoryLength != decision.Version)
+        {
+            return EvidenceChanged;
+        }
+
+        var isAllowed = decision.Kind switch
+        {
+            WithdrawalDecisionKind.SettledOutside => true,
+            WithdrawalDecisionKind.NothingDispensed => Status is WithdrawalStatus.ReconciliationRequired,
+            _ => Status is WithdrawalStatus.ReconciliationRequired
+                && decision.Dispensed is { MinorUnits: > 0 } dispensed && dispensed.Currency == Amount.Currency && dispensed <= Amount,
+        };
+
+        return isAllowed ? Result.Success : InvalidTransition();
+    }
+
+    /// <summary>Carries out a decision that <see cref="CanDecide"/> has allowed. Repeating the same one changes nothing.</summary>
+    public void Decide(WithdrawalDecision decision, DateTimeOffset now)
+    {
+        if (DecisionId == decision.Id)
+        {
+            return;
+        }
+
+        switch (decision.Kind)
+        {
+            case WithdrawalDecisionKind.CashDispensed:
+                DispensedAmount = decision.Dispensed;
+                Move(WithdrawalStatus.Capturing, "decided_dispensed", decision.Actor, now, DispensedAmount);
+                ScheduleProviderOperation(now);
+                break;
+            case WithdrawalDecisionKind.NothingDispensed:
+                DispensedAmount = new Money(0, Amount.Currency);
+                Move(WithdrawalStatus.Reversing, "decided_not_dispensed", decision.Actor, now, DispensedAmount);
+                ScheduleProviderOperation(now);
+                break;
+            default:
+                const string Name = "settled_outside";
+                if (Status is WithdrawalStatus.ReconciliationRequired)
+                {
+                    Move(WithdrawalStatus.SettledManually, Name, decision.Actor, now);
+                }
+                else
+                {
+                    AddToHistory(Status, Name, decision.Actor, now);
+                }
+
+                break;
+        }
+
+        DecisionId = decision.Id;
+        Settle(decision.Id, null, now);
     }
 
     /// <summary>The provider has confirmed the operation with <see cref="ProviderOperationId"/>.</summary>
@@ -276,10 +379,14 @@ internal sealed class WithdrawalTransaction : AggregateRoot
     /// <summary>A clear refusal. The cash and the funds do not match, so a person has to look at it.</summary>
     public Result RejectProviderOperation(string reason, DateTimeOffset now)
     {
-        var result = FinishProviderOperation(WithdrawalStatus.ReconciliationRequired, "provider_rejected", reason, now);
+        var cause = Status is WithdrawalStatus.Capturing
+            ? Contracts.ReconciliationReason.CaptureRejected
+            : Contracts.ReconciliationReason.ReleaseRejected;
+        var result = FinishProviderOperation(WithdrawalStatus.ReconciliationRequired, Rejected, reason, now);
         if (result.IsSuccess)
         {
-            ReconciliationReason = Transactions.ReconciliationReason.ProviderRejected;
+            ReconciliationReason = cause;
+            Dispute(cause, now);
         }
 
         return result;
@@ -313,7 +420,9 @@ internal sealed class WithdrawalTransaction : AggregateRoot
 
     private void ScheduleProviderOperation(DateTimeOffset now)
     {
+        // A decision after a refusal starts a new operation with its own attempts.
         ProviderOperationId = Guid.CreateVersion7();
+        ProviderAttempts = 0;
         NextProviderAttemptAt = now;
     }
 
@@ -330,21 +439,52 @@ internal sealed class WithdrawalTransaction : AggregateRoot
     }
 
     private void Move(
-        WithdrawalStatus to, string name, string actor, DateTimeOffset now, Money? amount = null, string? reason = null)
+        WithdrawalStatus to,
+        string name,
+        string actor,
+        DateTimeOffset now,
+        Money? amount = null,
+        string? reason = null,
+        Money? retracted = null,
+        long? journalSequence = null)
     {
-        AddToHistory(to, name, actor, now, amount, reason);
+        AddToHistory(to, name, actor, now, amount, reason, retracted, journalSequence);
         (Status, DeadlineAt, ReconciliationReason) = (to, null, null);
     }
 
     private void RequireReconciliation(
-        ReconciliationReason reason, string name, string actor, DateTimeOffset now, Money? amount = null)
+        ReconciliationReason reason,
+        string name,
+        string actor,
+        DateTimeOffset now,
+        Money? amount = null,
+        Money? retracted = null,
+        long? journalSequence = null)
     {
-        Move(WithdrawalStatus.ReconciliationRequired, name, actor, now, amount);
+        Move(WithdrawalStatus.ReconciliationRequired, name, actor, now, amount, null, retracted, journalSequence);
         ReconciliationReason = reason;
+        Dispute(reason, now);
     }
 
+    private void Settle(Guid? decision, long? journalSequence, DateTimeOffset now)
+    {
+        SettledSequence = HistoryLength;
+        Raise(new DisputeSettled(Id, HistoryLength, decision, journalSequence, now));
+    }
+
+    /// <summary>The last line of the history needs a person.</summary>
+    private void Dispute(ReconciliationReason reason, DateTimeOffset now) =>
+        Raise(new WithdrawalDisputed(Id, HistoryLength, reason, now));
+
     private void AddToHistory(
-        WithdrawalStatus to, string name, string actor, DateTimeOffset now, Money? amount = null, string? reason = null) =>
+        WithdrawalStatus to,
+        string name,
+        string actor,
+        DateTimeOffset now,
+        Money? amount = null,
+        string? reason = null,
+        Money? retracted = null,
+        long? journalSequence = null) =>
         _history.Add(new WithdrawalEvent
         {
             WithdrawalId = Id,
@@ -356,6 +496,8 @@ internal sealed class WithdrawalTransaction : AggregateRoot
             OccurredAt = now,
             Amount = amount,
             Reason = reason,
+            Retracted = retracted,
+            JournalSequence = journalSequence,
         });
 
     private Error InvalidTransition() => new("invalid_transition", $"This is not possible in the status {Status}.");

@@ -46,6 +46,9 @@ internal sealed class DemoBankServer : IAsyncDisposable
 
     public BankFault Always { get; set; }
 
+    /// <summary>The code with which the bank refuses new operations, for example because a hold has ended.</summary>
+    public string? Refusal { get; set; }
+
     public static async Task<DemoBankServer> StartAsync(CancellationToken cancellationToken)
     {
         var builder = WebApplication.CreateSlimBuilder();
@@ -135,6 +138,14 @@ internal sealed class DemoBankServer : IAsyncDisposable
             var target = json.RootElement.GetProperty(type == "credit" ? "accountId" : "holdId").GetString();
             var amount = type == "release" ? "null" : json.RootElement.GetProperty("amount").GetRawText();
             var answer = $$"""{"operationId":"{{id}}","type":"{{type}}","{{(type == "credit" ? "accountId" : "holdId")}}":"{{target}}","status":"completed","code":null,"amount":{{amount}}}""";
+            if (Refusal is { } code)
+            {
+                answer = answer.Replace("\"completed\",\"code\":null", $"\"rejected\",\"code\":\"{code}\"", StringComparison.Ordinal);
+                _operations[id] = (request, answer);
+
+                return (200, answer);
+            }
+
             var moved = type == "release"
                 ? ""
                 : $" {json.RootElement.GetProperty("amount").GetProperty("minorUnits")} {json.RootElement.GetProperty("amount").GetProperty("currency")}";
