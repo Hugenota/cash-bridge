@@ -1,10 +1,7 @@
-extern alias BackOffice;
-
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 
-namespace CashBridge.IntegrationTests;
+namespace CashBridge.IntegrationTests.BackOffice;
 
 public sealed partial class BackOfficeSecurityHeaderTests
 {
@@ -13,7 +10,7 @@ public sealed partial class BackOfficeSecurityHeaderTests
     [InlineData("/no-such-page")]
     public async Task Page_opened_allowsOnlyOwnScripts(string path)
     {
-        await using var original = new WebApplicationFactory<BackOffice::Program>();
+        await using var original = BackOfficeHost.CreateSignedIn();
         await using var factory = original.WithWebHostBuilder(host => host.UseEnvironment("Production"));
         using var client = factory.CreateClient();
 

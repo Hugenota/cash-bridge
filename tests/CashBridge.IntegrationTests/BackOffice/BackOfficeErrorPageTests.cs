@@ -1,8 +1,5 @@
-extern alias BackOffice;
 
-using Microsoft.AspNetCore.Mvc.Testing;
-
-namespace CashBridge.IntegrationTests;
+namespace CashBridge.IntegrationTests.BackOffice;
 
 public sealed class BackOfficeErrorPageTests
 {
@@ -11,7 +8,7 @@ public sealed class BackOfficeErrorPageTests
     [InlineData("/Error", "<title>Something went wrong \u00b7 CashBridge BackOffice</title>")]
     public async Task ErrorPage_opened_namesApplicationAndOffersWayOut(string path, string title)
     {
-        await using var factory = new WebApplicationFactory<BackOffice::Program>();
+        await using var factory = BackOfficeHost.CreateSignedIn();
         using var client = factory.CreateClient();
         using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
 

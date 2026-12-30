@@ -1,12 +1,51 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject IStringLocalizer<BackOfficeTexts> Texts
+@inject SessionWatch Watch
+@inject AdminApi Api
+@inject NavigationManager Navigation
 
 <SideNavigationLayout Title="CashBridge" Subtitle="BackOffice">
   <Navigation>
-    <SideNavigationItem Href="/" Icon="home" Text="@Texts["Home_Title"]" Exact="true" />
-    <SideNavigationItem Href="/component-preview" Icon="palette" Text="@Texts["Preview_Title"]" />
+    <AuthorizeView>
+      <h2>@Texts["Navigation_Operations"]</h2>
+      <SideNavigationItem Href="/transactions" Icon="receipt_long" Text="@Texts["Transactions_Title"]" />
+    </AuthorizeView>
   </Navigation>
+  <Account>
+    <AuthorizeView Context="state">
+      <AccountPanel User="state.User" />
+    </AuthorizeView>
+  </Account>
   <ChildContent>
-    @Body
+    @if (Watch.State == SessionState.Refused)
+    {
+      <AccessLost />
+    }
+    else if (Watch.State == SessionState.Active)
+    {
+      @Body
+    }
   </ChildContent>
 </SideNavigationLayout>
+
+<AuthorizeView>
+  <Ticker Period="TimeSpan.FromMinutes(1)" OnTick="() => Api.CheckSessionAsync(CancellationToken.None)" />
+</AuthorizeView>
+
+@code {
+  protected override void OnInitialized() => Watch.Changed += OnSessionChanged;
+
+  public void Dispose() => Watch.Changed -= OnSessionChanged;
+
+  private void OnSessionChanged() => _ = InvokeAsync(() =>
+  {
+    if (Watch.State == SessionState.Ended)
+    {
+      // Loads the same address from the server, which asks for the login first and then comes back here.
+      Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
+    }
+
+    StateHasChanged();
+  });
+}

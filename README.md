@@ -31,7 +31,10 @@ dotnet user-secrets set "ConnectionStrings:CashBridge" "Host=localhost;Database=
 dotnet user-secrets set "Participants:019b6a00-0000-7000-8000-00000000000a:ClientSecret" "<DEMO_BANK_CLIENT_SECRET>" --project src/CashBridge.Api
 dotnet user-secrets set "Identity:BackOffice:ClientSecret" "<BACKOFFICE_CLIENT_SECRET>" --project src/CashBridge.Api
 dotnet user-secrets set "Identity:Users:admin:Password" "<ADMIN_PASSWORD>" --project src/CashBridge.Api
+dotnet user-secrets set "CashBridge:ClientSecret" "<BACKOFFICE_CLIENT_SECRET>" --project src/CashBridge.BackOffice
 ```
+
+Sign in to the BackOffice as `admin`. It needs the running API.
 
 The provider simulator needs its own database and the credentials shared with the API:
 
@@ -70,7 +73,7 @@ docker run --rm --network cashbridge_default -p 127.0.0.1:5100:8080 \
   ghcr.io/hugenota/cash-bridge/api:<commit SHA>
 ```
 
-Each application exposes `/health/live` and `/health/ready`. The BackOffice shows every shared component and transaction state at `/component-preview`.
+Each application exposes `/health/live` and `/health/ready`. After the login, the BackOffice shows every shared component and transaction state at `/component-preview`.
 
 The API needs its database: it applies migrations at startup and stops with an error when the database is missing.
 

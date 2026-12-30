@@ -1,0 +1,32 @@
+@using System.Security.Claims
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+<div class="account">
+  <span class="initials" aria-hidden="true">@Initials</span>
+  <span class="person"><b>@Name</b><small>@RoleName</small></span>
+  <LogOutForm>
+    <RadzenButton ButtonType="ButtonType.Submit" Icon="logout" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" aria-label="@Texts["LogOut"]" title="@Texts["LogOut"]" />
+  </LogOutForm>
+</div>
+
+@code {
+  [Parameter, EditorRequired]
+  public ClaimsPrincipal User { get; set; } = new();
+
+  private string Name => User.Identity?.Name ?? string.Empty;
+
+  // The first letters of the first two words, for example of "anna.kowalska".
+  private string Initials => string.Concat(Name
+    .Split([' ', '.', '-', '_'], StringSplitOptions.RemoveEmptyEntries)
+    .Take(2)
+    .Select(word => char.ToUpper(word[0], CultureInfo.CurrentCulture)));
+
+  // Only a label. The API checks the role at every request.
+  private string RoleName => User.FindFirst("role")?.Value switch
+  {
+    "Admin" => Texts["Role_Admin"],
+    "Operations" => Texts["Role_Operations"],
+    "Auditor" => Texts["Role_Auditor"],
+    _ => string.Empty,
+  };
+}

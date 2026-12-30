@@ -1,0 +1,96 @@
+@implements IDisposable
+@inject AdminApi Api
+@inject IJSRuntime JavaScript
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+<section class="panel" aria-labelledby="transaction-number" aria-busy="@(_details is null && !_hasFailed && !_isMissing ? "true" : "false")" @onkeydown="CloseWithEscAsync">
+  <RadzenCard>
+    <header>
+      <h2 id="transaction-number" tabindex="-1" @ref="_heading">@TransactionNumbers.Shorten(Id)</h2>
+      <RadzenButton Icon="content_copy" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" Click="CopyAsync" aria-label="@Texts["Details_Copy"]" title="@Texts["Details_Copy"]" />
+      <span class="copied" role="status">@if (_isCopied) { @Texts["Details_Copied"] }</span>
+      <RadzenButton Icon="close" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" Click="OnClose" aria-label="@Texts["Details_Close"]" title="@Texts["Details_Close"]" />
+    </header>
+
+    @if (_isMissing)
+    {
+      <EmptyState Icon="search_off" Heading="@Texts["NotFound_TransactionTitle"]" Text="@Texts["Details_NotFoundText"]">
+        <RadzenButton Text="@Texts["Details_BackToList"]" Variant="Variant.Outlined" Click="OnClose" />
+      </EmptyState>
+    }
+    else if (_details is { } details)
+    {
+      <StatusBadge Status="details.Status" />
+      @if (_staleSince is { } time)
+      {
+        <Notice Icon="cloud_off" Role="status"><Phrase Text="@Texts["Stale"]"><Moment Time="time" /></Phrase></Notice>
+      }
+      @if (details.Status is TransactionStatus.DispenseUnknown or TransactionStatus.ReconciliationRequired)
+      {
+        <Notice Icon="help">@Texts[$"Notice_{details.Status}"]</Notice>
+      }
+      else if (details is { Status: TransactionStatus.Capturing or TransactionStatus.Reversing, ProviderAttempts: >= 3 })
+      {
+        <Notice Icon="cloud_off">
+          @if (details.NextProviderAttemptAt is { } next)
+          {
+            <Phrase Text="@Texts["Notice_NextAttempt"]"><Moment Time="next" OnlyTimeToday="true" /></Phrase>
+          }
+          else
+          {
+            @Texts["Notice_BankSilent"]
+          }
+        </Notice>
+      }
+
+      <section>
+        <h3>@Texts["Money_Title"]</h3>
+        <dl class="money-trail">
+          @foreach (var (name, icon, place) in Places(details))
+          {
+            <div>
+              <dt><RadzenIcon Icon="@icon" aria-hidden="true" />@Texts[name]</dt>
+              <dd>@(place.Amount is { } amount ? Format(amount) : Texts[$"MoneyState_{place.State}"])</dd>
+            </div>
+          }
+        </dl>
+      </section>
+
+      <section>
+        <h3>@Texts["History_Title"]</h3>
+        <TransactionTimeline Entries="_history" />
+      </section>
+
+      <section>
+        <h3>@Texts["Data_Title"]</h3>
+        <dl class="data">
+          <div><dt>@Texts["Column_Amount"]</dt><dd><b>@Format(details.Amount)</b></dd></div>
+          <div><dt>@Texts["Column_Atm"]</dt><dd>@(Names?.AtmName(details.DeviceId) ?? Unknown)</dd></div>
+          <div><dt>@Texts["Data_Operator"]</dt><dd>@(Names?.OperatorName(details.DeviceId) ?? Unknown)</dd></div>
+          <div><dt>@Texts["Column_Bank"]</dt><dd>@(Names?.ParticipantName(details.ProviderId) ?? Unknown)</dd></div>
+          <div><dt>@Texts["Data_Number"]</dt><dd>@details.Id</dd></div>
+        </dl>
+        <details>
+          <summary>@Texts["Data_Technical"]</summary>
+          <dl class="data">
+            <div><dt>@Texts["Data_Hold"]</dt><dd>@(details.HoldReference ?? Texts["Data_None"])</dd></div>
+            <div><dt>@Texts["Data_Command"]</dt><dd>@(details.CommandId?.ToString() ?? Texts["Data_None"])</dd></div>
+            <div><dt>@Texts["Data_BankOperation"]</dt><dd>@(details.ProviderOperationId?.ToString() ?? Texts["Data_None"])</dd></div>
+            <div><dt>@Texts["Data_Attempts"]</dt><dd>@details.ProviderAttempts</dd></div>
+          </dl>
+        </details>
+      </section>
+    }
+    else if (_hasFailed)
+    {
+      <EmptyState Icon="cloud_off" Tone="ResultTone.Attention" Heading="@Texts["Details_NotLoaded"]" Text="@Texts["NotLoaded_Text"]">
+        <RadzenButton Text="@Texts["TryAgain"]" Click="LoadAsync" />
+      </EmptyState>
+    }
+    else
+    {
+      <p>@Texts["Details_Loading"]</p>
+    }
+  </RadzenCard>
+</section>
+<Ticker Period="TimeSpan.FromSeconds(10)" OnTick="LoadAsync" />

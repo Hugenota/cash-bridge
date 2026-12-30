@@ -14,8 +14,10 @@
 
   /* Radzen marks the focus and the chosen date with a second main color, which we do not use. */
   --rz-on-secondary: var(--rz-on-primary);
+  --rz-on-secondary-light: var(--rz-on-primary);
   --rz-on-secondary-lighter: var(--rz-on-primary-lighter);
   --rz-secondary: var(--rz-primary);
+  --rz-secondary-light: var(--rz-primary);
   --rz-secondary-lighter: var(--rz-primary-lighter);
 
   --rz-card-border-radius: var(--cb-card-radius);
@@ -89,6 +91,10 @@ h1:focus {
   min-height: 2.75rem;
   min-width: 2.75rem;
   text-transform: none;
+}
+
+.rz-calendar button {
+  font-family: inherit;
 }
 
 /* Without a fill, because the faded one of the theme is hard to read. */
@@ -268,9 +274,9 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
   }
 }
 
-/* A table of transactions becomes a list: the number and the amount, the state and the time, the place. The cells keep
+/* A table of transactions becomes a list: the number and the amount, the state and the time, the whole address. The cells keep
    their roles, because Radzen writes them down. */
-@media (width < 64rem) {
+@media (width < 80rem) {
   .transaction-table :is(table, tbody) {
     display: block;
   }
@@ -282,8 +288,8 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
   .transaction-table .rz-data-row {
     border-top: 1px solid var(--cb-border);
     display: grid;
-    gap: 0.25rem 0.75rem;
-    grid-template: "number amount" "status time" "place place" / minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    grid-template: "number amount" "status time" "status paid" "place place" / minmax(0, 1fr) auto;
     padding: 0.875rem 1rem;
   }
 
@@ -307,16 +313,29 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
 
   .transaction-table .cell-number small {
     grid-area: time;
+    text-align: end;
+  }
+
+  /* Leaves the room for the state. A row of another day has its date above the time. */
+  .transaction-table .day {
+    display: block;
+  }
+
+  .transaction-table :is(.today, .day span) {
+    display: none;
   }
 
   .transaction-table .cell-status .rz-badge {
+    align-self: start;
     grid-area: status;
     justify-self: start;
+    margin-block: 0.25rem;
   }
 
   .transaction-table .cell-place span {
     color: var(--rz-text-secondary-color);
     grid-area: place;
+    margin-top: 0.125rem;
   }
 
   .transaction-table .cell-place small {
@@ -325,6 +344,15 @@ body:has(.side-layout) .rz-button.rz-variant-outlined.rz-primary:not(:disabled) 
 
   .transaction-table .cell-amount strong {
     grid-area: amount;
+  }
+
+  .transaction-table .cell-amount small {
+    grid-area: paid;
+    text-align: end;
+  }
+
+  .transaction-table .cell-bank .rz-cell-data {
+    display: none;
   }
 }
 

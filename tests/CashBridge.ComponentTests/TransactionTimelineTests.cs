@@ -9,25 +9,26 @@ public sealed class TransactionTimelineTests : UiTestContext
     private static readonly DateTimeOffset Start = new(2026, 1, 2, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void Events_displayed_keepOrderAndMarkOnlyLastAsCurrent()
+    public void Events_displayed_keepOrderAndMarkOnlyNewestAsCurrent()
     {
         var timeline = Timeline(
-            new(TransactionStatus.AwaitingAuthorization, Start),
-            new(TransactionStatus.Authorized, Start.AddSeconds(5)),
-            new(TransactionStatus.Dispensing, Start.AddSeconds(7)));
+            new(TransactionStatus.Dispensing, Start.AddSeconds(7), "Dispensing cash", "ATM"),
+            new(TransactionStatus.Authorized, Start.AddSeconds(5), "Authorized"),
+            new(TransactionStatus.AwaitingAuthorization, Start, "Awaiting authorization"));
 
-        timeline.FindAll(".status-text").Select(text => text.TextContent)
-            .ShouldBe(["Awaiting authorization", "Authorized", "Dispensing cash"]);
-        timeline.FindAll("[aria-current=step]").ShouldHaveSingleItem().TextContent.ShouldContain("Dispensing cash");
+        timeline.FindAll("b").Select(title => title.TextContent)
+            .ShouldBe(["Dispensing cash", "Authorized", "Awaiting authorization"]);
+        timeline.FindAll("[aria-current=step]").ShouldHaveSingleItem().TextContent.Trim()
+            .ShouldEndWith("2 Jan 2026, 12:00:07 UTC \u00b7 ATM");
     }
 
     [Fact]
     public void Events_displayed_havePointsInColorsOfTheirGroups()
     {
         var points = Timeline(
-            new(TransactionStatus.Dispensing, Start),
-            new(TransactionStatus.DispenseUnknown, Start),
-            new(TransactionStatus.Reversed, Start)).FindAll(".rz-timeline-point");
+            new(TransactionStatus.Dispensing, Start, "a"),
+            new(TransactionStatus.DispenseUnknown, Start, "b"),
+            new(TransactionStatus.Reversed, Start, "c")).FindAll(".rz-timeline-point");
 
         points[0].ClassList.ShouldContain("rz-timeline-point-info");
         points[1].ClassList.ShouldContain("rz-timeline-point-warning");
@@ -38,7 +39,7 @@ public sealed class TransactionTimelineTests : UiTestContext
     public void EventTime_displayed_isUtc()
     {
         var time = Timeline(new TransactionTimelineEntry(
-            TransactionStatus.Authorized, new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.FromHours(1)))).Find("time");
+            TransactionStatus.Authorized, new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.FromHours(1)), "Authorized")).Find("time");
 
         time.TextContent.ShouldBe("2 Jan 2026, 11:00:00 UTC");
         time.GetAttribute("datetime").ShouldBe("2026-01-02T11:00:00Z");

@@ -21,6 +21,12 @@
       <div class="side-settings">
         <ThemeButton />
       </div>
+      @if (Account is not null)
+      {
+        <div class="side-account">
+          @Account
+        </div>
+      }
     </div>
   </aside>
   <div class="side-layout-body">
@@ -48,6 +54,10 @@
   /// <summary>Groups of <see cref="SideNavigationItem"/>, each after an h2 with its name.</summary>
   [Parameter, EditorRequired]
   public RenderFragment? Navigation { get; set; }
+
+  /// <summary>Who is signed in, and the way out.</summary>
+  [Parameter]
+  public RenderFragment? Account { get; set; }
 
   [Parameter]
   public RenderFragment? ChildContent { get; set; }

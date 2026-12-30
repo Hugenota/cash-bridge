@@ -1,0 +1,86 @@
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.number-filter {
+  flex: 1 1 15rem;
+  position: relative;
+}
+
+.number-filter ::deep .rzi {
+  color: var(--rz-text-secondary-color);
+  font-size: 1.25rem;
+  inset-inline-start: 0.75rem;
+  pointer-events: none;
+  position: absolute;
+  top: 0.75rem;
+}
+
+.number-filter ::deep .rz-textbox {
+  padding-inline-start: 2.5rem;
+  width: 100%;
+}
+
+/* When these do not fit next to the number, they go to the next line together. */
+.more-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.more-filters ::deep .rz-dropdown {
+  max-width: 100%;
+  width: 11.5rem;
+}
+
+.more-filters ::deep .rz-datepicker {
+  width: 10rem;
+}
+
+.filter-switch {
+  display: none;
+}
+
+.filter-hint {
+  color: var(--rz-text-secondary-color);
+  flex-basis: 100%;
+  margin: 0;
+}
+
+@media (width < 64rem) {
+  .number-filter {
+    flex-basis: 0;
+    min-width: 0;
+  }
+
+  .filter-switch {
+    display: block;
+  }
+
+  .more-filters {
+    display: none;
+  }
+
+  .more-filters.open {
+    display: grid;
+    flex-basis: 100%;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  }
+
+  .more-filters ::deep :is(.rz-dropdown, .rz-datepicker) {
+    width: 100%;
+  }
+
+  /* Next to the field and not under the filters that were opened. */
+  .filter-hint {
+    order: 1;
+  }
+
+  .more-filters {
+    order: 2;
+  }
+}

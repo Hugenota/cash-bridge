@@ -22,12 +22,12 @@ internal static class ContentSecurityPolicy
         return nonce;
     }
 
-    public static Task AddAsync(HttpContext context, RequestDelegate next, bool allowDevelopmentTools)
+    public static Task AddAsync(HttpContext context, RequestDelegate next, Uri? formTarget, bool allowDevelopmentTools)
     {
         // Set when the response starts, because the exception handler removes headers that were set earlier.
         context.Response.OnStarting(() =>
         {
-            context.Response.Headers.ContentSecurityPolicy = Build(GetNonce(context), allowDevelopmentTools);
+            context.Response.Headers.ContentSecurityPolicy = Build(GetNonce(context), formTarget, allowDevelopmentTools);
 
             return Task.CompletedTask;
         });
@@ -35,12 +35,14 @@ internal static class ContentSecurityPolicy
         return next(context);
     }
 
-    private static string Build(string nonce, bool allowDevelopmentTools)
+    private static string Build(string nonce, Uri? formTarget, bool allowDevelopmentTools)
     {
         // Hot reload and Visual Studio load a script from another local port.
         var (toolScripts, toolConnections) = allowDevelopmentTools
             ? (" http://localhost:*", " http://localhost:* ws://localhost:* wss://localhost:*")
             : (string.Empty, string.Empty);
+
+        var formTargets = formTarget is null ? "'self'" : $"'self' {formTarget.GetLeftPart(UriPartial.Authority)}";
 
         // Radzen sets inline styles, so they have to be allowed.
         return "default-src 'self'; " +
@@ -48,6 +50,6 @@ internal static class ContentSecurityPolicy
             $"connect-src 'self'{toolConnections}; " +
             "style-src 'self' 'unsafe-inline'; " +
             "img-src 'self' data:; " +
-            "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+            $"object-src 'none'; base-uri 'self'; form-action {formTargets}; frame-ancestors 'self'";
     }
 }

@@ -1,0 +1,14 @@
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+<PageTitle>@Texts["AccessLost_Title"] · CashBridge BackOffice</PageTitle>
+
+<h1 class="visually-hidden">CashBridge BackOffice</h1>
+<div role="alert">
+  <RadzenCard class="card-flush">
+    <EmptyState Icon="lock" Tone="ResultTone.Attention" Heading="@Texts["AccessLost_Title"]" Text="@Texts["AccessLost_Text"]">
+      <LogOutForm>
+        <RadzenButton ButtonType="ButtonType.Submit" Text="@Texts["SignInAgain"]" />
+      </LogOutForm>
+    </EmptyState>
+  </RadzenCard>
+</div>

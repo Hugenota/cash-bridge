@@ -1,4 +1,7 @@
-time {
+b {
+  font-weight: 600;
+}
+
+.timeline-detail {
   color: var(--rz-text-secondary-color);
-  font-size: 0.875rem;
 }

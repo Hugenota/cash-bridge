@@ -13,9 +13,18 @@
 
 <body>
     <Routes @rendermode="InteractiveServer" />
-    <ReconnectModal />
     <script type="module" src="@Assets["_content/CashBridge.Ui/side-navigation.js"]"></script>
-    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    @* Without a session there is only an error page, and the server would refuse the live connection. *@
+    @if (HttpContext.User.Identity is { IsAuthenticated: true })
+    {
+        <ReconnectModal />
+        <script src="@Assets["_framework/blazor.web.js"]"></script>
+    }
 </body>
 
 </html>
+
+@code {
+  [CascadingParameter]
+  private HttpContext HttpContext { get; set; } = default!;
+}

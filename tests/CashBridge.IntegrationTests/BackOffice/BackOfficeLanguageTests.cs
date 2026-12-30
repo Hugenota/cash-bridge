@@ -3,14 +3,14 @@ extern alias BackOffice;
 using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
 
-namespace CashBridge.IntegrationTests;
+namespace CashBridge.IntegrationTests.BackOffice;
 
 /// <summary>The applications speak only English. The browser remembers its theme, but has no say in the language.</summary>
 public sealed class BackOfficeLanguageTests : IAsyncDisposable
 {
     private const string ThemeCookie = "CashBridge.Theme";
 
-    private readonly WebApplicationFactory<BackOffice::Program> _factory = new();
+    private readonly WebApplicationFactory<BackOffice::Program> _factory = BackOfficeHost.CreateSignedIn();
 
     // The cookie is from the time when there was a choice of the language.
     [Theory]
@@ -27,7 +27,7 @@ public sealed class BackOfficeLanguageTests : IAsyncDisposable
         html.ShouldContain("<html lang=\"en\"");
         html.ShouldContain("Needs investigation");
         html.ShouldContain("1,234,567.89");
-        html.ShouldContain("2 Jan 2026, 12:00:00 UTC");
+        html.ShouldContain("2 Jan 2026<span>, </span></span>12:00:00 UTC");
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class BackOfficeLanguageTests : IAsyncDisposable
         using var client = CreateClient();
         client.DefaultRequestHeaders.Add("Cookie", $"{ThemeCookie}={cookie}");
 
-        var html = await GetPageAsync(client, "/");
+        var html = await GetPageAsync(client, "/transactions");
 
         html.ShouldContain(expected);
         html.ShouldNotContain("evil");
@@ -58,7 +58,7 @@ public sealed class BackOfficeLanguageTests : IAsyncDisposable
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     private HttpClient CreateClient() =>
-        _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = _factory.ClientOptions.BaseAddress });
 
     private static Task<string> GetPageAsync(HttpClient client, string path) =>
         client.GetStringAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);

@@ -19,11 +19,23 @@ internal static class LoginEndpoints
     public const string ReturnUrl = "returnUrl";
     public const string SecurityStamp = "security_stamp";
 
-    private const string Style =
-        "body{font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;background:#f4f5f7;color:#1c2330}"
-        + "form{display:grid;gap:12px;width:min(320px,88vw)}h1{font-size:22px;margin:0}label{display:grid;gap:4px}"
-        + "input,button{font:inherit;padding:10px;border:1px solid #767f8d;border-radius:6px}button{background:#1c4fd6;color:#fff;border:0}"
-        + "p{margin:0;color:#a31621}";
+    // The same colors as in the BackOffice. The browser chooses between light and dark.
+    private const string Style = """
+        *{box-sizing:border-box}
+        :root{color-scheme:light dark;--page:#f5f7fb;--card:#fff;--text:#14213a;--soft:#51607a;--line:#e0e6ef;--field:#7f8da4;--main:#2355d9;--on-main:#fff;--bad:#fdeaea;--on-bad:#a32323}
+        @media(prefers-color-scheme:dark){:root{--page:#0d1424;--card:#151e31;--text:#e6ebf5;--soft:#a5b1c7;--line:#29354d;--field:#6c7a96;--main:#86abff;--on-main:#0b1530;--bad:#431c22;--on-bad:#ffb3b6}}
+        body{font:16px/1.5 Inter,system-ui,sans-serif;margin:0;min-height:100vh;display:grid;grid-template-rows:auto 1fr;background:var(--page);color:var(--text)}
+        header{padding:6px 16px;text-align:center;font-size:14px;background:#fff3cd;color:#664d03}
+        main{place-self:center}
+        form{width:min(400px,calc(100vw - 32px));padding:32px;margin:24px 0;background:var(--card);border:1px solid var(--line);border-radius:12px}
+        svg{display:block;width:40px;height:40px;border-radius:10px;background:var(--main);color:var(--on-main)}
+        h1{font-size:22px;line-height:1.3;margin:20px 0 4px}form p{margin:0;color:var(--soft)}
+        form [role=alert]{margin-top:16px;padding:12px 14px;border-radius:8px;background:var(--bad);color:var(--on-bad)}
+        label{display:block;margin-top:16px;font-weight:500}
+        input{display:block;width:100%;min-height:44px;margin-top:6px;padding:0 12px;font:inherit;color:inherit;background:var(--card);border:1px solid var(--field);border-radius:8px}
+        button{width:100%;min-height:44px;margin-top:24px;font:inherit;font-weight:500;color:var(--on-main);background:var(--main);border:0;border-radius:8px}
+        :focus-visible{outline:2px solid var(--main);outline-offset:2px}
+        """;
 
     private static readonly string ContentSecurityPolicy =
         $"default-src 'none'; style-src 'sha256-{Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(Style)))}'; "
@@ -106,18 +118,23 @@ internal static class LoginEndpoints
             <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width">
-            <title>CashBridge: sign in</title>
+            <title>CashBridge: Sign in to BackOffice</title>
             <style>{Style}</style>
             </head>
             <body>
+            <header>Demo version. Funds are simulated.</header>
+            <main>
             <form method="post">
-            <h1>CashBridge BackOffice</h1>
+            <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16h16m-5-5 5 5-5 5M28 25H12m5 5-5-5 5-5"/></svg>
+            <h1>Sign in to BackOffice</h1>
+            <p>CashBridge employee account</p>
             {(error is null ? "" : $"<p role=\"alert\">{error}</p>")}
             <label>User name <input name="user" autocomplete="username" required autofocus></label>
             <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
             <input type="hidden" name="{token.FormFieldName}" value="{HtmlEncoder.Default.Encode(token.RequestToken!)}">
             <button>Sign in</button>
             </form>
+            </main>
             </body>
             </html>
             """, "text/html; charset=utf-8");

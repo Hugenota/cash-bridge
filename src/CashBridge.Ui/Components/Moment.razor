@@ -1,0 +1,18 @@
+@inject TimeProvider Clock
+@inject IStringLocalizer<UiTexts> Texts
+
+@* The server does not know the time zone of the browser, so the zone is always shown. *@
+<time datetime="@Time.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)">@if (!IsToday || !OnlyTimeToday) {<span class="day @(IsToday ? "today" : null)">@Day<span>, </span></span>}@Time.UtcDateTime.ToString("HH:mm:ss 'UTC'", CultureInfo.CurrentCulture)</time>
+
+@code {
+  [Parameter, EditorRequired]
+  public DateTimeOffset Time { get; set; }
+
+  /// <summary>Without the word "today", for a narrow place.</summary>
+  [Parameter]
+  public bool OnlyTimeToday { get; set; }
+
+  private bool IsToday => Time.UtcDateTime.Date == Clock.GetUtcNow().UtcDateTime.Date;
+
+  private string Day => IsToday ? Texts["Today"] : Time.UtcDateTime.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+}

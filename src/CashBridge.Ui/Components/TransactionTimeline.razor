@@ -11,10 +11,10 @@ else
       @foreach (var entry in Entries)
       {
         var appearance = StatusAppearance.Of(entry.Status);
-        <RadzenTimelineItem Current="ReferenceEquals(entry, Entries[^1])" PointSize="PointSize.Small" PointVariant="Variant.Flat" PointShadow="0" PointStyle="appearance.Point" PointClass="@appearance.PointClass">
-          <StatusBadge Status="entry.Status" />
-          <div>
-            <time datetime="@entry.OccurredAt.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)">@FormatTime(entry.OccurredAt)</time>
+        <RadzenTimelineItem Current="ReferenceEquals(entry, Entries[0])" PointSize="PointSize.Small" PointVariant="Variant.Flat" PointShadow="0" PointStyle="appearance.Point" PointClass="@appearance.PointClass">
+          <b>@entry.Title</b>
+          <div class="timeline-detail">
+            <Moment Time="entry.OccurredAt" OnlyTimeToday="true" />@(entry.Detail is null ? null : $" \u00b7 {entry.Detail}")
           </div>
         </RadzenTimelineItem>
       }
@@ -23,11 +23,7 @@ else
 }
 
 @code {
-  /// <summary>State changes from the oldest to the newest.</summary>
+  /// <summary>Events from the newest to the oldest.</summary>
   [Parameter, EditorRequired]
   public IReadOnlyList<TransactionTimelineEntry> Entries { get; set; } = [];
-
-  // The server does not know the time zone of the browser, so the zone is always shown.
-  private static string FormatTime(DateTimeOffset time) =>
-    time.UtcDateTime.ToString("d MMM yyyy, HH:mm:ss 'UTC'", CultureInfo.CurrentCulture);
 }
