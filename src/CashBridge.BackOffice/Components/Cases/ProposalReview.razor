@@ -31,7 +31,7 @@ else if (Case.Status == CaseStatus.Proposed && CanDecide && _isRejecting)
       <FieldError Id="reason-error">@Texts["Form_TextError", DecisionDraft.MinTextLength, DecisionDraft.MaxTextLength]</FieldError>
     }
     <div class="buttons">
-      <RadzenButton Text="@Texts["Reject_Cancel"]" Variant="Variant.Outlined" Disabled="IsSending" Click="() => _isRejecting = false" />
+      <RadzenButton Text="@Texts["Reject_Cancel"]" Variant="Variant.Outlined" Disabled="IsSending" Click="StopRejecting" />
       <RadzenButton ButtonType="ButtonType.Submit" Text="@Texts["Reject_Send"]" Disabled="IsSending" />
     </div>
   </form>
@@ -40,13 +40,14 @@ else if (Case.Status == CaseStatus.Proposed && CanDecide)
 {
   <p class="consequence">@Texts["Approve_Final"]</p>
   <div class="buttons">
-    <RadzenButton Text="@Texts["Reject"]" Variant="Variant.Outlined" Disabled="IsSending" Click="StartRejecting" />
+    <RadzenButton Text="@Texts["Reject"]" Variant="Variant.Outlined" Disabled="IsSending" Click="StartRejecting" @ref="_reject" />
     <RadzenButton Text="@ApproveText" Disabled="IsSending" Click="OnApprove" />
   </div>
 }
 
 @code {
   private ElementReference _reasonField;
+  private RadzenButton? _reject;
   private Guid _shownId;
   private string? _reason;
   private bool _isRejecting;
@@ -101,9 +102,11 @@ else if (Case.Status == CaseStatus.Proposed && CanDecide)
     if (_needsFocus)
     {
       _needsFocus = false;
-      await _reasonField.FocusAsync();
+      await (_isRejecting ? _reasonField : _reject?.Element ?? default).FocusAsync();
     }
   }
+
+  private void StopRejecting() => (_isRejecting, _needsFocus) = (false, true);
 
   private void StartRejecting() => (_isRejecting, _showErrors, _needsFocus) = (true, false, true);
 

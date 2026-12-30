@@ -44,7 +44,7 @@
         {
           <h2 id="case-decision" class="visually-hidden">@DecisionTitle(details)</h2>
           <Notice Icon="sync_problem" Role="alert" Heading="@Texts["Changed_Title"]">@_change @Texts[_isRefused ? "Changed_NotSaved" : "Changed_Text"]</Notice>
-          <RadzenButton Icon="refresh" Text="@Texts["Changed_Show"]" Click="ShowNewer" class="wide" />
+          <RadzenButton Icon="refresh" Text="@Texts["Changed_Show"]" Click="ShowNewer" @ref="_showNewer" class="wide" />
         }
         else
         {
@@ -53,6 +53,10 @@
             <Notice Icon="sync_problem" Role="status" Heading="@Texts["NotCarriedOut_Title"]">@Texts["NotCarriedOut_Text"]</Notice>
           }
           <h2 id="case-decision" tabindex="-1" @ref="_decisionHeading">@DecisionTitle(details)</h2>
+          @if (CanDecide && IsFinished(details))
+          {
+            <p class="soft lead">@Texts["Title_SettleOutsideText"]</p>
+          }
           @if (_problem is not null)
           {
             <Notice Icon="error" Role="alert">@_problem</Notice>

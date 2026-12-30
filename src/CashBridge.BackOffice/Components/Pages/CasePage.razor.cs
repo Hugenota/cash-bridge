@@ -4,6 +4,7 @@ using CashBridge.BackOffice.Transactions;
 using CashBridge.Ui;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Radzen.Blazor;
 
 namespace CashBridge.BackOffice.Components.Pages;
 
@@ -16,6 +17,7 @@ public sealed partial class CasePage
     private static readonly TimeSpan UsualTime = TimeSpan.FromSeconds(10);
 
     private ElementReference _decisionHeading;
+    private RadzenButton? _showNewer;
     private Guid _shownId;
     private string? _employeeId;
     private bool _isLive;
@@ -92,10 +94,10 @@ public sealed partial class CasePage
             await LoadAsync();
         }
 
-        if (_needsFocus && _newer is null)
+        if (_needsFocus)
         {
             _needsFocus = false;
-            await _decisionHeading.FocusAsync();
+            await (_newer is not null && _showNewer is not null ? _showNewer.Element : _decisionHeading).FocusAsync();
         }
     }
 
@@ -111,8 +113,13 @@ public sealed partial class CasePage
     private static bool IsNotCarriedOut(CaseDetails details) =>
         details.Status == CaseStatus.Open && details.Proposals is [.., { Status: ProposalStatus.Outdated, EndedById: not null }];
 
+    /// <summary>The transaction has ended before, so a decision cannot move funds any more.</summary>
+    private static bool IsFinished(CaseDetails details) =>
+        details is { Status: CaseStatus.Open, AllowedDecisions: [DecisionKind.SettledOutside] };
+
     private string DecisionTitle(CaseDetails details) => Texts[details.Status switch
     {
+        CaseStatus.Open when CanDecide && IsFinished(details) => "Title_SettleOutside",
         CaseStatus.Open => CanDecide ? "Form_Title" : "Title_AwaitsDecision",
         CaseStatus.Proposed => CanDecide && CurrentProposal(details)?.AuthorId != _employeeId ? "Title_Judge" : "Title_AwaitsApproval",
         CaseStatus.Approved => "Title_Approved",
@@ -176,6 +183,8 @@ public sealed partial class CasePage
         }
 
         _isSending = false;
+        // A disabled button loses the focus, so it has to go on somewhere after every step.
+        _needsFocus = true;
         StateHasChanged();
     }
 
@@ -246,7 +255,6 @@ public sealed partial class CasePage
             _announcement = Texts[$"CaseStatus_{details.Status}"];
         }
 
-        _needsFocus |= isOwnStep;
         Show(details, transaction, names);
     }
 

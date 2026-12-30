@@ -28,6 +28,7 @@ public sealed class CaseListTests : CaseScreenTest
 
         Open("/cases?closed=true&page=2");
 
+        See("Cases that are already settled. The latest are at the top.");
         See("Closed 600.00\u00a0z\u0142 29 Dec 2026, 10:00:00 UTC");
         Screen.Find(".kinds [aria-current]").TextContent.ShouldBe("Closed");
         Requests.ShouldContain("/admin/cases?closed=true&page=2&pageSize=25");

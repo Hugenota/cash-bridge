@@ -69,6 +69,9 @@
   <data name="Case_JournalBroken" xml:space="preserve">
     <value>The ATM journal was damaged or replaced</value>
   </data>
+  <data name="Case_JournalBrokenFrom" xml:space="preserve">
+    <value>from journal entry {0}</value>
+  </data>
   <data name="Case_Loading" xml:space="preserve">
     <value>Loading the case</value>
   </data>
@@ -113,6 +116,9 @@
   </data>
   <data name="Cases_Closed" xml:space="preserve">
     <value>Closed</value>
+  </data>
+  <data name="Cases_ClosedText" xml:space="preserve">
+    <value>Cases that are already settled. The latest are at the top.</value>
   </data>
   <data name="Cases_Kinds" xml:space="preserve">
     <value>Open or closed cases</value>
@@ -872,6 +878,12 @@
   </data>
   <data name="Title_Judge" xml:space="preserve">
     <value>Approve or reject the proposal</value>
+  </data>
+  <data name="Title_SettleOutside" xml:space="preserve">
+    <value>Settle this case outside the system</value>
+  </data>
+  <data name="Title_SettleOutsideText" xml:space="preserve">
+    <value>This transaction is already finished, so the system can send nothing more to the bank.</value>
   </data>
   <data name="Transaction_OpenCase" xml:space="preserve">
     <value>Open case</value>

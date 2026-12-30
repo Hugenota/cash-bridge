@@ -219,6 +219,19 @@ h1:focus {
   margin-inline-start: calc((var(--rz-timeline-axis-size) - 1rem) / -2 - var(--rz-timeline-item-padding));
 }
 
+/* The points stand next to the first line, however long the text below it is. */
+.rz-timeline .rz-timeline-item {
+  --rz-timeline-point-offset: calc(var(--rz-timeline-item-padding) + 0.5lh);
+}
+
+.rz-timeline .rz-timeline-axis {
+  height: 1lh;
+}
+
+.rz-timeline .rz-timeline-content-end {
+  overflow-wrap: anywhere;
+}
+
 .rz-timeline-point.status-closed-point {
   background: var(--rz-text-secondary-color);
 }

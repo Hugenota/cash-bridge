@@ -62,13 +62,14 @@ public sealed class CaseEvidenceTests : CaseScreenTest
     {
         var added = AddCase();
         added["journal"] = Journal(isIntact: false, isTraceMissing: false, JournalResult(36, null), JournalResult(38, 30_000), JournalResult(40, 60_000, 20_000));
-        added["evidence"] = new object[] { new { number = 2, reason = "JournalBroken", detail = "sequence_gap <i>12</i>", occurredAt = "2026-12-30T11:50:00Z" } };
+        added["evidence"] = new object[] { new { number = 2, reason = "JournalBroken", detail = "sequence_gap 39", occurredAt = "2026-12-30T11:50:00Z" } };
 
         Open(CaseAddress);
 
         See("600.00\u00a0z\u0142 paid out per the journal Taken back by the ATM 200.00\u00a0z\u0142 Entry 40 Entry 38 300.00\u00a0z\u0142 Journal damaged or replaced");
         See("Entries received earlier still have a verified signature.");
-        See("The ATM journal was damaged or replaced 11:50:00 UTC \u00b7 system: sequence_gap <i>12</i>");
+        See("The ATM journal was damaged or replaced 11:50:00 UTC \u00b7 system \u00b7 from journal entry 39");
+        SeeNo("sequence_gap");
     }
 
     [Fact]

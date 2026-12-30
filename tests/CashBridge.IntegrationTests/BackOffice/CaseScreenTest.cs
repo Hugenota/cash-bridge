@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 
 namespace CashBridge.IntegrationTests.BackOffice;
 
@@ -104,6 +105,13 @@ public abstract class CaseScreenTest(string role = "Operations") : TransactionSc
 
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(Cases[0]) };
     };
+
+    /// <summary>The button got the focus last, so the keyboard continues there.</summary>
+    private protected void SeeFocusOn(string name) => Screen.WaitForAssertion(() =>
+    {
+        var focused = (ElementReference)JavaScript.Invocations["Blazor._internal.domWrapper.focus"][^1].Arguments[0]!;
+        TextOf(Screen.FindAll("main button").Single(button => button.GetAttribute("blazor:elementreference") == focused.Id)).ShouldBe(name);
+    });
 
     private protected Task ChooseAsync(string decision) => Screen.WaitForElement($"input[value={decision}]").ChangeAsync(new() { Value = decision });
 

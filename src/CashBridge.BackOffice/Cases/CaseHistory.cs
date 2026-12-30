@@ -1,3 +1,4 @@
+using System.Globalization;
 using CashBridge.BackOffice.Platform;
 using CashBridge.BackOffice.Transactions;
 using CashBridge.Ui;
@@ -29,7 +30,7 @@ internal static class CaseHistory
             .. transaction.History.Select(entry => FromTransaction(entry, report, names, texts, employees)),
             new(ResultTone.Attention, details.OpenedAt, texts["Case_Opened"], system),
             .. details.Evidence.Where(IsBrokenJournal).Select(evidence =>
-                new TransactionTimelineEntry(ResultTone.Attention, evidence.OccurredAt, texts["Case_JournalBroken"], $"{system}: {evidence.Detail}")),
+                new TransactionTimelineEntry(ResultTone.Attention, evidence.OccurredAt, texts["Case_JournalBroken"], DescribeBreak(evidence, system, texts))),
             .. details.Proposals.SelectMany(proposal => FromProposal(proposal, details, texts, system)),
         ];
         if (details.ClosedAt is { } closedAt)
@@ -83,6 +84,12 @@ internal static class CaseHistory
             yield return new(ResultTone.Attention, endedAt, texts[isJournal ? "Case_OutdatedByJournal" : "Case_Outdated"], system);
         }
     }
+
+    /// <summary>The detail is the code of the reason and the first entry that cannot be trusted. People need only the entry.</summary>
+    private static string DescribeBreak(CaseEvidence evidence, string system, IStringLocalizer texts) =>
+        long.TryParse(evidence.Detail?.Split(' ')[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            ? $"{system} \u00b7 {texts["Case_JournalBrokenFrom", number]}"
+            : system;
 
     private static bool IsBrokenJournal(CaseEvidence evidence) => evidence.Reason == CaseEvidence.JournalBroken;
 }

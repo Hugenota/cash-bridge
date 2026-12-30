@@ -79,8 +79,11 @@ public sealed class CaseDecisionTests : CaseScreenTest
 
         Open(CaseAddress);
 
+        See("Settle this case outside the system This transaction is already finished, so the system can send nothing more to the bank.");
+        SeeNo("How much did the ATM pay out?");
         See("Settled outside the system The system will send nothing to the bank.");
         Screen.FindAll("input[type=radio]").Count.ShouldBe(1);
+        Screen.FindAll("input[checked]").ShouldBeEmpty();
     }
 
     // The answer was lost, so nobody knows. The key makes sure that the second one counts as the same.
@@ -130,6 +133,7 @@ public sealed class CaseDecisionTests : CaseScreenTest
         See("This case has just changed The ATM sent a new result. Your decision was not saved. Check the evidence again.");
         See("Entry 38");
         Screen.FindAll("form textarea").ShouldBeEmpty();
+        SeeFocusOn("Show new data");
 
         await PressAsync("Show new data");
         See("Entry 39");
@@ -151,6 +155,8 @@ public sealed class CaseDecisionTests : CaseScreenTest
         See("This case has just changed mark ended the last proposal. Check the evidence before you decide.");
         SeeNo("Approve and take");
         See("Awaiting approval");
+        // The person may be reading something else on the page.
+        JavaScript.VerifyNotInvoke("Blazor._internal.domWrapper.focus");
     }
 
     [Fact]
@@ -208,6 +214,9 @@ public sealed class CaseDecisionTests : CaseScreenTest
         await PressAsync("Reject");
         await SubmitAsync();
         See("Explain it in 10 to 500 characters.");
+        await PressAsync("Cancel");
+        SeeFocusOn("Reject");
+        await PressAsync("Reject");
         await FillAsync("#reason", Why);
         await SubmitAsync();
 
