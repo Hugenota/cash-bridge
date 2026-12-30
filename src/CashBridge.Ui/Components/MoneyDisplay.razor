@@ -8,13 +8,20 @@
   [Parameter, EditorRequired]
   public string Currency { get; set; } = string.Empty;
 
-  // The no-break space keeps the amount and the currency in one line.
-  private string Formatted => (MinorUnits / 100m).ToString("N2", CultureInfo.CurrentCulture) + "\u00a0" + Symbol;
+  private string Formatted => Format(MinorUnits, Currency);
 
-  private string Symbol => Currency switch
-  {
-    "PLN" => "z\u0142",
-    "EUR" => "\u20ac",
-    _ => Currency,
-  };
+  /// <summary>For a sentence with an amount inside.</summary>
+  public static string Format(long minorUnits, string currency) => Format(minorUnits, currency, "N2");
+
+  /// <summary>Without the decimal places when there is nothing in them, for buttons and names of notes.</summary>
+  public static string FormatShort(long minorUnits, string currency) => Format(minorUnits, currency, minorUnits % 100 == 0 ? "N0" : "N2");
+
+  // The no-break space keeps the amount and the currency in one line.
+  private static string Format(long minorUnits, string currency, string format) =>
+    (minorUnits / 100m).ToString(format, CultureInfo.CurrentCulture) + "\u00a0" + currency switch
+    {
+      "PLN" => "z\u0142",
+      "EUR" => "\u20ac",
+      _ => currency,
+    };
 }

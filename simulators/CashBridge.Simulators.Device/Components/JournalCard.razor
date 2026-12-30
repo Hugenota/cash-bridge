@@ -1,0 +1,68 @@
+@inherits EngineComponent
+@inject IStringLocalizer<AtmTexts> Texts
+
+<RadzenCard class="panel-card">
+  <h2 tabindex="-1" @ref="_heading">@Texts["Journal_Title"]</h2>
+  @if (_entries.Count == 0)
+  {
+    <p class="secondary">@Texts[View.Reason == OutOfServiceReason.JournalBroken ? "Journal_Untrusted" : "Journal_Empty"]</p>
+  }
+  else
+  {
+    <table class="journal">
+      <thead>
+        <tr>
+          <th scope="col">@Texts["Journal_Number"]</th>
+          <th scope="col">@Texts["Journal_Event"]</th>
+          <th scope="col" class="end">@Texts["Journal_Time"]</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (var entry in _entries.Take(_count))
+        {
+          var time = entry.OccurredAt.UtcDateTime;
+          <tr @key="entry.Sequence">
+            <td>@entry.Sequence</td>
+            <td>@Describe(entry)</td>
+            <td class="end"><time datetime="@time.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)" title="@time.ToString("d MMM yyyy", CultureInfo.CurrentCulture)">@time.ToString("HH:mm:ss", CultureInfo.InvariantCulture)</time></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (_entries.Count > _count)
+    {
+      <RadzenButton Variant="Variant.Text" Text="@Texts["Journal_Older"]" Click="ShowOlderAsync" />
+    }
+  }
+</RadzenCard>
+
+@code {
+  private const int PageSize = 10;
+
+  private ElementReference _heading;
+  private int _count = PageSize;
+  private IReadOnlyList<JournalEntry> _entries = [];
+
+  private protected override void OnViewChanged() => Read();
+
+  private async Task ShowOlderAsync()
+  {
+    _count += PageSize;
+    Read();
+    if (_entries.Count <= _count)
+    {
+      // The button disappears, and the focus would be lost with it.
+      await _heading.FocusAsync();
+    }
+  }
+
+  // One more than shown, to know whether there are older ones.
+  private void Read() => _entries = Engine.ReadJournal(null, _count + 1);
+
+  private string Describe(JournalEntry entry)
+  {
+    var money = entry.Type == EntryType.DispenseResult ? entry.Dispensed : entry.Amount;
+
+    return Texts[$"Journal_{entry.Type}", money is null ? string.Empty : MoneyDisplay.Format(money.MinorUnits, money.Currency)];
+  }
+}

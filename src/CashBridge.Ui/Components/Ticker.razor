@@ -1,4 +1,5 @@
 @implements IDisposable
+@inject ILogger<Ticker> Logger
 @inject TimeProvider Clock
 
 @* Shows nothing. Runs OnTick in every period, but only on a live screen: not while the server prepares the first response. *@
@@ -42,7 +43,8 @@
     }
     catch (Exception exception)
     {
-      await DispatchExceptionAsync(exception);
+      // The next tick tries again. Passing it on would end the whole screen because of one lost read.
+      LogFailed(Logger, exception);
     }
     finally
     {

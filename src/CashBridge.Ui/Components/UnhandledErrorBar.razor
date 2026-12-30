@@ -1,0 +1,8 @@
+@inject IStringLocalizer<UiTexts> Texts
+
+@* The script of Blazor shows it when the live screen has ended because of an error. *@
+<div id="blazor-error-ui" role="alert" data-nosnippet>
+  @Texts["UnhandledError"]
+  <a href="." class="reload">@Texts["Reload"]</a>
+  <button type="button" class="dismiss" aria-label="@Texts["Close"]">&times;</button>
+</div>

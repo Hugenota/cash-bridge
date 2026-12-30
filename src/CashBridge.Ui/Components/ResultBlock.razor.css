@@ -27,6 +27,11 @@
   color: var(--rz-on-success-lighter);
 }
 
+.result-attention {
+  background: var(--rz-warning);
+  color: var(--rz-on-warning);
+}
+
 .result-refused {
   background: var(--rz-danger);
   color: var(--rz-on-danger);

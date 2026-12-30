@@ -44,4 +44,3 @@ public abstract class HealthEndpointTests<TProgram>
 }
 
 public sealed class BackOfficeHealthTests : HealthEndpointTests<BackOffice::Program>;
-

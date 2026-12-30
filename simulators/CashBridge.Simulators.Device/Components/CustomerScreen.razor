@@ -1,0 +1,267 @@
+@inherits EngineComponent
+@inject IJSRuntime JavaScript
+@inject IStringLocalizer<AtmTexts> Texts
+
+<div class="atm">
+  <SimulationNotice />
+  <header class="atm-header">
+    @* The bank's app shows the same operator and address, so the customer can compare them. *@
+    <p>
+      <strong>@(View.OperatorName ?? Texts["App_Title"])</strong>
+      <span>@View.Address</span>
+    </p>
+    <LanguageSwitch />
+  </header>
+
+  <main class="atm-screen" @ref="_screen">
+    @switch (View.Screen)
+    {
+      case AtmScreen.ChooseAmount when _isTyping:
+        <AmountEntry Currency="@View.Currency" Busy="_isBusy" OnConfirmed="StartAsync" OnBack="() => ShowEntry(false)" />
+        break;
+
+      case AtmScreen.ChooseAmount:
+        <h1 tabindex="-1">@Texts["Amount_Title"]</h1>
+        <div role="status">
+          @if (_problem is not null)
+          {
+            <Notice Icon="info">@Texts[_problem]</Notice>
+          }
+        </div>
+        <div class="amounts">
+          @foreach (var amount in View.QuickAmounts)
+          {
+            <RadzenButton @key="amount" Variant="Variant.Outlined" Disabled="_isBusy" Text="@MoneyDisplay.FormatShort(amount, View.Currency)" Click="() => StartAsync(amount)" />
+          }
+          <RadzenButton Variant="Variant.Outlined" Disabled="_isBusy" Text="@Texts["Amount_Other"]" Click="() => ShowEntry(true)" />
+        </div>
+        <p class="secondary push-down">@Texts["Amount_Hint"]</p>
+        break;
+
+      case AtmScreen.ScanCode:
+        <div class="scan">
+          <div class="scan-code">
+            <div class="qr" role="img" aria-label="@Texts["Scan_QrCode", Amount]">
+              @* Always black on white, also in the dark theme, because phones read it best. *@
+              <RadzenQRCode Value="@View.QrContent" Size="100%" Foreground="#000000" Background="#ffffff" aria-hidden="true" />
+            </div>
+            <TimeLeft Until="View.ExpiresAt!.Value" Text="@Texts["Scan_TimeLeft"]" TextAtTheEnd="@Texts["Scan_Checking"]" Total="SessionTime" />
+          </div>
+          <div class="scan-text">
+            <h1 tabindex="-1">@Texts["Scan_Title"]</h1>
+            <strong class="amount">@Amount</strong>
+            <ol>
+              <li>@Texts["Scan_Step1"]</li>
+              <li>@Texts["Scan_Step2"]</li>
+              <li>@Texts["Scan_Step3"]</li>
+            </ol>
+            <div class="buttons">
+              <RadzenButton Variant="Variant.Outlined" Disabled="IsCancelDisabled" Text="@Texts["Scan_Cancel"]" Click="CancelAsync" />
+            </div>
+          </div>
+        </div>
+        break;
+    }
+
+    @* Always present, so that screen readers announce what appears in it. *@
+    <div class="messages" role="status">
+      @if (View.IsReconnecting && View.Screen is AtmScreen.ScanCode)
+      {
+        <p class="reconnecting">@Texts["Reconnecting"]</p>
+      }
+      @switch (View.Screen)
+      {
+        case AtmScreen.WaitForConsent:
+          <ResultBlock Icon="smartphone" Tone="ResultTone.Info" Heading="@Texts["Consent_Title"]">
+            <strong class="amount">@Amount</strong>
+            <TimeLeft Until="View.ExpiresAt!.Value" Text="@Texts["Consent_TimeLeft"]" TextAtTheEnd="@Texts["Consent_Checking"]" />
+            @if (View.IsReconnecting)
+            {
+              <p class="reconnecting">@Texts["Reconnecting"]</p>
+            }
+          </ResultBlock>
+          break;
+        case AtmScreen.Dispensing:
+          <ResultBlock Icon="payments" Tone="ResultTone.Info" Heading="@Texts["Dispensing_Title"]">
+            <strong class="amount">@Amount</strong>
+            <p>@Texts["Dispensing_Text"]</p>
+          </ResultBlock>
+          break;
+        case AtmScreen.Dispensed:
+          <ResultBlock Icon="check_circle" Tone="ResultTone.Success" Heading="@Texts["Dispensed_Title"]">
+            <strong class="amount">@Amount</strong>
+            <p class="secondary">@_notes</p>
+          </ResultBlock>
+          break;
+        case AtmScreen.PartlyDispensed:
+          var paid = MoneyDisplay.Format(View.Dispensed!.Value, View.Currency);
+          <ResultBlock Icon="info" Tone="ResultTone.Info" Heading="@Texts["Partly_Title", paid]">
+            <p>@Texts["Partly_Text1", Amount]<br />@Texts["Partly_Text2", paid]</p>
+            <p class="secondary">@Transaction</p>
+          </ResultBlock>
+          break;
+        case AtmScreen.NotDispensed:
+          <ResultBlock Icon="do_not_disturb_on" Tone="ResultTone.Closed" Heading="@Texts["NotDispensed_Title"]">
+            <p>@Texts["NotDispensed_Text1"]<br />@Texts["NotDispensed_Text2"]</p>
+            <p class="secondary">@Transaction</p>
+          </ResultBlock>
+          break;
+        case AtmScreen.ResultUnknown:
+          <ResultBlock Icon="help" Tone="ResultTone.Attention" Heading="@Texts["Unknown_Title"]">
+            <p>@Texts["Unknown_Text1"]<br />@Texts["Unknown_Text2"]<br />@Texts["Unknown_Text3"]</p>
+            <p><strong>@Transaction</strong></p>
+          </ResultBlock>
+          break;
+        case AtmScreen.Ended:
+          <ResultBlock Icon="do_not_disturb_on" Tone="ResultTone.Closed" Heading="@Texts["Ended_Title"]">
+            <p>@Texts["Ended_Text"]</p>
+          </ResultBlock>
+          break;
+        case AtmScreen.CodeExpired:
+          <ResultBlock Icon="timer_off" Tone="ResultTone.Closed" Heading="@Texts["Expired_Title"]">
+            <p>@Texts["Expired_Text"]</p>
+          </ResultBlock>
+          break;
+        case AtmScreen.OutOfService:
+          <ResultBlock Icon="do_not_disturb_on" Tone="ResultTone.Closed" Heading="@Texts["OutOfService_Title"]">
+            <p>@Texts["OutOfService_Text"]</p>
+          </ResultBlock>
+          break;
+      }
+    </div>
+
+    @switch (View.Screen)
+    {
+      case AtmScreen.WaitForConsent:
+        <div class="buttons">
+          <RadzenButton Variant="Variant.Outlined" Disabled="IsCancelDisabled" Text="@Texts["Consent_Cancel"]" Click="CancelAsync" />
+        </div>
+        break;
+      case AtmScreen.Dispensed or AtmScreen.PartlyDispensed:
+        <div class="buttons">
+          <RadzenButton Disabled="_isBusy" Text="@Texts["Finish"]" Click="FinishAsync" />
+        </div>
+        break;
+      case AtmScreen.ResultUnknown:
+        @* No other try here. It could take the money twice. *@
+        <div class="buttons">
+          <RadzenButton Variant="Variant.Outlined" Disabled="_isBusy" Text="@Texts["Finish"]" Click="FinishAsync" />
+        </div>
+        break;
+      case AtmScreen.NotDispensed or AtmScreen.Ended:
+        <div class="buttons">
+          <RadzenButton Variant="Variant.Outlined" Disabled="_isBusy" Text="@Texts["Finish"]" Click="FinishAsync" />
+          <RadzenButton Disabled="_isBusy" Text="@Texts["NewWithdrawal"]" Click="FinishAsync" />
+        </div>
+        break;
+      case AtmScreen.CodeExpired:
+        <div class="buttons">
+          <RadzenButton Variant="Variant.Outlined" Disabled="_isBusy" Text="@Texts["Finish"]" Click="FinishAsync" />
+          <RadzenButton Disabled="_isBusy" Text="@Texts["Expired_NewCode", MoneyDisplay.FormatShort(View.Amount!.Value, View.Currency)]" Click="() => StartAsync(View.Amount!.Value)" />
+        </div>
+        break;
+    }
+  </main>
+</div>
+
+@code {
+  /// <summary>How long a code is valid. Only the length of the bar depends on it.</summary>
+  private static readonly TimeSpan SessionTime = TimeSpan.FromSeconds(120);
+
+  /// <summary>The bank's app stands out the same part of the number.</summary>
+  private const int ShortNumberLength = 13;
+
+  private ElementReference _screen;
+  private (AtmScreen Screen, bool IsTyping)? _focused;
+  private bool _isTyping;
+  private bool _isBusy;
+  private string? _problem;
+  private string? _notes;
+
+  private string Amount => MoneyDisplay.Format(View.Amount!.Value, View.Currency);
+
+  private RenderFragment Transaction =>
+    @<Phrase Text="@Texts["Transaction"]"><span class="number">@View.TransactionId?.ToString()[..ShortNumberLength]</span></Phrase>;
+
+  private bool IsCancelDisabled => _isBusy || !View.CanCancel;
+
+  private protected override void OnViewChanged()
+  {
+    if (View.Screen != AtmScreen.ChooseAmount)
+    {
+      (_isTyping, _problem) = (false, null);
+    }
+
+    _notes = View.Screen == AtmScreen.Dispensed ? _notes ?? DescribeNotes() : null;
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    var shown = (View.Screen, _isTyping);
+    if (firstRender)
+    {
+      // The router moves the focus to the first heading.
+      _focused = shown;
+    }
+    else if (_focused != shown)
+    {
+      _focused = shown;
+      try
+      {
+        await using var module = await JavaScript.InvokeAsync<IJSObjectReference>("import", "./Components/CustomerScreen.razor.js");
+        await module.InvokeVoidAsync("focusHeading", _screen);
+      }
+      catch (JSDisconnectedException)
+      {
+        // The page was closed in the meantime.
+      }
+    }
+  }
+
+  private void ShowEntry(bool isTyping) => (_isTyping, _problem) = (isTyping, null);
+
+  private Task StartAsync(long amount) => RunAsync(async () =>
+  {
+    _problem = null;
+    var answer = await Engine.StartAsync(amount, CancellationToken.None);
+    if (Engine.Current.Screen == AtmScreen.ChooseAmount)
+    {
+      _problem = answer switch
+      {
+        StartAnswer.Busy => "Amount_Busy",
+        StartAnswer.NotPossible => "Amount_NotStarted",
+        _ => null,
+      };
+      _isTyping &= _problem is null;
+      // The browser took the focus away from the button while it was disabled.
+      _focused = _problem is null ? _focused : null;
+    }
+  });
+
+  private Task CancelAsync() => RunAsync(() => Engine.CancelAsync(CancellationToken.None));
+
+  private Task FinishAsync() => RunAsync(() => Engine.FinishAsync(CancellationToken.None));
+
+  /// <summary>Never cancelled, also when the page is closed: the device finishes what the customer asked for.</summary>
+  private async Task RunAsync(Func<Task> action)
+  {
+    _isBusy = true;
+    try
+    {
+      await action();
+    }
+    finally
+    {
+      _isBusy = false;
+    }
+  }
+
+  private string? DescribeNotes()
+  {
+    var result = Engine.ReadJournal(null, 10).FirstOrDefault(entry => entry.Type == EntryType.DispenseResult && entry.TransactionId == View.TransactionId);
+
+    return result is null
+      ? null
+      : string.Join(", ", result.Notes!.Where(note => note.Value > 0).Select(note => $"{note.Value}\u00a0\u00d7\u00a0{MoneyDisplay.FormatShort(note.Key, View.Currency)}"));
+  }
+}

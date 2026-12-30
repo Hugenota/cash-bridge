@@ -1,5 +1,6 @@
 extern alias DeviceSimulator;
 
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using CashBridge.Devices.Contracts;
@@ -19,6 +20,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using DeviceJournal = DeviceSimulator::CashBridge.Simulators.Device.Journal.DeviceJournal;
 
 namespace CashBridge.IntegrationTests.DeviceSimulator;
 
@@ -81,6 +83,11 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
             host.UseSetting("CashBridge:BaseAddress", Caller.BaseAddress!.ToString());
             host.UseSetting("Device:DataDirectory", _directory);
             host.UseSetting("Device:RegistrationCode", code);
+            foreach (var (denomination, count) in TestDispenser.Full)
+            {
+                host.UseSetting($"Device:Cassettes:{denomination}", count.ToString(CultureInfo.InvariantCulture));
+            }
+
             host.UseSetting("Logging:LogLevel:Default", "Trace");
             host.ConfigureTestServices(services =>
             {
@@ -121,6 +128,12 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
         await StopAsync();
         await StartAsync();
     }
+
+    /// <summary>From now on every read of the journal fails.</summary>
+    private protected void LoseJournal() => _device!.Services.GetRequiredService<DeviceJournal>().Dispose();
+
+    /// <summary>Loads pages of the running device.</summary>
+    private protected HttpClient CreateBrowser() => _device!.CreateClient();
 
     private protected Task StepAsync() => Atm.StepAsync(CancellationToken);
 
@@ -174,7 +187,7 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
     /// <summary>The cassettes that a person would find. They survive a restart of the device.</summary>
     private protected sealed class TestDispenser : ICashDispenser
     {
-        private static readonly Notes Full = new(new Dictionary<long, int> { [50_000] = 10, [20_000] = 10, [10_000] = 10, [5_000] = 10, [2_000] = 10 });
+        public static readonly Notes Full = new(new Dictionary<long, int> { [50_000] = 10, [20_000] = 10, [10_000] = 10, [5_000] = 10, [2_000] = 10 });
 
         private Notes _cassettes = Notes.None;
 

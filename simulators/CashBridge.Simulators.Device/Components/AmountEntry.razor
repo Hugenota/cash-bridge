@@ -1,0 +1,108 @@
+@inject AtmEngine Engine
+@inject TimeProvider Clock
+@inject IStringLocalizer<AtmTexts> Texts
+
+@* Also takes keys: from the heading, which has the focus at the beginning, and from the buttons. The browser presses a
+   focused button on Enter by itself, so there Enter must not confirm the amount as well. *@
+<div class="entry" @onkeydown="OnKeyAsync">
+  <h1 tabindex="-1">@Texts["Entry_Title"]</h1>
+  <output class="entry-value" aria-label="@Texts["Entry_Title"]">@Show(Amount)</output>
+
+  <div class="nearest" @onkeydown="args => Type(args.Key)" @onkeydown:stopPropagation="true">
+    <p role="status">
+      @if (_check is { IsPossible: false })
+      {
+        @Texts["Entry_Impossible", Show(Amount)]
+      }
+    </p>
+    @if (_check is { IsPossible: false } check)
+    {
+      <div class="buttons">
+        @foreach (var nearest in new[] { check.Lower, check.Higher }.OfType<long>())
+        {
+          <RadzenButton @key="nearest" Disabled="Busy" Text="@Show(nearest)" Click="() => OnConfirmed.InvokeAsync(nearest)" />
+        }
+      </div>
+    }
+  </div>
+
+  <div class="entry-back" @onkeydown="args => Type(args.Key)" @onkeydown:stopPropagation="true">
+    <RadzenButton Variant="Variant.Text" Text="@Texts["Entry_Back"]" Click="OnBack" />
+  </div>
+
+  <div class="keypad" @onkeydown="args => Type(args.Key)" @onkeydown:stopPropagation="true">
+    @foreach (var digit in "123456789")
+    {
+      <RadzenButton @key="digit" Variant="Variant.Outlined" Text="@digit.ToString()" Click="() => Type(digit.ToString())" />
+    }
+    <RadzenButton class="delete" Variant="Variant.Text" Text="@Texts["Entry_Delete"]" Click="@(() => Type("Backspace"))" />
+    <RadzenButton Variant="Variant.Outlined" Text="0" Click="@(() => Type("0"))" />
+    <RadzenButton Icon="check" Disabled="!CanConfirm" Click="ConfirmAsync" aria-label="@Texts["Entry_Confirm"]" />
+  </div>
+</div>
+<Ticker Period="TimeSpan.FromSeconds(1)" OnTick="LeaveWhenIdleAsync" />
+
+@code {
+  /// <summary>The next customer must not find the amount of one who has left.</summary>
+  private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
+
+  private const long Limit = 1_000_000;
+
+  /// <summary>Whole units of the currency, because there are no smaller notes.</summary>
+  private long _units;
+  private AmountCheck? _check;
+  private DateTimeOffset _usedAt;
+
+  [Parameter, EditorRequired]
+  public string Currency { get; set; } = string.Empty;
+
+  [Parameter]
+  public bool Busy { get; set; }
+
+  /// <summary>In minor units, and always an amount that can be paid out now.</summary>
+  [Parameter]
+  public EventCallback<long> OnConfirmed { get; set; }
+
+  [Parameter]
+  public EventCallback OnBack { get; set; }
+
+  private long Amount => _units * 100;
+
+  private bool CanConfirm => _check is { IsPossible: true } && !Busy;
+
+  protected override void OnInitialized() => _usedAt = Clock.GetUtcNow();
+
+  // Again after every change of the device, because the cassettes may have changed too.
+  protected override void OnParametersSet() => Check();
+
+  private string Show(long amount) => MoneyDisplay.FormatShort(amount, Currency);
+
+  private Task OnKeyAsync(KeyboardEventArgs args)
+  {
+    Type(args.Key);
+
+    return args.Key == "Enter" ? ConfirmAsync() : Task.CompletedTask;
+  }
+
+  private void Type(string key)
+  {
+    _usedAt = Clock.GetUtcNow();
+    if (key == "Backspace")
+    {
+      _units /= 10;
+    }
+    else if (key is [>= '0' and <= '9' and var digit] && (_units * 10) + (digit - '0') < Limit)
+    {
+      _units = (_units * 10) + (digit - '0');
+    }
+
+    Check();
+  }
+
+  private Task LeaveWhenIdleAsync() =>
+    !Busy && Clock.GetUtcNow() - _usedAt >= Patience ? OnBack.InvokeAsync() : Task.CompletedTask;
+
+  private void Check() => _check = _units == 0 ? null : Engine.Check(Amount);
+
+  private Task ConfirmAsync() => CanConfirm ? OnConfirmed.InvokeAsync(Amount) : Task.CompletedTask;
+}
