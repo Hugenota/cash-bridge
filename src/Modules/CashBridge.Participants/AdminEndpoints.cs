@@ -4,8 +4,10 @@ using CashBridge.SharedKernel;
 using CashBridge.SharedKernel.Http;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace CashBridge.Participants;
@@ -14,6 +16,8 @@ internal static class AdminEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapGet("/admin/me", GetMeAsync).RequireAuthorization(AccessPolicies.AdminRead);
+
         var participants = endpoints.MapGroup("/admin/participants");
         participants.MapGet("", ListAsync).RequireAuthorization(AccessPolicies.AdminRead);
         participants.MapPost("{id:guid}/suspend", (Guid id, ClaimsPrincipal user, ParticipantsDbContext context, TimeProvider clock, CancellationToken cancellationToken) =>
@@ -21,6 +25,15 @@ internal static class AdminEndpoints
         participants.MapPost("{id:guid}/activate", (Guid id, ClaimsPrincipal user, ParticipantsDbContext context, TimeProvider clock, CancellationToken cancellationToken) =>
             SetActiveAsync(id, true, user, context, clock, cancellationToken)).RequireAuthorization(AccessPolicies.AdminManage);
     }
+
+    /// <summary>
+    /// The name and the role as they are now, and not when the token was issued. The BackOffice asks from time to time, so an
+    /// open page notices that the employee has lost access.
+    /// </summary>
+    private static async Task<IResult> GetMeAsync(ClaimsPrincipal user, UserManager<IdentityUser<Guid>> users) =>
+        await users.FindByIdAsync(user.GetClaim(Claims.Subject)!) is { } employee && await users.GetRolesAsync(employee) is [var role]
+            ? TypedResults.Ok(new EmployeeView(employee.UserName!, role))
+            : TypedResults.Forbid();
 
     private static async Task<IResult> ListAsync(ParticipantsDbContext context, CancellationToken cancellationToken) =>
         TypedResults.Ok(await context.Participants
@@ -51,6 +64,8 @@ internal static class AdminEndpoints
 
         return TypedResults.NoContent();
     }
+
+    private sealed record EmployeeView(string Name, string Role);
 
     private sealed record ParticipantView(ParticipantId Id, string Name, string Type, string? ClientId, bool IsActive);
 }

@@ -43,8 +43,6 @@ internal static class IdentityServices
     {
         services.AddIdentityCore<IdentityUser<Guid>>(options =>
             {
-                options.Lockout.MaxFailedAccessAttempts = 5;
-                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
                 // IdentitySettings checks the length. Rules about kinds of characters do not make a password stronger.
                 options.Password = new PasswordOptions
                 {
@@ -57,6 +55,7 @@ internal static class IdentityServices
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<ParticipantsDbContext>();
         services.AddScoped<PasswordLogin>();
+        services.AddScoped<StaffSession>();
     }
 
     private static void AddLoginCookies(this IServiceCollection services, bool development)

@@ -62,23 +62,28 @@ internal sealed partial class BackOfficeSession(HttpClient browser)
         using var login = await LogInAsync(user, password);
         login.StatusCode.ShouldBe(HttpStatusCode.Redirect);
         using var authorized = await browser.GetAsync(login.Headers.Location, CancellationToken);
-        authorized.StatusCode.ShouldBe(HttpStatusCode.Redirect);
-        var location = authorized.Headers.Location!;
-        location.GetLeftPart(UriPartial.Path).ShouldBe(RedirectUri);
-        var query = QueryHelpers.ParseQuery(location.Query);
-        query["state"].ToString().ShouldBe("the-state");
 
-        return query["code"].ToString();
+        return CodeFrom(authorized);
     }
 
-    public async Task<HttpResponseMessage> ExchangeAsync(string code, string? verifier = null) =>
+    /// <summary>Gets tokens with the cookie alone, as another page of the same browser does.</summary>
+    public async Task<JsonElement> SignInAgainAsync()
+    {
+        using var authorized = await AuthorizeAsync();
+        using var response = await ExchangeAsync(CodeFrom(authorized));
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        return await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken);
+    }
+
+    public async Task<HttpResponseMessage> ExchangeAsync(string code, string? verifier = null, HttpClient? through = null) =>
         await TokenAsync(new()
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
             ["redirect_uri"] = RedirectUri,
             ["code_verifier"] = verifier ?? Verifier,
-        });
+        }, through);
 
     public async Task<HttpResponseMessage> RefreshAsync(string refreshToken) =>
         await TokenAsync(new() { ["grant_type"] = "refresh_token", ["refresh_token"] = refreshToken });
@@ -92,7 +97,18 @@ internal sealed partial class BackOfficeSession(HttpClient browser)
         return await response.Content.ReadFromJsonAsync<JsonElement>(CancellationToken);
     }
 
-    private async Task<HttpResponseMessage> TokenAsync(Dictionary<string, string> parameters)
+    private static string CodeFrom(HttpResponseMessage authorized)
+    {
+        authorized.StatusCode.ShouldBe(HttpStatusCode.Redirect);
+        var location = authorized.Headers.Location!;
+        location.GetLeftPart(UriPartial.Path).ShouldBe(RedirectUri);
+        var query = QueryHelpers.ParseQuery(location.Query);
+        query["state"].ToString().ShouldBe("the-state");
+
+        return query["code"].ToString();
+    }
+
+    private async Task<HttpResponseMessage> TokenAsync(Dictionary<string, string> parameters, HttpClient? through = null)
     {
         parameters["client_id"] = TestIdentity.BackOfficeClientId;
         parameters["client_secret"] = TestIdentity.BackOfficeSecret;
@@ -100,7 +116,7 @@ internal sealed partial class BackOfficeSession(HttpClient browser)
         using var request = new HttpRequestMessage(HttpMethod.Post, "/connect/token") { Content = form };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        return await browser.SendAsync(request, CancellationToken);
+        return await (through ?? browser).SendAsync(request, CancellationToken);
     }
 
     [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
