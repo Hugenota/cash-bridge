@@ -131,6 +131,8 @@ internal static class IdentityServices
                 options.AddAudiences(Audience)
                     // Asks the database about every token, so a revoked one stops working at once.
                     .EnableTokenEntryValidation()
+                    // And about its session. A token saved at the moment of signing out is not among those revoked with it.
+                    .EnableAuthorizationEntryValidation()
                     // The same process issues and checks tokens, so there is no difference of clocks to forgive.
                     .Configure(validation => validation.TokenValidationParameters.ClockSkew = TimeSpan.Zero);
             });
