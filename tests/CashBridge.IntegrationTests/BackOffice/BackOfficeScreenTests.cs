@@ -5,12 +5,12 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
-namespace CashBridge.IntegrationTests;
+namespace CashBridge.IntegrationTests.BackOffice;
 
 /// <summary>What every screen must show, also when something goes wrong.</summary>
 public sealed partial class BackOfficeScreenTests : IAsyncDisposable
 {
-    private readonly WebApplicationFactory<BackOffice::Program> _factory = new();
+    private readonly WebApplicationFactory<BackOffice::Program> _factory = BackOfficeHost.CreateSignedIn();
 
     [Theory]
     [InlineData("/", HttpStatusCode.OK)]
@@ -30,9 +30,9 @@ public sealed partial class BackOfficeScreenTests : IAsyncDisposable
     {
         var (_, html) = await OpenAsync("/component-preview");
 
-        // 13 states of a withdrawal, 11 of a deposit, 6 events of the sample timeline and 5 rows of the table. 18 states are different.
+        // 13 states of a withdrawal, 11 of a deposit and 5 rows of the table. 18 states are different.
         var badges = Badge().Matches(html).Select(match => match.Groups[1].Value.Trim()).ToList();
-        badges.Count.ShouldBe(13 + 11 + 6 + 5);
+        badges.Count.ShouldBe(13 + 11 + 5);
         badges.Distinct().Count().ShouldBe(18);
     }
 

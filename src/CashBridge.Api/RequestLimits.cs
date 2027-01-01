@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using CashBridge.SharedKernel.Http;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace CashBridge.Api;
@@ -34,7 +35,7 @@ internal static class RequestLimits
     public static IApplicationBuilder UseRequestLimit(this IApplicationBuilder app) => app.UseRateLimiter(Options(context =>
         PerMinute(context.User.FindFirst("sub") is { } caller ? $"sub {caller.Value}" : $"ip {Address(context)}", RequestsPerMinute)));
 
-    private static string Address(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    private static string Address(HttpContext context) => ClientAddress.Of(context.Connection.RemoteIpAddress);
 
     private static RateLimitPartition<string> PerMinute(string caller, int requests) =>
         RateLimitPartition.GetFixedWindowLimiter(caller, _ => new FixedWindowRateLimiterOptions

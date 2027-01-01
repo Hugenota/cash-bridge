@@ -1,0 +1,10 @@
+@* A real form, so it works also after the live connection was lost. *@
+<form method="post" action="@SignIn.LogOutPath">
+  <AntiforgeryToken />
+  @ChildContent
+</form>
+
+@code {
+  [Parameter, EditorRequired]
+  public RenderFragment? ChildContent { get; set; }
+}

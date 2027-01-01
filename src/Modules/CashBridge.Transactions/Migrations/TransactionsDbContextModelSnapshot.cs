@@ -156,6 +156,10 @@ namespace CashBridge.Transactions.Migrations
                         .HasColumnType("text")
                         .HasColumnName("from_status");
 
+                    b.Property<long?>("JournalSequence")
+                        .HasColumnType("bigint")
+                        .HasColumnName("journal_sequence");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -187,6 +191,19 @@ namespace CashBridge.Transactions.Migrations
                                 .HasColumnName("amount_minor_units");
                         });
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Retracted", "CashBridge.Transactions.WithdrawalEvent.Retracted#Money", b1 =>
+                        {
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("retracted_currency");
+
+                            b1.Property<long>("MinorUnits")
+                                .HasColumnType("bigint")
+                                .HasColumnName("retracted_minor_units");
+                        });
+
                     b.HasKey("WithdrawalId", "Sequence")
                         .HasName("pk_transaction_events");
 
@@ -215,6 +232,10 @@ namespace CashBridge.Transactions.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deadline_at");
 
+                    b.Property<Guid?>("DecisionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decision_id");
+
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("uuid")
                         .HasColumnName("device_id");
@@ -230,6 +251,10 @@ namespace CashBridge.Transactions.Migrations
                     b.Property<string>("HoldReference")
                         .HasColumnType("text")
                         .HasColumnName("hold_reference");
+
+                    b.Property<bool>("IsResultKnown")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_result_known");
 
                     b.Property<DateTimeOffset?>("NextProviderAttemptAt")
                         .HasColumnType("timestamp with time zone")
@@ -254,6 +279,10 @@ namespace CashBridge.Transactions.Migrations
                     b.Property<Guid>("SessionId")
                         .HasColumnType("uuid")
                         .HasColumnName("session_id");
+
+                    b.Property<int>("SettledSequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("settled_sequence");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -292,6 +321,19 @@ namespace CashBridge.Transactions.Migrations
                             b1.Property<long>("MinorUnits")
                                 .HasColumnType("bigint")
                                 .HasColumnName("dispensed_amount_minor_units");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "RetractedAmount", "CashBridge.Transactions.WithdrawalTransaction.RetractedAmount#Money", b1 =>
+                        {
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("retracted_amount_currency");
+
+                            b1.Property<long>("MinorUnits")
+                                .HasColumnType("bigint")
+                                .HasColumnName("retracted_amount_minor_units");
                         });
 
                     b.HasKey("Id")

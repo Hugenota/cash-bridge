@@ -1,5 +1,7 @@
+using System.Globalization;
 using CashBridge.Ui;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -21,9 +23,12 @@ public static class UiExtensions
         // category does not turn it on.
         services.AddLogging(logging => logging.AddFilter("Microsoft.AspNetCore.SignalR.Internal", LogLevel.Information));
         // English everywhere, whatever the browser or the server prefers. It also gives the format of amounts and dates.
+        // Calendars start on Monday, as is usual where the banks and ATMs are.
+        var culture = new CultureInfo("en") { DateTimeFormat = { FirstDayOfWeek = DayOfWeek.Monday } };
         services.Configure<RequestLocalizationOptions>(options =>
         {
-            options.SetDefaultCulture("en").AddSupportedCultures("en").AddSupportedUICultures("en");
+            options.DefaultRequestCulture = new RequestCulture(culture);
+            options.SupportedCultures = options.SupportedUICultures = [culture];
             options.RequestCultureProviders.Clear();
         });
 
@@ -34,12 +39,14 @@ public static class UiExtensions
     /// Sets the language and adds the content security policy. Call it before all other middleware, so that error
     /// pages are covered too.
     /// </summary>
-    public static WebApplication UseCashBridgeUi(this WebApplication app)
+    /// <param name="app">The application.</param>
+    /// <param name="formTarget">Another address that a form may lead to, also through a redirect.</param>
+    public static WebApplication UseCashBridgeUi(this WebApplication app, Uri? formTarget = null)
     {
         var allowDevelopmentTools = app.Environment.IsDevelopment();
 
         app.UseRequestLocalization();
-        app.Use((context, next) => ContentSecurityPolicy.AddAsync(context, next, allowDevelopmentTools));
+        app.Use((context, next) => ContentSecurityPolicy.AddAsync(context, next, formTarget, allowDevelopmentTools));
 
         return app;
     }

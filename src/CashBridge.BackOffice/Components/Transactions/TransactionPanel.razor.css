@@ -1,0 +1,102 @@
+header {
+  align-items: center;
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+  margin: 0;
+  outline: 0;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+}
+
+.copied {
+  color: var(--rz-text-secondary-color);
+  flex: 1;
+}
+
+.panel section {
+  border-top: 1px solid var(--cb-border);
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+}
+
+.panel ::deep .notice {
+  margin-top: 1rem;
+}
+
+dl {
+  margin: 0;
+}
+
+dl div {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.money-trail {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.money-trail div {
+  background: var(--cb-subtle);
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.75rem;
+}
+
+.money-trail dt {
+  align-items: center;
+  display: flex;
+  gap: 0.625rem;
+}
+
+.money-trail dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.money-trail ::deep .rzi {
+  font-size: 1.25rem;
+}
+
+.data {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.data dt {
+  color: var(--rz-text-secondary-color);
+  flex-shrink: 0;
+}
+
+.data b {
+  font-weight: 600;
+}
+
+details {
+  margin-top: 1rem;
+}
+
+summary {
+  border-radius: 0.25rem;
+  cursor: pointer;
+  font-weight: 500;
+  margin-bottom: 0.5rem;
+  min-height: 1.5rem;
+}

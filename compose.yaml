@@ -67,6 +67,10 @@ services:
       target: backoffice
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      # The first address is for the server, the second for the browser of the employee.
+      CashBridge__BaseAddress: http://api:8080
+      CashBridge__PublicAddress: http://localhost:5100
+      CashBridge__ClientSecret: ${BACKOFFICE_CLIENT_SECRET:?copy the new settings from .env.example to .env}
     ports:
       - "127.0.0.1:5200:8080"
     restart: unless-stopped

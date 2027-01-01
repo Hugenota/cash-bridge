@@ -1,0 +1,103 @@
+@page "/transactions"
+@page "/transactions/{Id:guid}"
+@implements IDisposable
+@inject AdminApi Api
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+<PageTitle>@(Id is { } id ? TransactionNumbers.Shorten(id) : Texts["Transactions_Title"]) · CashBridge BackOffice</PageTitle>
+
+<div class="transactions @(Id is null ? null : "with-details")">
+  <div class="page-heading">
+    <h1>@Texts["Transactions_Title"]</h1>
+    <p>@Texts["Transactions_Text"]</p>
+  </div>
+
+  <div class="tiles" role="group" aria-label="@Texts["Tiles"]">
+    @foreach (var (group, icon, tone) in Tiles)
+    {
+      <NumberTile Name="@Texts[$"Group_{group}"]" Value="CountOf(group)" Icon="@icon" Tone="tone" Selected="_filter.Group == group" OnClick="() => Show(_filter with { Group = group, Page = 1 })" />
+    }
+  </div>
+
+  <div class="split">
+    <div class="list">
+      <RadzenCard class="card-flush" aria-busy="@(_isLoading ? "true" : "false")">
+        <TransactionFilterBar Filter="_filter" FilterChanged="Show" Names="_names" />
+        @if (_staleSince is { } time)
+        {
+          <div class="stale"><Notice Icon="cloud_off" Role="status"><Phrase Text="@Texts["Stale"]"><Moment Time="time" /></Phrase></Notice></div>
+        }
+        @if (_hasFailed)
+        {
+          <EmptyState Icon="cloud_off" Tone="ResultTone.Attention" Heading="@Texts["NotLoaded_Title"]" Text="@Texts["NotLoaded_Text"]">
+            <RadzenButton Text="@Texts["TryAgain"]" Click="() => LoadAsync()" />
+          </EmptyState>
+        }
+        else if (_page is null || _names is null)
+        {
+          <div class="skeleton" aria-hidden="true">
+            @for (var row = 0; row < 6; row++)
+            {
+              <span></span>
+            }
+          </div>
+        }
+        else if (_page.Items.Count == 0)
+        {
+          <EmptyState Icon="search_off" Heading="@Texts[_filter.Number is null ? "Empty_Title" : "NotFound_TransactionTitle"]" Text="@Texts[_filter.Number is null ? "Empty_Text" : "Empty_NumberText"]">
+            @if (_filter != new TransactionFilter())
+            {
+              <RadzenButton Text="@Texts["ClearFilters"]" Variant="Variant.Outlined" Click="() => Show(new TransactionFilter())" />
+            }
+          </EmptyState>
+        }
+        else
+        {
+          @* The API sorts and filters. The grid only says which header was clicked. *@
+          <RadzenDataGrid TItem="TransactionItem" Data="_page.Items" Count="_page.Total" LoadData="_ => { }" AllowSorting="true" Sort="ChangeSort" Value="SelectedRows" SelectionMode="DataGridSelectionMode.Single" RowSelect="row => Open(row.Id)" AllowAlternatingRows="false" class="transaction-table">
+            <Columns>
+              <RadzenDataGridColumn Property="@nameof(TransactionItem.CreatedAt)" SortOrder="OrderOf(byAmount: false)" SortOrderSequence="Orders" Title="@Texts["Column_Transaction"]" CssClass="cell-number" WhiteSpace="WhiteSpace.Wrap" Width="14rem">
+                <Template Context="row">
+                  <a href="@AddressOf(row.Id)" @ref="_links[row.Id]" @onclick:stopPropagation="true">@TransactionNumbers.Shorten(row.Id)</a>
+                  <small><Moment Time="row.CreatedAt" /></small>
+                </Template>
+              </RadzenDataGridColumn>
+              <RadzenDataGridColumn Sortable="false" Title="@Texts["Column_Status"]" CssClass="cell-status" Width="16.5rem">
+                <Template Context="row"><StatusBadge Status="row.Status" /></Template>
+              </RadzenDataGridColumn>
+              <RadzenDataGridColumn Sortable="false" Title="@Texts["Column_Atm"]" CssClass="cell-place" WhiteSpace="WhiteSpace.Wrap" Visible="Id is null">
+                <Template Context="row"><span>@_names.AtmName(row.DeviceId)</span><small>@_names.OperatorName(row.DeviceId)</small></Template>
+              </RadzenDataGridColumn>
+              <RadzenDataGridColumn Sortable="false" Title="@Texts["Column_Bank"]" CssClass="cell-bank" HeaderCssClass="cell-bank" WhiteSpace="WhiteSpace.Wrap" Width="9rem" Visible="Id is null">
+                <Template Context="row"><span>@_names.ParticipantName(row.ProviderId)</span></Template>
+              </RadzenDataGridColumn>
+              <RadzenDataGridColumn Property="@nameof(TransactionItem.Amount)" SortOrder="OrderOf(byAmount: true)" SortOrderSequence="Orders" Title="@Texts["Column_Amount"]" CssClass="cell-amount" TextAlign="TextAlign.Right" Width="9.75rem">
+                <Template Context="row">
+                  <strong><MoneyDisplay MinorUnits="row.Amount.MinorUnits" Currency="@row.Amount.Currency" /></strong>
+                  @if (row.DispensedAmount is { } dispensed && dispensed != row.Amount)
+                  {
+                    <small>@Texts["PaidOutAmount", MoneyDisplay.Format(dispensed.MinorUnits, dispensed.Currency)]</small>
+                  }
+                </Template>
+              </RadzenDataGridColumn>
+            </Columns>
+          </RadzenDataGrid>
+          <nav class="pager" aria-label="@Texts["Pager"]">
+            <span>@Texts["Pager_Range", FirstRow, FirstRow + _page.Items.Count - 1, _page.Total]</span>
+            <RadzenButton Icon="chevron_left" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" Disabled="_filter.Page == 1" Click="() => Show(_filter with { Page = _filter.Page - 1 })" aria-label="@Texts["Pager_Previous"]" />
+            <RadzenButton Icon="chevron_right" Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" Disabled="_filter.Page >= LastPage" Click="() => Show(_filter with { Page = _filter.Page + 1 })" aria-label="@Texts["Pager_Next"]" />
+          </nav>
+        }
+      </RadzenCard>
+    </div>
+    @if (Id is { } openId)
+    {
+      <TransactionPanel Id="openId" Names="_names" OnClose="Close" />
+    }
+  </div>
+</div>
+
+<p class="visually-hidden" role="status">@_announcement</p>
+<Ticker Period="RefreshPeriod" OnTick="RefreshAsync" />

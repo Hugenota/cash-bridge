@@ -2,6 +2,7 @@ extern alias BackOffice;
 
 using System.Net;
 using System.Text.RegularExpressions;
+using CashBridge.IntegrationTests.BackOffice;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace CashBridge.IntegrationTests;
@@ -9,7 +10,7 @@ namespace CashBridge.IntegrationTests;
 /// <summary>The styles are plain files, so a wrong address would be visible only in a browser.</summary>
 public sealed partial class SharedStylesTests : IAsyncDisposable
 {
-    private readonly WebApplicationFactory<BackOffice::Program> _factory = new();
+    private readonly WebApplicationFactory<BackOffice::Program> _factory = BackOfficeHost.CreateSignedIn();
 
     [Theory]
     [InlineData("material", "tokens-light")]

@@ -143,12 +143,12 @@
   // A device lost its connection after dispensing and reported the result later.
   private static readonly TransactionTimelineEntry[] Events =
   [
-    new(TransactionStatus.AwaitingAuthorization, Start),
-    new(TransactionStatus.Authorized, Start.AddSeconds(14)),
-    new(TransactionStatus.Dispensing, Start.AddSeconds(15)),
-    new(TransactionStatus.DispenseUnknown, Start.AddSeconds(75)),
-    new(TransactionStatus.Capturing, Start.AddSeconds(190)),
-    new(TransactionStatus.Completed, Start.AddSeconds(191)),
+    new(TransactionStatus.Completed, Start.AddSeconds(191), "Confirmed by the bank", "system"),
+    new(TransactionStatus.Capturing, Start.AddSeconds(190), "Result from the ATM", "ATM"),
+    new(TransactionStatus.DispenseUnknown, Start.AddSeconds(75), "Dispense result unknown", "system"),
+    new(TransactionStatus.Dispensing, Start.AddSeconds(15), "Dispensing cash", "ATM"),
+    new(TransactionStatus.Authorized, Start.AddSeconds(14), "Authorized", "Demo Bank"),
+    new(TransactionStatus.AwaitingAuthorization, Start, "Awaiting authorization", "Demo Bank"),
   ];
 
   private sealed record SampleRow(string Number, string Time, TransactionStatus Status, long Amount);

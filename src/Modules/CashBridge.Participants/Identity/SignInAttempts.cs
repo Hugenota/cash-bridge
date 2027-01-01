@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -33,24 +31,6 @@ internal sealed class SignInAttempts
     public DateTimeOffset? KnownUntil { get; private set; }
 
     public static byte[] HashOf(string normalizedName) => SHA256.HashData(Encoding.UTF8.GetBytes(normalizedName));
-
-    /// <summary>One subscriber gets a whole /64 network of IPv6, so all its addresses count as one.</summary>
-    public static string AddressOf(IPAddress? address)
-    {
-        if (address is null)
-        {
-            return "unknown";
-        }
-
-        if (address.IsIPv4MappedToIPv6)
-        {
-            address = address.MapToIPv4();
-        }
-
-        return address.AddressFamily == AddressFamily.InterNetworkV6
-            ? new IPAddress([.. address.GetAddressBytes()[..8], .. new byte[8]]) + "/64"
-            : address.ToString();
-    }
 
     public bool IsBlocked(DateTimeOffset now) => Failures >= MaxFailures && FailuresEndAt > now;
 

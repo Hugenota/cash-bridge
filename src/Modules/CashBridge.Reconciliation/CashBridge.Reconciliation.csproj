@@ -1,1 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\CashBridge.Devices\CashBridge.Devices.csproj" />
+    <ProjectReference Include="..\CashBridge.Participants\CashBridge.Participants.csproj" />
+    <ProjectReference Include="..\CashBridge.Transactions\CashBridge.Transactions.csproj" />
+  </ItemGroup>
+</Project>

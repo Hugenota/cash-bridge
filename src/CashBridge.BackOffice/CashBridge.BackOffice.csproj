@@ -2,7 +2,13 @@
   <PropertyGroup>
     <NeutralLanguage>en</NeutralLanguage>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <UserSecretsId>cashbridge-backoffice</UserSecretsId>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+    <InternalsVisibleTo Include="CashBridge.IntegrationTests" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\CashBridge.Ui\CashBridge.Ui.csproj" />

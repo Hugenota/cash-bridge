@@ -120,6 +120,9 @@
   <data name="Timeline_Empty" xml:space="preserve">
     <value>No events yet.</value>
   </data>
+  <data name="Today" xml:space="preserve">
+    <value>today</value>
+  </data>
   <data name="UnhandledError" xml:space="preserve">
     <value>An unexpected error has occurred.</value>
   </data>

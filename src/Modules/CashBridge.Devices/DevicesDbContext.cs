@@ -1,3 +1,4 @@
+using CashBridge.SharedKernel;
 using CashBridge.SharedKernel.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,6 +19,10 @@ internal sealed class DevicesDbContext(DbContextOptions<DevicesDbContext> option
     public DbSet<DeviceJournal> Journals => Set<DeviceJournal>();
 
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+
+    /// <summary>Whether an administrator has let the device in again. A key that the device replaced by itself does not count.</summary>
+    public Task<bool> IsRegisteredSinceAsync(DeviceId device, DateTimeOffset since, CancellationToken cancellationToken) =>
+        Set<DeviceAction>().AnyAsync(a => a.DeviceId == device && a.Action == DeviceAction.Registered && a.At >= since, cancellationToken);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -21,6 +21,7 @@ public static class TransactionsModule
 
         return services
             .AddScoped<DeviceSessions>()
+            .AddScoped<IWithdrawalDisputes, WithdrawalDisputes>()
             .AddSingleton<ProviderOperations>()
             .AddHostedService<ProviderOperationsWorker>()
             .AddSingleton<WithdrawalDeadlines>()

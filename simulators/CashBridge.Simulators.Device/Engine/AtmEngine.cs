@@ -225,14 +225,17 @@ internal sealed partial class AtmEngine(
             }
 
             var gone = journal.State.Cassettes.Plus(intent.Notes!).Minus(dispenser.Count());
-            if (gone.Any(note => note.Value < 0 || note.Value > intent.Notes![note.Key]))
+            // The process may have ended while the device was taking notes back.
+            var takenBack = dispenser.CountTakenBack().Minus(journal.State.TakenBack);
+            if (gone.Any(note => note.Value < 0 || note.Value > intent.Notes![note.Key])
+                || takenBack.Any(note => note.Value < 0 || note.Value > gone[note.Key]))
             {
                 LogCountDisagrees(gone.ToString());
 
                 return Task.FromResult(false);
             }
 
-            SaveResult(intent, gone);
+            SaveResult(intent, gone, takenBack);
 
             return Task.FromResult(true);
         }, cancellationToken);
@@ -275,9 +278,9 @@ internal sealed partial class AtmEngine(
         if (journal.BrokenAt is { } brokenAt)
         {
             LogBroken(brokenAt);
-            if (!_isBreakReported && identities.Current is not null)
+            if (!_isBreakReported && identities.Current is { } identity)
             {
-                await platform.SendJournalAsync([], brokenAt, cancellationToken);
+                await platform.SendJournalAsync([], DeviceJournal.SignReport(identity, brokenAt), cancellationToken);
                 _isBreakReported = true;
             }
 
@@ -612,10 +615,13 @@ internal sealed partial class AtmEngine(
         Publish();
         try
         {
-            var result = SaveResult(intent, await dispenser.DispenseAsync(notes));
+            var gone = await dispenser.DispenseAsync(notes);
+            var result = SaveResult(intent, gone, await dispenser.TakeBackAsync(gone));
             var dispensed = result.Dispensed!.MinorUnits;
             Show(
-                dispensed == 0 ? AtmScreen.NotDispensed : dispensed == claim.Amount.MinorUnits ? AtmScreen.Dispensed : AtmScreen.PartlyDispensed,
+                // How much of it the customer pays is for a person to decide.
+                result.Retracted is not null ? AtmScreen.ResultUnknown
+                : dispensed == 0 ? AtmScreen.NotDispensed : dispensed == claim.Amount.MinorUnits ? AtmScreen.Dispensed : AtmScreen.PartlyDispensed,
                 claim, dispensed, ResultTime);
         }
 #pragma warning disable CA1031 // Whatever went wrong in the hardware, the notes may be gone. The intent stays open.
@@ -632,11 +638,13 @@ internal sealed partial class AtmEngine(
         }
     }
 
-    private JournalEntry SaveResult(JournalEntry command, Notes dispensed) => journal.Append(identities.Current!, command with
+    private JournalEntry SaveResult(JournalEntry command, Notes dispensed, Notes? retracted = null) => journal.Append(identities.Current!, command with
     {
         Type = EntryType.DispenseResult,
         Dispensed = new Money(dispensed.Total, command.Amount!.Currency),
         Notes = dispensed,
+        Retracted = retracted is { Total: > 0 } ? new Money(retracted.Total, command.Amount!.Currency) : null,
+        RetractedNotes = retracted is { Total: > 0 } ? retracted : null,
         AttemptKey = null,
     });
 

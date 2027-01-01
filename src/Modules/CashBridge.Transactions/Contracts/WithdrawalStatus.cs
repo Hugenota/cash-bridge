@@ -28,4 +28,7 @@ public enum WithdrawalStatus
 
     /// <summary>The evidence is missing or contradictory, so a person decides.</summary>
     ReconciliationRequired,
+
+    /// <summary>Settled outside the platform, which moves nothing any more.</summary>
+    SettledManually,
 }

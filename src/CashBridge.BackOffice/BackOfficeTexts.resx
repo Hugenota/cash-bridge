@@ -12,6 +12,102 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="AccessLost_Text" xml:space="preserve">
+    <value>If this is a mistake, ask an administrator.</value>
+  </data>
+  <data name="AccessLost_Title" xml:space="preserve">
+    <value>You no longer have access to BackOffice.</value>
+  </data>
+  <data name="Actor_Atm" xml:space="preserve">
+    <value>ATM</value>
+  </data>
+  <data name="Actor_Staff" xml:space="preserve">
+    <value>employee</value>
+  </data>
+  <data name="Actor_System" xml:space="preserve">
+    <value>system</value>
+  </data>
+  <data name="ClearFilters" xml:space="preserve">
+    <value>Clear filters</value>
+  </data>
+  <data name="Column_Amount" xml:space="preserve">
+    <value>Amount</value>
+  </data>
+  <data name="Column_Atm" xml:space="preserve">
+    <value>ATM</value>
+  </data>
+  <data name="Column_Bank" xml:space="preserve">
+    <value>Bank</value>
+  </data>
+  <data name="Column_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Column_Transaction" xml:space="preserve">
+    <value>Transaction</value>
+  </data>
+  <data name="Count_Many" xml:space="preserve">
+    <value>{0} transactions</value>
+  </data>
+  <data name="Count_One" xml:space="preserve">
+    <value>{0} transaction</value>
+  </data>
+  <data name="Data_Attempts" xml:space="preserve">
+    <value>Attempts</value>
+  </data>
+  <data name="Data_BankOperation" xml:space="preserve">
+    <value>Operation at the bank</value>
+  </data>
+  <data name="Data_Command" xml:space="preserve">
+    <value>Command</value>
+  </data>
+  <data name="Data_Hold" xml:space="preserve">
+    <value>Hold</value>
+  </data>
+  <data name="Data_None" xml:space="preserve">
+    <value>none</value>
+  </data>
+  <data name="Data_Number" xml:space="preserve">
+    <value>Full number</value>
+  </data>
+  <data name="Data_Operator" xml:space="preserve">
+    <value>Operator</value>
+  </data>
+  <data name="Data_Technical" xml:space="preserve">
+    <value>Technical data</value>
+  </data>
+  <data name="Data_Title" xml:space="preserve">
+    <value>Data</value>
+  </data>
+  <data name="Details_BackToList" xml:space="preserve">
+    <value>Back to the list</value>
+  </data>
+  <data name="Details_Close" xml:space="preserve">
+    <value>Close the details</value>
+  </data>
+  <data name="Details_Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="Details_Copy" xml:space="preserve">
+    <value>Copy the full number</value>
+  </data>
+  <data name="Details_Loading" xml:space="preserve">
+    <value>Loading the transaction</value>
+  </data>
+  <data name="Details_NotFoundText" xml:space="preserve">
+    <value>Check the address, or find the transaction on the list.</value>
+  </data>
+  <data name="Details_NotLoaded" xml:space="preserve">
+    <value>The transaction could not be loaded</value>
+  </data>
+  <data name="Empty_NumberText" xml:space="preserve">
+    <value>Check the number. The whole history was searched.</value>
+  </data>
+  <data name="Empty_Text" xml:space="preserve">
+    <value>Change the period or the filters.</value>
+  </data>
+  <data name="Empty_Title" xml:space="preserve">
+    <value>No transactions</value>
+  </data>
   <data name="Error_RequestId" xml:space="preserve">
     <value>Request ID:</value>
   </data>
@@ -21,14 +117,206 @@
   <data name="Error_Title" xml:space="preserve">
     <value>Something went wrong</value>
   </data>
-  <data name="Home_Title" xml:space="preserve">
-    <value>Home</value>
+  <data name="Event_authorized" xml:space="preserve">
+    <value>Authorized</value>
+  </data>
+  <data name="Event_cancelled" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
+  <data name="Event_cash_retracted" xml:space="preserve">
+    <value>ATM took the notes back</value>
+  </data>
+  <data name="Event_command_withdrawn" xml:space="preserve">
+    <value>Payout withdrawn before it started</value>
+  </data>
+  <data name="Event_contradictory_result" xml:space="preserve">
+    <value>Different result from the ATM</value>
+  </data>
+  <data name="Event_decided_dispensed" xml:space="preserve">
+    <value>Decision: cash was paid out</value>
+  </data>
+  <data name="Event_decided_not_dispensed" xml:space="preserve">
+    <value>Decision: nothing was paid out</value>
+  </data>
+  <data name="Event_declined" xml:space="preserve">
+    <value>Declined</value>
+  </data>
+  <data name="Event_dispensed" xml:space="preserve">
+    <value>Result from the ATM</value>
+  </data>
+  <data name="Event_dispensing_started" xml:space="preserve">
+    <value>Dispensing cash</value>
+  </data>
+  <data name="Event_expired" xml:space="preserve">
+    <value>Expired</value>
+  </data>
+  <data name="Event_impossible_result" xml:space="preserve">
+    <value>Impossible result from the ATM</value>
+  </data>
+  <data name="Event_late_result" xml:space="preserve">
+    <value>Late result from the ATM</value>
+  </data>
+  <data name="Event_provider_confirmed" xml:space="preserve">
+    <value>Confirmed by the bank</value>
+  </data>
+  <data name="Event_provider_rejected" xml:space="preserve">
+    <value>Refused by the bank</value>
+  </data>
+  <data name="Event_report_missing" xml:space="preserve">
+    <value>Dispense result unknown</value>
+  </data>
+  <data name="Event_report_not_found" xml:space="preserve">
+    <value>Still no result from the ATM</value>
+  </data>
+  <data name="Event_settled_outside" xml:space="preserve">
+    <value>Settled outside the system</value>
+  </data>
+  <data name="Event_started" xml:space="preserve">
+    <value>Awaiting authorization</value>
+  </data>
+  <data name="Filter_AllAtms" xml:space="preserve">
+    <value>All ATMs</value>
+  </data>
+  <data name="Filter_AllBanks" xml:space="preserve">
+    <value>All banks</value>
+  </data>
+  <data name="Filter_AllOf" xml:space="preserve">
+    <value>All of {0}</value>
+  </data>
+  <data name="Filter_Atm" xml:space="preserve">
+    <value>ATM or operator</value>
+  </data>
+  <data name="Filter_Bank" xml:space="preserve">
+    <value>Bank</value>
+  </data>
+  <data name="Filter_From" xml:space="preserve">
+    <value>From (UTC)</value>
+  </data>
+  <data name="Filter_More" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="Filter_Number" xml:space="preserve">
+    <value>Transaction number</value>
+  </data>
+  <data name="Filter_NumberExample" xml:space="preserve">
+    <value>Transaction number, e.g. 019b6a4f-7c21</value>
+  </data>
+  <data name="Filter_OpenCalendar" xml:space="preserve">
+    <value>Open the calendar</value>
+  </data>
+  <data name="Filter_Period" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="Filter_To" xml:space="preserve">
+    <value>To (UTC)</value>
+  </data>
+  <data name="Filter_WholeHistory" xml:space="preserve">
+    <value>Searching the whole history</value>
+  </data>
+  <data name="Group_All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Group_Attention" xml:space="preserve">
+    <value>Need attention</value>
+  </data>
+  <data name="Group_Completed" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="Group_InProgress" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="Group_NoPayout" xml:space="preserve">
+    <value>No payout</value>
+  </data>
+  <data name="History_Title" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="LogOut" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
+  <data name="Money_Held" xml:space="preserve">
+    <value>On hold at the bank</value>
+  </data>
+  <data name="Money_PaidOut" xml:space="preserve">
+    <value>Paid out by the ATM</value>
+  </data>
+  <data name="Money_Retracted" xml:space="preserve">
+    <value>Taken back by the ATM</value>
+  </data>
+  <data name="Money_Taken" xml:space="preserve">
+    <value>Taken from the account</value>
+  </data>
+  <data name="Money_Title" xml:space="preserve">
+    <value>Where the money is</value>
+  </data>
+  <data name="MoneyState_BeingReleased" xml:space="preserve">
+    <value>being released</value>
+  </data>
+  <data name="MoneyState_InProgress" xml:space="preserve">
+    <value>in progress</value>
+  </data>
+  <data name="MoneyState_Outside" xml:space="preserve">
+    <value>outside the system</value>
+  </data>
+  <data name="MoneyState_Unknown" xml:space="preserve">
+    <value>unknown</value>
+  </data>
+  <data name="Navigation_Operations" xml:space="preserve">
+    <value>Operations</value>
   </data>
   <data name="NotFound_Text" xml:space="preserve">
     <value>The page you are looking for does not exist.</value>
   </data>
   <data name="NotFound_Title" xml:space="preserve">
     <value>Page not found</value>
+  </data>
+  <data name="NotFound_TransactionTitle" xml:space="preserve">
+    <value>No such transaction</value>
+  </data>
+  <data name="Notice_BankSilent" xml:space="preserve">
+    <value>The bank is not responding.</value>
+  </data>
+  <data name="Notice_DispenseUnknown" xml:space="preserve">
+    <value>The ATM has not sent a result. The amount stays on hold until we know how much it paid out.</value>
+  </data>
+  <data name="Notice_NextAttempt" xml:space="preserve">
+    <value>The bank is not responding. Next attempt at {0}.</value>
+  </data>
+  <data name="Notice_ReconciliationRequired" xml:space="preserve">
+    <value>The system cannot resolve this withdrawal by itself. A person will decide.</value>
+  </data>
+  <data name="NotLoaded_Text" xml:space="preserve">
+    <value>The service is not responding. No data was lost.</value>
+  </data>
+  <data name="NotLoaded_Title" xml:space="preserve">
+    <value>The transactions could not be loaded</value>
+  </data>
+  <data name="Pager" xml:space="preserve">
+    <value>Pages</value>
+  </data>
+  <data name="Pager_Next" xml:space="preserve">
+    <value>Next page</value>
+  </data>
+  <data name="Pager_Previous" xml:space="preserve">
+    <value>Previous page</value>
+  </data>
+  <data name="Pager_Range" xml:space="preserve">
+    <value>{0}–{1} of {2}</value>
+  </data>
+  <data name="PaidOutAmount" xml:space="preserve">
+    <value>paid out {0}</value>
+  </data>
+  <data name="Period_Custom" xml:space="preserve">
+    <value>Custom period</value>
+  </data>
+  <data name="Period_Day" xml:space="preserve">
+    <value>Last 24 hours</value>
+  </data>
+  <data name="Period_Month" xml:space="preserve">
+    <value>Last 30 days</value>
+  </data>
+  <data name="Period_Week" xml:space="preserve">
+    <value>Last 7 days</value>
   </data>
   <data name="Preview_Address" xml:space="preserve">
     <value>1 Sample Street, Warsaw</value>
@@ -79,7 +367,7 @@
     <value>The ATM has not sent a result. The amount stays on hold until we know how much it paid out.</value>
   </data>
   <data name="Preview_NoticeInfo" xml:space="preserve">
-    <value>The bank will take 300.00 PLN and release 300.00 PLN.</value>
+    <value>The bank will take 300.00 zł and release 300.00 zł.</value>
   </data>
   <data name="Preview_NoticeNeutral" xml:space="preserve">
     <value>This is your proposal, so somebody else must approve it.</value>
@@ -137,5 +425,32 @@
   </data>
   <data name="Preview_Withdrawal" xml:space="preserve">
     <value>Withdrawal states</value>
+  </data>
+  <data name="Role_Admin" xml:space="preserve">
+    <value>Administrator</value>
+  </data>
+  <data name="Role_Auditor" xml:space="preserve">
+    <value>Auditor</value>
+  </data>
+  <data name="Role_Operations" xml:space="preserve">
+    <value>Operations</value>
+  </data>
+  <data name="SignInAgain" xml:space="preserve">
+    <value>Sign in again</value>
+  </data>
+  <data name="Stale" xml:space="preserve">
+    <value>The service is not responding. This is the state from {0}.</value>
+  </data>
+  <data name="Tiles" xml:space="preserve">
+    <value>Filter by status</value>
+  </data>
+  <data name="Transactions_Text" xml:space="preserve">
+    <value>All withdrawals and their status. The list refreshes by itself.</value>
+  </data>
+  <data name="Transactions_Title" xml:space="preserve">
+    <value>Transactions</value>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>Try again</value>
   </data>
 </root>
