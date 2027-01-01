@@ -23,6 +23,7 @@ public sealed partial class TransactionPanel
     private DateTimeOffset _loadedAt;
     private DateTimeOffset? _staleSince;
     private Guid? _caseId;
+    private BankEvidence? _bank;
     private bool _isMissing;
     private bool _hasFailed;
     private bool _isCopied;
@@ -58,7 +59,7 @@ public sealed partial class TransactionPanel
         }
 
         _shownId = Id;
-        (_details, _caseId, _staleSince, _isMissing, _hasFailed, _isCopied, _needsFocus) = (null, null, null, false, false, false, true);
+        (_details, _caseId, _bank, _staleSince, _isMissing, _hasFailed, _isCopied, _needsFocus) = (null, null, null, null, false, false, false, true);
         if (_isLive)
         {
             await LoadAsync();
@@ -92,9 +93,9 @@ public sealed partial class TransactionPanel
         {
             var now = Clock.GetUtcNow();
             var details = await Api.FindTransactionAsync(Id, cancellationToken);
-            var caseId = details?.Status == TransactionStatus.ReconciliationRequired ? await FindCaseAsync(cancellationToken) : null;
+            var (caseId, bank) = details?.Status == TransactionStatus.ReconciliationRequired ? await FindCaseAsync(cancellationToken) : default;
             cancellationToken.ThrowIfCancellationRequested();
-            (_details, _caseId, _isMissing, _hasFailed, _loadedAt, _staleSince) = (details, caseId, details is null, false, now, null);
+            (_details, _caseId, _bank, _isMissing, _hasFailed, _loadedAt, _staleSince) = (details, caseId, bank, details is null, false, now, null);
             DescribeHistory();
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
@@ -112,17 +113,21 @@ public sealed partial class TransactionPanel
         StateHasChanged();
     }
 
-    /// <summary>The API does not look for a case by its transaction. The link is an extra, so a long queue may leave it out.</summary>
-    private async Task<Guid?> FindCaseAsync(CancellationToken cancellationToken)
+    /// <summary>The API does not look for a case by its transaction. The case is an extra, so a long queue may leave it out.</summary>
+    private async Task<(Guid? Id, BankEvidence? Bank)> FindCaseAsync(CancellationToken cancellationToken)
     {
+        var id = _caseId;
         try
         {
-            return (await Api.GetCasesAsync(closed: false, page: 1, pageSize: 100, cancellationToken))
-                .Items.FirstOrDefault(found => found.TransactionId == Id)?.Id;
+            var cases = await Api.GetCasesAsync(closed: false, page: 1, pageSize: 100, cancellationToken);
+
+            id = cases.Items.FirstOrDefault(found => found.TransactionId == Id)?.Id;
+
+            return (id, id is { } found ? (await Api.FindCaseAsync(found, cancellationToken))?.Bank : null);
         }
         catch (AdminApiException)
         {
-            return _caseId;
+            return (id, _bank);
         }
     }
 
@@ -133,9 +138,15 @@ public sealed partial class TransactionPanel
         new(TransactionStatus.AwaitingAuthorization, _details.CreatedAt, Texts["Event_started"], Names?.ParticipantName(_details.ProviderId)),
     ];
 
-    private static IEnumerable<(string Name, string Icon, MoneyPlace Place)> Places(TransactionDetails details)
+    private static IEnumerable<(string Name, string Icon, MoneyPlace Place)> Places(TransactionDetails details, BankEvidence? bank)
     {
         var trail = MoneyTrail.Of(details.Status, details.Amount, details.DispensedAmount);
+        if (bank is not null)
+        {
+            // While people look into it, the transaction itself does not say what the bank has done. The case does.
+            trail = trail with { Held = new MoneyPlace(bank.Held), Taken = new MoneyPlace(bank.Captured) };
+        }
+
         yield return ("Money_Held", "lock", trail.Held);
         yield return ("Money_PaidOut", "local_atm", trail.PaidOut);
         if (details.RetractedAmount is { MinorUnits: > 0 } retracted)

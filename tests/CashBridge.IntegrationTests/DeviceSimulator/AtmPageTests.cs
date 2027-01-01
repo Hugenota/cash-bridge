@@ -26,6 +26,16 @@ public sealed class AtmPageTests(PostgresFixture postgres) : AtmTest(postgres)
         response.Headers.GetValues("Content-Security-Policy").Single().ShouldContain("script-src 'self' 'nonce-");
     }
 
+    // The first live screen has the address the page was loaded with, so a link clicked before it must load the whole page.
+    [Fact]
+    public async Task Link_clickedBeforeThePageIsLive_loadsTheWholePage()
+    {
+        await StartAsync();
+        using var response = await GetAsync("/");
+
+        (await response.Content.ReadAsStringAsync(CancellationToken)).ShouldContain("<body data-enhance-nav=\"false\">");
+    }
+
     // The code of the customer is in this page, so nothing on the way may keep a copy.
     [Fact]
     public async Task PageWithCode_loaded_isNotStoredAndDoesNotSpellTheCode()

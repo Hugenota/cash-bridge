@@ -69,6 +69,8 @@ public sealed class PaymentScreenTests(PostgresFixture postgres) : BankScreenTes
         See("Your PIN is locked for another 5:00. Nothing was taken. When it unlocks, start again at the ATM.");
         Screen.FindAll("main form").ShouldBeEmpty();
         TextOf("main").ShouldNotContain("Time left");
+        // The field that had the focus is gone.
+        Screen.WaitForAssertion(() => FocusedElements.LastOrDefault().ShouldBe(Screen.Find(".pin-locked").GetAttribute("blazor:elementreference")));
         Screen.FindAll("main button").Select(button => button.TextContent.Trim()).ShouldBe(["Decline"]);
     }
 

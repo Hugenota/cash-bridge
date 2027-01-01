@@ -52,11 +52,11 @@
       <section>
         <h3>@Texts["Money_Title"]</h3>
         <dl class="money-trail">
-          @foreach (var (name, icon, place) in Places(details))
+          @foreach (var (name, icon, place) in Places(details, _bank))
           {
             <div>
               <dt><RadzenIcon Icon="@icon" aria-hidden="true" />@Texts[name]</dt>
-              <dd>@(place.Amount is { } amount ? Format(amount) : Texts[$"MoneyState_{place.State}"])</dd>
+              <dd class="@(place.Amount is null ? null : "amount")">@(place.Amount is { } amount ? Format(amount) : Texts[$"MoneyState_{place.State}"])</dd>
             </div>
           }
         </dl>

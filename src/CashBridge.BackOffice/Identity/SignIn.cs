@@ -17,6 +17,8 @@ internal static class SignIn
 {
     public const string LogOutPath = "/logout";
 
+    public const string ErrorPath = "/Error";
+
     private const string LiveConnectionPath = "/_blazor";
 
     public static void AddSignIn(this IServiceCollection services, PlatformOptions platform, bool development)
@@ -130,7 +132,7 @@ internal static class SignIn
         options.Events.OnRemoteFailure = context =>
         {
             // The page offers another try. An automatic one could go round forever.
-            context.Response.Redirect("/Error");
+            context.Response.Redirect(ErrorPath);
             context.HandleResponse();
 
             return Task.CompletedTask;

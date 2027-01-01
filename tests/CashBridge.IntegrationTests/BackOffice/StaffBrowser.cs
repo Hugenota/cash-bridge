@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using CashBridge.IntegrationTests.Infrastructure;
 
 namespace CashBridge.IntegrationTests.BackOffice;
 
@@ -16,6 +17,9 @@ internal sealed partial class StaffBrowser(IReadOnlyDictionary<string, HttpMessa
 
     /// <summary>Every address that was opened, also the ones that only redirected.</summary>
     public List<Uri> Visited { get; } = [];
+
+    /// <summary>The network address of the browser, or null when it does not matter.</summary>
+    public string? NetworkAddress { get; init; }
 
     /// <summary>A path that a redirect does not reach, as when the other server is down.</summary>
     public string? UnreachablePath { get; set; }
@@ -36,6 +40,11 @@ internal sealed partial class StaffBrowser(IReadOnlyDictionary<string, HttpMessa
         if (Cookies.GetCookieHeader(address) is { Length: > 0 } cookies)
         {
             request.Headers.Add("Cookie", cookies);
+        }
+
+        if (NetworkAddress is not null)
+        {
+            request.Headers.Add(AddressFromHeader.Name, NetworkAddress);
         }
 
         Visited.Add(address);

@@ -43,6 +43,15 @@ public sealed class BankPageTests(PostgresFixture postgres) : BankTest(postgres)
         (await unknown.Content.ReadAsStringAsync(CancellationToken)).ShouldContain("Page not found");
     }
 
+    // The first live screen has the address the page was loaded with, so a link clicked before it must load the whole page.
+    [Fact]
+    public async Task Link_clickedBeforeThePageIsLive_loadsTheWholePage()
+    {
+        using var response = await GetAsync("/");
+
+        (await response.Content.ReadAsStringAsync(CancellationToken)).ShouldContain("<body data-enhance-nav=\"false\">");
+    }
+
     // CashBridge reads these answers, so they must stay as they were before the bank had pages.
     [Fact]
     public async Task BankApi_calledWithoutKey_answersWithoutPage()

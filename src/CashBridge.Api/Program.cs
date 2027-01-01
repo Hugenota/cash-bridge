@@ -34,8 +34,9 @@ builder.Services.AddNotificationsModule(builder.Configuration);
 var app = builder.Build();
 
 app.UseApiErrors();
-app.UseAnonymousLimit();
+// Before the limit, which looks for the secret of the BackOffice in the form.
 app.UseReadableForms();
+app.UseAnonymousLimit();
 app.UseAuthentication();
 app.UseRequestLimit();
 app.UseAuthorization();

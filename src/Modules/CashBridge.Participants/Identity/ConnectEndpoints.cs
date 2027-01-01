@@ -20,6 +20,8 @@ namespace CashBridge.Participants.Identity;
 /// </summary>
 internal static class ConnectEndpoints
 {
+    public const string TokenPath = "/connect/token";
+
     /// <summary>
     /// When the session that began with the password ends, in Unix seconds. The claim travels in the code and in every refresh
     /// token, so neither refreshing nor another visit to the authorization endpoint makes the session longer.
@@ -30,7 +32,7 @@ internal static class ConnectEndpoints
 
     public static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/connect/token", IssueTokenAsync).AllowAnonymous();
+        endpoints.MapPost(TokenPath, IssueTokenAsync).AllowAnonymous();
         endpoints.MapMethods("/connect/authorize", [HttpMethods.Get, HttpMethods.Post], AuthorizeAsync).AllowAnonymous();
         endpoints.MapMethods("/connect/logout", [HttpMethods.Get, HttpMethods.Post], LogOutAsync).AllowAnonymous();
     }

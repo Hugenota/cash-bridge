@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+    <!-- One file instead of the whole library, which brings the database. Both applications have to count addresses the same way. -->
+    <Compile Include="..\CashBridge.SharedKernel\Http\ClientAddress.cs" Link="Identity\ClientAddress.cs" />
     <InternalsVisibleTo Include="CashBridge.IntegrationTests" />
   </ItemGroup>
 

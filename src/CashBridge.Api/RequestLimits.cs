@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using CashBridge.Participants.Contracts;
 using CashBridge.SharedKernel.Http;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -19,17 +20,24 @@ internal static class RequestLimits
     /// Requests that reach the database without a token, counted by address. Must run before authentication, which itself
     /// answers everything under /connect and /.well-known.
     /// </summary>
-    public static IApplicationBuilder UseAnonymousLimit(this IApplicationBuilder app) => app.UseRateLimiter(Options(context =>
+    public static IApplicationBuilder UseAnonymousLimit(this IApplicationBuilder app)
     {
-        var (path, address) = (context.Request.Path, Address(context));
+        var signIn = app.ApplicationServices.GetRequiredService<ISignInLimits>();
 
-        return path.StartsWithSegments("/health/ready") ? PerMinute($"ready {address}", ReadinessChecksPerMinute)
-            : HttpMethods.IsPost(context.Request.Method)
-                && (path.StartsWithSegments("/connect") || path.StartsWithSegments("/login") || path.StartsWithSegments("/v1/device/registration"))
-                ? PerMinute($"login {address}", LoginAttemptsPerMinute)
-            : path.StartsWithSegments("/connect") || path.StartsWithSegments("/.well-known") ? PerMinute(address, RequestsPerMinute)
-            : RateLimitPartition.GetNoLimiter("");
-    }));
+        return app.UseRateLimiter(Options(context =>
+        {
+            var (path, address) = (context.Request.Path, Address(context));
+
+            return path.StartsWithSegments("/health/ready") ? PerMinute($"ready {address}", ReadinessChecksPerMinute)
+                // All employees come from its one address, and it limits the visitors itself. Strangers would use up a shared limit.
+                : signIn.IsTokenRequestOfBackOffice(context.Request) ? RateLimitPartition.GetNoLimiter("backoffice")
+                : HttpMethods.IsPost(context.Request.Method)
+                    && (path.StartsWithSegments("/connect") || path.StartsWithSegments("/login") || path.StartsWithSegments("/v1/device/registration"))
+                    ? PerMinute($"login {address}", LoginAttemptsPerMinute)
+                : path.StartsWithSegments("/connect") || path.StartsWithSegments("/.well-known") ? PerMinute(address, RequestsPerMinute)
+                : RateLimitPartition.GetNoLimiter("");
+        }, signIn.ExplainAsync));
+    }
 
     /// <summary>All requests, counted by API client, user or device. Must run after authentication.</summary>
     public static IApplicationBuilder UseRequestLimit(this IApplicationBuilder app) => app.UseRateLimiter(Options(context =>
@@ -44,19 +52,23 @@ internal static class RequestLimits
             Window = TimeSpan.FromMinutes(1),
         });
 
-    private static RateLimiterOptions Options(Func<HttpContext, RateLimitPartition<string>> partition) => new()
-    {
-        GlobalLimiter = PartitionedRateLimiter.Create(partition),
-        RejectionStatusCode = StatusCodes.Status429TooManyRequests,
-        OnRejected = (context, _) =>
+    private static RateLimiterOptions Options(
+        Func<HttpContext, RateLimitPartition<string>> partition, Func<HttpContext, Task>? explain = null) => new()
         {
-            if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var delay))
+            GlobalLimiter = PartitionedRateLimiter.Create(partition),
+            RejectionStatusCode = StatusCodes.Status429TooManyRequests,
+            OnRejected = async (context, _) =>
             {
-                context.HttpContext.Response.Headers.RetryAfter =
-                    ((int)Math.Ceiling(delay.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
-            }
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var delay))
+                {
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        ((int)Math.Ceiling(delay.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+                }
 
-            return ValueTask.CompletedTask;
-        },
-    };
+                if (explain is not null)
+                {
+                    await explain(context.HttpContext);
+                }
+            },
+        };
 }

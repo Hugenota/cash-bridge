@@ -96,9 +96,61 @@ public sealed class CaseEvidenceTests : CaseScreenTest
 
         Open(CaseAddress);
 
-        See("CashBridge Difference 600.00\u00a0z\u0142 paid out per the ATM report");
+        See("CashBridge 600.00\u00a0z\u0142 paid out per the ATM report");
         See("The journal says 300.00\u00a0z\u0142, the report 600.00\u00a0z\u0142");
-        Cards.Count(card => card.Contains("Difference", StringComparison.Ordinal)).ShouldBe(1);
+    }
+
+    // The same amounts as on the page of the case, so nobody has to choose which page to believe.
+    [Theory]
+    [InlineData(60_000L, "On hold at the bank 600.00\u00a0z\u0142")]
+    [InlineData(null, "On hold at the bank unknown")]
+    public void TransactionDetails_ofADisputedWithdrawal_haveTheAmountsOfTheCase(long? held, string expected)
+    {
+        AddCase()["bank"] = new { held = held is { } amount ? Money(amount) : null, captured = Money(0), refusal = (string?)null };
+
+        Open($"/transactions/{First}");
+
+        See(expected);
+        See("Taken from the account 0.00\u00a0z\u0142");
+        // An amount stays on one line on a narrow screen. A text may wrap.
+        var states = Screen.FindAll(".money-trail dd");
+        states.Where(state => state.ClassList.Contains("amount")).ShouldBe(states.Where(state => state.TextContent.Contains("z\u0142", StringComparison.Ordinal)));
+    }
+
+    // A mark that means nothing teaches people to ignore the one that does.
+    [Theory]
+    [InlineData("Open", true)]
+    [InlineData("Proposed", true)]
+    [InlineData("Approved", false)]
+    [InlineData("Closed", false)]
+    public void Difference_isMarkedOnlyBeforeTheDecision(string status, bool isMarked)
+    {
+        AddCase(status)["proposals"] = status == "Open" ? [] : new[] { Proposal(status == "Proposed" ? "Waiting" : "Approved", endedBy: status == "Proposed" ? null : Employee) };
+
+        Open(CaseAddress);
+
+        See("600.00\u00a0z\u0142 paid out per the ATM report");
+        Cards.Any(card => card.Contains("Difference", StringComparison.Ordinal)).ShouldBe(isMarked);
+        Screen.FindAll(".evidence.different").Any().ShouldBe(isMarked);
+    }
+
+    [Theory]
+    [InlineData("SettledManually", null, null, "outside the system taken from the account Last known hold outside the system Last refusal hold_expired")]
+    [InlineData("Completed", 30_000L, 0L, "300.00\u00a0z\u0142 taken from the account Last known hold 0.00\u00a0z\u0142 Last refusal hold_expired")]
+    public void Bank_afterASettlementOutside_tellsWhereTheMoneyIs(string transaction, long? captured, long? held, string expected)
+    {
+        var added = AddCase("Closed", "LateResult");
+        Rows[0]["status"] = transaction;
+        added["bank"] = new
+        {
+            held = held is { } one ? Money(one) : null,
+            captured = captured is { } other ? Money(other) : null,
+            refusal = "hold_expired",
+        };
+
+        Open(CaseAddress);
+
+        See($"Demo Bank {expected}");
     }
 
     [Theory]

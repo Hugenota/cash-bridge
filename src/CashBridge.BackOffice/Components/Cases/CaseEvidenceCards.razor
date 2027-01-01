@@ -68,9 +68,9 @@
     </Footer>
   </EvidenceCard>
 
-  <EvidenceCard Icon="account_balance" Heading="@Names.ParticipantName(Case.ProviderId)" Amount="Case.Bank.Captured" Caption="@Texts["Evidence_PerBank"]" IsDifferent="Differs(EvidenceSources.Bank)">
+  <EvidenceCard Icon="account_balance" Heading="@Names.ParticipantName(Case.ProviderId)" Amount="Case.Bank.Captured" NoAmount="@NoBankAmount" Caption="@Texts["Evidence_PerBank"]" IsDifferent="Differs(EvidenceSources.Bank)">
     <Rows>
-      <div><dt>@Texts["Evidence_Hold"]</dt><dd>@(Case.Bank.Held is { } held ? TransactionEvents.Format(held) : Texts["MoneyState_Unknown"])</dd></div>
+      <div><dt>@Texts["Evidence_Hold"]</dt><dd>@(Case.Bank.Held is { } held ? TransactionEvents.Format(held) : NoBankAmount)</dd></div>
       <div><dt>@Texts["Evidence_Refusal"]</dt><dd>@(Case.Bank.Refusal ?? Texts["Data_None"])</dd></div>
     </Rows>
   </EvidenceCard>
@@ -91,7 +91,13 @@
 
   private HistoryEntry? Report => AtmReport.Find(Transaction);
 
-  private bool Differs(EvidenceSources source) => CaseDifference.Find(Case, Report).HasFlag(source);
+  /// <summary>By the transaction and not by the decision, because a late result can be settled outside after the bank has finished.</summary>
+  private string NoBankAmount =>
+    Texts[Transaction.Status == TransactionStatus.SettledManually ? "MoneyState_Outside" : "MoneyState_Unknown"];
+
+  // After the decision nobody has to compare the sources any more.
+  private bool Differs(EvidenceSources source) =>
+    Case.Status is CaseStatus.Open or CaseStatus.Proposed && CaseDifference.Find(Case, Report).HasFlag(source);
 
   // The amounts are never subtracted. How much the customer took is for a person to judge.
   private RenderFragment? TakenBack(Money? amount, bool hasResult)

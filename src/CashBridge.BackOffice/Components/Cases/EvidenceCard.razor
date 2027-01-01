@@ -10,7 +10,7 @@
       <ToneBadge Tone="ResultTone.Attention" Icon="error" Text="@Texts["Evidence_Difference"]" />
     }
   </header>
-  <p class="amount">@(Amount is null ? Texts["MoneyState_Unknown"] : TransactionEvents.Format(Amount))</p>
+  <p class="amount">@(Amount is null ? NoAmount ?? Texts["MoneyState_Unknown"] : TransactionEvents.Format(Amount))</p>
   <p class="caption">@Caption</p>
   <dl>@Rows</dl>
   @Footer
@@ -26,6 +26,10 @@
   /// <summary>Null when nobody knows it.</summary>
   [Parameter, EditorRequired]
   public Money? Amount { get; set; }
+
+  /// <summary>Says why there is no amount, when that is known.</summary>
+  [Parameter]
+  public string? NoAmount { get; set; }
 
   [Parameter, EditorRequired]
   public string Caption { get; set; } = string.Empty;
