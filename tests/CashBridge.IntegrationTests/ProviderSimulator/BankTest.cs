@@ -13,6 +13,7 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using ProviderSimulator::CashBridge.Simulators.Provider.Bank;
 using ProviderSimulator::CashBridge.Simulators.Provider.Customers;
+using ProviderSimulator::CashBridge.Simulators.Provider.Failures;
 
 namespace CashBridge.IntegrationTests.ProviderSimulator;
 
@@ -40,6 +41,11 @@ public abstract class BankTest(PostgresFixture postgres) : IAsyncLifetime
 
     private protected WebApplicationFactory<ProviderSimulator::Program> Bank { get; private set; } = null!;
 
+    /// <summary>Whether a person may cause failures.</summary>
+    private protected virtual bool AllowsFailures => false;
+
+    private protected BankFailures Prepared => Bank.Services.GetRequiredService<BankFailures>();
+
     private protected PaymentService Payments => Bank.Services.GetRequiredService<PaymentService>();
 
     protected static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
@@ -52,6 +58,7 @@ public abstract class BankTest(PostgresFixture postgres) : IAsyncLifetime
         {
             host.UseSetting("ConnectionStrings:Bank", connection.ConnectionString);
             host.UseSetting("Bank:ApiKey", ApiKey);
+            host.UseSetting("Demo:Failures", AllowsFailures ? "true" : "false");
             host.UseSetting("CashBridge:BaseAddress", "https://api.cashbridge.test");
             host.UseSetting("CashBridge:QrPrefix", QrPrefix);
             host.UseSetting("CashBridge:ClientId", "bank");

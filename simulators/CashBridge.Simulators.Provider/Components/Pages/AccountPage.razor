@@ -1,4 +1,6 @@
 @page "/"
+@inject BankFailures Failures
+@inject IConfiguration Configuration
 @inject IStringLocalizer<BankTexts> Texts
 @inject NavigationManager Navigation
 @inject PaymentService Payments
@@ -44,6 +46,13 @@
 
 <h2>@Texts["Account_Recent"]</h2>
 <WithdrawalList @key="_account.Id" AccountId="_account.Id" Max="5" />
+@if (Configuration.GetValue<bool>(FailureEndpoints.Setting))
+{
+  <a class="demo" href="/demo?account=@_account.Id">
+    <RadzenIcon Icon="error" aria-hidden="true" />
+    <span>@(Failures is { IsSilent: false, Armed.Count: > 0 and var ready } ? Texts["Failures_LinkReady", ready] : Texts["Failures_Link"])</span>
+  </a>
+}
 <Ticker Period="TimeSpan.FromSeconds(3)" OnTick="LoadAsync" />
 
 @code {

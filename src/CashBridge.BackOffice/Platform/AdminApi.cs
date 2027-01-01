@@ -42,6 +42,54 @@ internal sealed class AdminApi(
     public Task<IReadOnlyList<Participant>> GetParticipantsAsync(CancellationToken cancellationToken) =>
         ReadListAsync<IReadOnlyList<Participant>>("admin/participants", cancellationToken);
 
+    public Task<CaseList> GetCasesAsync(bool closed, int page, int pageSize, CancellationToken cancellationToken) =>
+        ReadListAsync<CaseList>($"admin/cases?closed={(closed ? "true" : "false")}&page={page}&pageSize={pageSize}", cancellationToken);
+
+    /// <returns>Null when there is no such case.</returns>
+    public Task<CaseDetails?> FindCaseAsync(Guid id, CancellationToken cancellationToken) =>
+        ReadAsync<CaseDetails>($"admin/cases/{id}", cancellationToken);
+
+    /// <exception cref="AdminApiException">Nobody knows whether the step was saved. It is safe to send the same one again.</exception>
+    public Task<CaseAnswer> ChangeCaseAsync(Guid id, CaseStep step, CancellationToken cancellationToken) => TryAsync(
+        async () =>
+        {
+            using var response = await SendAsync(
+                () =>
+                {
+                    var request = new HttpRequestMessage(HttpMethod.Post, $"admin/cases/{id}/{step.Name}")
+                    {
+                        Content = JsonContent.Create(step.Body),
+                    };
+                    request.Headers.Add("Idempotency-Key", step.Key.ToString());
+
+                    return request;
+                },
+                cancellationToken);
+            if (response.IsSuccessStatusCode)
+            {
+                return new CaseAnswer(await response.Content.ReadFromJsonAsync<CaseDetails>(cancellationToken), null);
+            }
+
+            // A role that cannot decide can still read, so this is not the end of the access.
+            var refusal = await ReadRefusalAsync(response, cancellationToken)
+                ?? (response.StatusCode == HttpStatusCode.Forbidden ? "forbidden" : null);
+
+            return refusal is null || (int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.TooManyRequests
+                ? throw new AdminApiException($"The API answered {(int)response.StatusCode}.")
+                : new CaseAnswer(null, refusal);
+        },
+        cancellationToken);
+
+    private static async Task<string?> ReadRefusalAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.Content.Headers.ContentType?.MediaType != "application/problem+json")
+        {
+            return null;
+        }
+
+        return (await response.Content.ReadFromJsonAsync<Problem>(cancellationToken))?.Code;
+    }
+
     /// <summary>For addresses that always exist.</summary>
     private async Task<T> ReadListAsync<T>(string path, CancellationToken cancellationToken)
         where T : class =>
@@ -49,20 +97,34 @@ internal sealed class AdminApi(
 
     /// <returns>Null when the API does not know the thing.</returns>
     /// <exception cref="AdminApiException">The API did not answer, or it refused. <see cref="SessionWatch"/> knows more.</exception>
-    private async Task<T?> ReadAsync<T>(string path, CancellationToken cancellationToken)
-        where T : class
-    {
-        try
+    private Task<T?> ReadAsync<T>(string path, CancellationToken cancellationToken)
+        where T : class => TryAsync(
+        async () =>
         {
-            using var response = await SendAsync(path, cancellationToken);
+            using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, path), cancellationToken);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
                 return null;
             }
 
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                watch.Report(SessionState.Refused);
+
+                throw new AdminApiException("The employee has no access.");
+            }
+
             response.EnsureSuccessStatusCode();
 
             return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
+        },
+        cancellationToken);
+
+    private static async Task<T> TryAsync<T>(Func<Task<T>> call, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await call();
         }
         catch (Exception exception) when (
             exception is HttpRequestException or JsonException
@@ -72,7 +134,7 @@ internal sealed class AdminApi(
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(string path, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendAsync(Func<HttpRequestMessage> create, CancellationToken cancellationToken)
     {
         var user = (await authentication.GetAuthenticationStateAsync()).User;
         string? refused = null;
@@ -85,17 +147,9 @@ internal sealed class AdminApi(
             }
 
             using var http = httpClients.CreateClient(HttpClientName);
-            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            using var request = create();
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             var response = await http.SendAsync(request, cancellationToken);
-            if (response.StatusCode == HttpStatusCode.Forbidden)
-            {
-                response.Dispose();
-                watch.Report(SessionState.Refused);
-
-                throw new AdminApiException("The employee has no access.");
-            }
-
             if (response.StatusCode != HttpStatusCode.Unauthorized)
             {
                 return response;
@@ -120,6 +174,8 @@ internal sealed class AdminApi(
 
         throw new AdminApiException("The session has ended.");
     }
+
+    private sealed record Problem(string? Code);
 }
 
 /// <summary>There is no data to show. The message is only for logs.</summary>

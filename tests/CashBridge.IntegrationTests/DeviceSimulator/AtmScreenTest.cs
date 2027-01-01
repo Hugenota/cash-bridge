@@ -6,6 +6,7 @@ using Bunit;
 using CashBridge.IntegrationTests.Infrastructure;
 using DeviceSimulator::CashBridge.Simulators.Device.Components;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -45,6 +46,8 @@ public abstract class AtmScreenTest(PostgresFixture postgres) : AtmTest(postgres
         _browser.Services.AddSingleton<TimeProvider>(DeviceClock);
         _browser.Services.AddCashBridgeUi();
         _browser.Services.AddSingleton(Atm);
+        _browser.Services.AddSingleton(Failures);
+        _browser.Services.AddSingleton(GetService<IConfiguration>());
         // Without the messages of bUnit, which repeat everything that a test types.
         _browser.Services.AddSingleton(_ => LoggerFactory.Create(logging => logging
             .AddProvider(Logs).SetMinimumLevel(LogLevel.Trace).AddFilter("Bunit", LogLevel.None)));

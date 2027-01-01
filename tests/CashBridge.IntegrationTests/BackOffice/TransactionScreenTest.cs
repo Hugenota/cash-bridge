@@ -5,7 +5,9 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json;
 using AngleSharp.Dom;
+using BackOffice::CashBridge.BackOffice.Cases;
 using BackOffice::CashBridge.BackOffice.Components;
 using BackOffice::CashBridge.BackOffice.Identity;
 using BackOffice::CashBridge.BackOffice.Platform;
@@ -25,6 +27,7 @@ public abstract class TransactionScreenTest : IAsyncDisposable
     protected const string SecondAtm = "019b6a00-0000-7000-8000-000000000002";
     protected const string Operator = "019b6a00-0000-7000-8000-00000000000b";
     protected const string Bank = "019b6a00-0000-7000-8000-00000000000a";
+    protected const string Employee = "7";
     protected const string First = "019b6a4f-7c21-7d3e-9a10-5b2f6c8e4d17";
     protected const string Second = "019b6a4b-90d4-7d3e-9a10-5b2f6c8e4d18";
 
@@ -32,11 +35,11 @@ public abstract class TransactionScreenTest : IAsyncDisposable
     private readonly CultureInfo _uiCulture = CultureInfo.CurrentUICulture;
     private readonly BunitContext _browser = new();
 
-    protected TransactionScreenTest()
+    protected TransactionScreenTest(string role = "Operations")
     {
         CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
         var sessions = new StaffSessions(Clock);
-        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("name", "olga"), new Claim("role", "Operations")], "test", "name", "role"));
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", Employee), new Claim("name", "olga"), new Claim("role", role)], "test", "name", "role"));
         var ticket = new AuthenticationTicket(user, new AuthenticationProperties { ExpiresUtc = Clock.GetUtcNow().AddHours(8) }, "test");
         ticket.Properties.StoreTokens(
         [
@@ -53,6 +56,7 @@ public abstract class TransactionScreenTest : IAsyncDisposable
         services.AddSingleton(new PlatformOptions(new Uri("https://api.internal/"), new Uri("https://cashbridge.test/"), "s"));
         services.AddSingleton<AccessTokens>();
         services.AddScoped<AdminApi>();
+        services.AddScoped<OpenCases>();
         services.AddHttpClient(AdminApi.HttpClientName, http => http.BaseAddress = new Uri("https://api.internal/"))
             .ConfigurePrimaryHttpMessageHandler(() => new StubHandler(this));
         _browser.AddAuthorization().SetAuthorized("olga").SetClaims([.. user.Claims]);
@@ -72,6 +76,14 @@ public abstract class TransactionScreenTest : IAsyncDisposable
     protected bool IsDown { get; set; }
 
     protected bool HasNoCounts { get; set; }
+
+    /// <summary>The cases, open and closed. A list has all of them, because the API filters.</summary>
+    private protected List<Dictionary<string, object?>> Cases { get; } = [];
+
+    /// <summary>Answers a step of a person. Null as long as the test expects none.</summary>
+    private protected Func<Step, HttpResponseMessage>? OnStep { get; set; }
+
+    private protected ConcurrentQueue<Step> Steps { get; } = [];
 
     private protected ConcurrentQueue<string> Requests { get; } = [];
 
@@ -180,22 +192,38 @@ public abstract class TransactionScreenTest : IAsyncDisposable
                 ["SomethingNew"] = 1,
             },
         },
+        "/admin/cases" => new { items = Cases, total = Cases.Count },
+        _ when path.StartsWith("/admin/cases/", StringComparison.Ordinal) =>
+            Cases.FirstOrDefault(found => path.EndsWith((string)found["id"]!, StringComparison.Ordinal)),
         _ => Rows.FirstOrDefault(row => path.EndsWith((string)row["id"]!, StringComparison.Ordinal)),
     };
 
+    private protected sealed record Step(string Name, JsonElement Body, string Key);
+
     private sealed class StubHandler(TransactionScreenTest test) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             test.Requests.Enqueue(request.RequestUri!.PathAndQuery);
+            if (request.Method == HttpMethod.Post)
+            {
+                var step = new Step(
+                    request.RequestUri.Segments[^1],
+                    await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken),
+                    request.Headers.GetValues("Idempotency-Key").ShouldHaveSingleItem());
+                test.Steps.Enqueue(step);
+
+                return test.OnStep.ShouldNotBeNull()(step);
+            }
+
             if (test.IsDown)
             {
                 throw new HttpRequestException("No connection.");
             }
 
-            return Task.FromResult(test.Answer(request.RequestUri.AbsolutePath) is { } answer
+            return test.Answer(request.RequestUri.AbsolutePath) is { } answer
                 ? new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(answer) }
-                : new HttpResponseMessage(HttpStatusCode.NotFound));
+                : new HttpResponseMessage(HttpStatusCode.NotFound);
         }
     }
 }

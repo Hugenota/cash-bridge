@@ -1,3 +1,4 @@
+using CashBridge.BackOffice.Cases;
 using CashBridge.BackOffice.Components;
 using CashBridge.BackOffice.Identity;
 using CashBridge.BackOffice.Platform;
@@ -12,6 +13,7 @@ builder.Services.AddSingleton(platform);
 builder.Services.AddSignIn(platform, builder.Environment.IsDevelopment());
 builder.Services.AddScoped<SessionWatch>();
 builder.Services.AddScoped<AdminApi>();
+builder.Services.AddScoped<OpenCases>();
 AddPlatformClient(AccessTokens.HttpClientName);
 AddPlatformClient(AdminApi.HttpClientName);
 

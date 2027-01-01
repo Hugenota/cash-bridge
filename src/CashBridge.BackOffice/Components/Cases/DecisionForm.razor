@@ -1,0 +1,103 @@
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+<form @onsubmit="SendAsync" novalidate>
+  <fieldset aria-labelledby="@LabelledBy" aria-describedby="@(_showErrors && Draft.Kind is null ? "choice-error" : null)">
+    @foreach (var kind in Case.AllowedDecisions)
+    {
+      <div class="choice @(Draft.Kind == kind ? "chosen" : null)">
+        <label>
+          <input type="radio" name="decision" value="@kind" checked="@(Draft.Kind == kind)" @onchange="() => Draft.Kind = kind" @ref="_choices[kind]" />
+          <span>
+            <b>@Texts[$"Choice_{kind}"]</b>
+            @if (kind != DecisionKind.CashDispensed)
+            {
+              <span class="effect">@Texts.Effect(kind, null, Case.Amount)</span>
+            }
+          </span>
+        </label>
+        @if (kind == DecisionKind.CashDispensed && Draft.Kind == kind)
+        {
+          <div class="amount">
+            <label for="dispensed">@Texts["Form_Amount"]</label>
+            <input id="dispensed" class="rz-textbox" inputmode="decimal" autocomplete="off" maxlength="20" @bind="Draft.AmountText" @bind:event="oninput" @ref="_amount" aria-invalid="@(HasAmountError ? "true" : null)" aria-describedby="@(HasAmountError ? "amount-error" : "amount-effect")" />
+            @if (HasAmountError)
+            {
+              <FieldError Id="amount-error">@Texts["Form_AmountError", TransactionEvents.Format(Case.Amount)]</FieldError>
+            }
+            else
+            {
+              <p id="amount-effect" class="effect">@(Amount is { } amount ? Texts.Effect(kind, amount, Case.Amount) : Texts["Form_AmountHint", TransactionEvents.Format(Case.Amount)])</p>
+            }
+          </div>
+        }
+      </div>
+    }
+    @if (_showErrors && Draft.Kind is null)
+    {
+      <FieldError Id="choice-error">@Texts["Form_ChoiceError"]</FieldError>
+    }
+  </fieldset>
+
+  <label for="justification">@Texts["Form_Justification"]</label>
+  <textarea id="justification" class="rz-textarea" rows="3" maxlength="@DecisionDraft.MaxTextLength" @bind="Draft.Justification" @bind:event="oninput" @ref="_justification" aria-invalid="@(HasTextError ? "true" : null)" aria-describedby="@(HasTextError ? "justification-error" : null)"></textarea>
+  @if (HasTextError)
+  {
+    <FieldError Id="justification-error">@Texts["Form_TextError", DecisionDraft.MinTextLength, DecisionDraft.MaxTextLength]</FieldError>
+  }
+
+  <p class="consequence">@Texts["Form_Consequence"]</p>
+  <RadzenButton ButtonType="ButtonType.Submit" Text="@Texts["Form_Propose"]" Disabled="IsSending" class="wide" />
+</form>
+
+@code {
+  private readonly Dictionary<DecisionKind, ElementReference> _choices = [];
+  private ElementReference _amount;
+  private ElementReference _justification;
+  private bool _showErrors;
+
+  [Parameter, EditorRequired]
+  public CaseDetails Case { get; set; } = default!;
+
+  /// <summary>Kept by the page, so an explanation survives new evidence.</summary>
+  [Parameter, EditorRequired]
+  public DecisionDraft Draft { get; set; } = default!;
+
+  /// <summary>The heading with the question.</summary>
+  [Parameter, EditorRequired]
+  public string LabelledBy { get; set; } = string.Empty;
+
+  [Parameter]
+  public bool IsSending { get; set; }
+
+  /// <summary>Called only with a complete decision.</summary>
+  [Parameter, EditorRequired]
+  public EventCallback OnPropose { get; set; }
+
+  private Money? Amount => Draft.AmountUpTo(Case.Amount);
+
+  private bool HasAmountError => _showErrors && Amount is null;
+
+  private bool HasTextError => _showErrors && !DecisionDraft.IsExplained(Draft.Justification);
+
+  private async Task SendAsync()
+  {
+    _showErrors = true;
+    if (Draft.Kind is null)
+    {
+      await _choices[Case.AllowedDecisions[0]].FocusAsync();
+    }
+    else if (Draft.Kind == DecisionKind.CashDispensed && Amount is null)
+    {
+      await _amount.FocusAsync();
+    }
+    else if (!DecisionDraft.IsExplained(Draft.Justification))
+    {
+      await _justification.FocusAsync();
+    }
+    else
+    {
+      _showErrors = false;
+      await OnPropose.InvokeAsync();
+    }
+  }
+}

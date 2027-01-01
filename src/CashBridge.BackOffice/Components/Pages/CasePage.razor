@@ -1,0 +1,125 @@
+@page "/cases/{Id:guid}"
+@implements IDisposable
+@inject AdminApi Api
+@inject OpenCases Cases
+@inject TimeProvider Clock
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+<PageTitle>@Title · CashBridge BackOffice</PageTitle>
+
+<a class="back" href="/cases"><RadzenIcon Icon="arrow_back" aria-hidden="true" />@Texts["Cases_Short"]</a>
+
+@if (_case is { } details && _transaction is not null && _names is not null)
+{
+  <div class="case-heading">
+    <div>
+      <h1>@Title</h1>
+      <p>@Texts.Reason(details.Reason) · @_names.AtmName(details.DeviceId)</p>
+      @if (details.Status != CaseStatus.Closed)
+      {
+        <p>@Texts["Case_Waiting", Texts.Duration(Clock.GetUtcNow() - details.OpenedAt)]</p>
+      }
+    </div>
+    <CaseBadge Status="details.Status" />
+  </div>
+  @if (_staleSince is { } time)
+  {
+    <Notice Icon="cloud_off" Role="status"><Phrase Text="@Texts["Stale"]"><Moment Time="time" /></Phrase></Notice>
+  }
+
+  <CaseEvidenceCards Case="details" Transaction="_transaction" Names="_names" />
+
+  <div class="split">
+    <RadzenCard>
+      <section aria-labelledby="case-history">
+        <h2 id="case-history">@Texts["Case_History"]</h2>
+        <TransactionTimeline Entries="_history" />
+        <a href="/transactions/@details.TransactionId">@Texts["Case_OpenTransaction"]</a>
+      </section>
+    </RadzenCard>
+
+    <RadzenCard>
+      <section aria-labelledby="case-decision" aria-busy="@(_isSending ? "true" : "false")">
+        @if (_newer is not null)
+        {
+          <h2 id="case-decision" class="visually-hidden">@DecisionTitle(details)</h2>
+          <Notice Icon="sync_problem" Role="alert" Heading="@Texts["Changed_Title"]">@_change @Texts[_isRefused ? "Changed_NotSaved" : "Changed_Text"]</Notice>
+          <RadzenButton Icon="refresh" Text="@Texts["Changed_Show"]" Click="ShowNewer" @ref="_showNewer" class="wide" />
+        }
+        else
+        {
+          @if (IsNotCarriedOut(details))
+          {
+            <Notice Icon="sync_problem" Role="status" Heading="@Texts["NotCarriedOut_Title"]">@Texts["NotCarriedOut_Text"]</Notice>
+          }
+          <h2 id="case-decision" tabindex="-1" @ref="_decisionHeading">@DecisionTitle(details)</h2>
+          @if (CanDecide && IsFinished(details))
+          {
+            <p class="soft lead">@Texts["Title_SettleOutsideText"]</p>
+          }
+          @if (_problem is not null)
+          {
+            <Notice Icon="error" Role="alert">@_problem</Notice>
+          }
+
+          @if (details.Status == CaseStatus.Open && CanDecide)
+          {
+            <DecisionForm LabelledBy="case-decision" Case="details" Draft="_draft" IsSending="_isSending" OnPropose="ProposeAsync" />
+          }
+          else if (CurrentProposal(details) is { } proposal)
+          {
+            <ProposalReview Case="details" Proposal="proposal" IsOwn="proposal.AuthorId == _employeeId" CanDecide="CanDecide" IsSending="_isSending" OnTakeBack="TakeBackAsync" OnApprove="ApproveAsync" OnReject="RejectAsync" />
+          }
+          else if (details.Status == CaseStatus.Closed)
+          {
+            <dl>
+              <div><dt>@Texts["Closed_Result"]</dt><dd><b>@ResultText(details)</b></dd></div>
+              <div><dt>@Texts["Closed_Evidence"]</dt><dd>@(details.JournalSequence is { } number ? Texts["Closed_JournalEntry", number] : Texts["Closed_Report"])</dd></div>
+              @if (details.ClosedAt is { } closedAt)
+              {
+                <div><dt>@Texts["Closed_At"]</dt><dd><Moment Time="closedAt" OnlyTimeToday="true" /></dd></div>
+              }
+            </dl>
+            @if (details is { JournalSequence: not null, Journal.IsIntact: true })
+            {
+              <p class="soft">@Texts["Closed_Signature"]</p>
+            }
+          }
+
+          @if (details.Status == CaseStatus.Approved)
+          {
+            <p class="soft" role="status">@Texts[IsSlow ? "Approved_Slow" : "Approved_Text"]</p>
+          }
+          else if (!CanDecide && details.Status != CaseStatus.Closed)
+          {
+            <p class="soft">@Texts["ReadOnly"]</p>
+          }
+        }
+      </section>
+    </RadzenCard>
+  </div>
+}
+else if (_isMissing)
+{
+  <RadzenCard class="card-flush">
+    <h1 class="visually-hidden">@Title</h1>
+    <EmptyState Icon="search_off" Heading="@Texts["Case_Missing"]" Text="@Texts["Case_MissingText"]" />
+  </RadzenCard>
+}
+else if (_hasFailed)
+{
+  <RadzenCard class="card-flush">
+    <h1 class="visually-hidden">@Title</h1>
+    <EmptyState Icon="cloud_off" Tone="ResultTone.Attention" Heading="@Texts["Case_NotLoaded"]" Text="@Texts["NotLoaded_Text"]">
+      <RadzenButton Text="@Texts["TryAgain"]" Click="LoadAsync" />
+    </EmptyState>
+  </RadzenCard>
+}
+else
+{
+  <h1>@Title</h1>
+  <p>@Texts["Case_Loading"]</p>
+}
+
+<p class="visually-hidden" role="status">@_announcement</p>
+<Ticker @key="Period" Period="Period" OnTick="RefreshAsync" />

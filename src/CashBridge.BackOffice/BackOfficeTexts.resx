@@ -21,14 +21,209 @@
   <data name="Actor_Atm" xml:space="preserve">
     <value>ATM</value>
   </data>
+  <data name="Actor_JournalEntry" xml:space="preserve">
+    <value>, journal entry {0}</value>
+  </data>
   <data name="Actor_Staff" xml:space="preserve">
     <value>employee</value>
   </data>
   <data name="Actor_System" xml:space="preserve">
     <value>system</value>
   </data>
+  <data name="Approve_Final" xml:space="preserve">
+    <value>Approval cannot be undone.</value>
+  </data>
+  <data name="Approve_Release" xml:space="preserve">
+    <value>Approve and release {0}</value>
+  </data>
+  <data name="Approve_Settlement" xml:space="preserve">
+    <value>Approve settlement</value>
+  </data>
+  <data name="Approve_Take" xml:space="preserve">
+    <value>Approve and take {0}</value>
+  </data>
+  <data name="Approved_Slow" xml:space="preserve">
+    <value>This is taking longer than usual. You can leave this page, the decision is saved.</value>
+  </data>
+  <data name="Approved_Text" xml:space="preserve">
+    <value>Carrying out the decision. This usually takes a second.</value>
+  </data>
+  <data name="Case_Approved" xml:space="preserve">
+    <value>Approved</value>
+  </data>
+  <data name="Case_Closed" xml:space="preserve">
+    <value>Case closed</value>
+  </data>
+  <data name="Case_ClosedFromJournal" xml:space="preserve">
+    <value>Closed from the journal</value>
+  </data>
+  <data name="Case_ClosedFromReport" xml:space="preserve">
+    <value>Closed from the ATM report</value>
+  </data>
+  <data name="Case_Contradiction" xml:space="preserve">
+    <value>The journal says {0}, the report {1}</value>
+  </data>
+  <data name="Case_History" xml:space="preserve">
+    <value>Case history</value>
+  </data>
+  <data name="Case_JournalBroken" xml:space="preserve">
+    <value>The ATM journal was damaged or replaced</value>
+  </data>
+  <data name="Case_JournalBrokenFrom" xml:space="preserve">
+    <value>from journal entry {0}</value>
+  </data>
+  <data name="Case_Loading" xml:space="preserve">
+    <value>Loading the case</value>
+  </data>
+  <data name="Case_Missing" xml:space="preserve">
+    <value>No such case</value>
+  </data>
+  <data name="Case_MissingText" xml:space="preserve">
+    <value>Check the address, or find the case on the list.</value>
+  </data>
+  <data name="Case_NotLoaded" xml:space="preserve">
+    <value>The case could not be loaded</value>
+  </data>
+  <data name="Case_Opened" xml:space="preserve">
+    <value>Case opened</value>
+  </data>
+  <data name="Case_OpenTransaction" xml:space="preserve">
+    <value>Open transaction</value>
+  </data>
+  <data name="Case_Outdated" xml:space="preserve">
+    <value>Proposal outdated: the ATM sent a new result</value>
+  </data>
+  <data name="Case_OutdatedByJournal" xml:space="preserve">
+    <value>Proposal outdated: the ATM journal was damaged or replaced</value>
+  </data>
+  <data name="Case_Proposed" xml:space="preserve">
+    <value>Proposed: {0}</value>
+  </data>
+  <data name="Case_Rejected" xml:space="preserve">
+    <value>Proposal rejected</value>
+  </data>
+  <data name="Case_Title" xml:space="preserve">
+    <value>Case {0}</value>
+  </data>
+  <data name="Case_Untitled" xml:space="preserve">
+    <value>Case</value>
+  </data>
+  <data name="Case_Waiting" xml:space="preserve">
+    <value>Waiting for {0}</value>
+  </data>
+  <data name="Case_Withdrawn" xml:space="preserve">
+    <value>Proposal withdrawn</value>
+  </data>
+  <data name="Cases_Closed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="Cases_ClosedText" xml:space="preserve">
+    <value>Cases that are already settled. The latest are at the top.</value>
+  </data>
+  <data name="Cases_Kinds" xml:space="preserve">
+    <value>Open or closed cases</value>
+  </data>
+  <data name="Cases_Loading" xml:space="preserve">
+    <value>Loading the cases</value>
+  </data>
+  <data name="Cases_NoneClosed" xml:space="preserve">
+    <value>No closed cases</value>
+  </data>
+  <data name="Cases_NoneClosedText" xml:space="preserve">
+    <value>Cases appear here after somebody or a signed result settles them.</value>
+  </data>
+  <data name="Cases_NoneOpen" xml:space="preserve">
+    <value>No open cases</value>
+  </data>
+  <data name="Cases_NoneOpenText" xml:space="preserve">
+    <value>The system settled every withdrawal by itself.</value>
+  </data>
+  <data name="Cases_NotLoaded" xml:space="preserve">
+    <value>The cases could not be loaded</value>
+  </data>
+  <data name="Cases_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Cases_Short" xml:space="preserve">
+    <value>Cases</value>
+  </data>
+  <data name="Cases_Text" xml:space="preserve">
+    <value>Withdrawals whose result the system cannot determine by itself. The oldest are at the top.</value>
+  </data>
+  <data name="Cases_Title" xml:space="preserve">
+    <value>Cases to investigate</value>
+  </data>
+  <data name="CaseStatus_Approved" xml:space="preserve">
+    <value>Carrying out</value>
+  </data>
+  <data name="CaseStatus_Closed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="CaseStatus_Open" xml:space="preserve">
+    <value>Awaiting decision</value>
+  </data>
+  <data name="CaseStatus_Proposed" xml:space="preserve">
+    <value>Awaiting approval</value>
+  </data>
+  <data name="Change_Closed" xml:space="preserve">
+    <value>The case was closed.</value>
+  </data>
+  <data name="Change_Ended" xml:space="preserve">
+    <value>{0} ended the last proposal.</value>
+  </data>
+  <data name="Change_JournalBroken" xml:space="preserve">
+    <value>The ATM journal was damaged or replaced.</value>
+  </data>
+  <data name="Change_Proposed" xml:space="preserve">
+    <value>{0} proposed a decision.</value>
+  </data>
+  <data name="Change_Result" xml:space="preserve">
+    <value>The ATM sent a new result.</value>
+  </data>
+  <data name="Change_Transaction" xml:space="preserve">
+    <value>The transaction has moved on.</value>
+  </data>
+  <data name="Changed_NotSaved" xml:space="preserve">
+    <value>Your decision was not saved. Check the evidence again.</value>
+  </data>
+  <data name="Changed_Show" xml:space="preserve">
+    <value>Show new data</value>
+  </data>
+  <data name="Changed_Text" xml:space="preserve">
+    <value>Check the evidence before you decide.</value>
+  </data>
+  <data name="Changed_Title" xml:space="preserve">
+    <value>This case has just changed</value>
+  </data>
+  <data name="Choice_CashDispensed" xml:space="preserve">
+    <value>Cash was paid out</value>
+  </data>
+  <data name="Choice_NothingDispensed" xml:space="preserve">
+    <value>Nothing was paid out</value>
+  </data>
+  <data name="Choice_SettledOutside" xml:space="preserve">
+    <value>Settled outside the system</value>
+  </data>
   <data name="ClearFilters" xml:space="preserve">
     <value>Clear filters</value>
+  </data>
+  <data name="Closed_At" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="Closed_Evidence" xml:space="preserve">
+    <value>Evidence</value>
+  </data>
+  <data name="Closed_JournalEntry" xml:space="preserve">
+    <value>journal entry no. {0}</value>
+  </data>
+  <data name="Closed_Report" xml:space="preserve">
+    <value>ATM report</value>
+  </data>
+  <data name="Closed_Result" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="Closed_Signature" xml:space="preserve">
+    <value>The ATM signature is valid and the journal has no gaps.</value>
   </data>
   <data name="Column_Amount" xml:space="preserve">
     <value>Amount</value>
@@ -39,11 +234,20 @@
   <data name="Column_Bank" xml:space="preserve">
     <value>Bank</value>
   </data>
+  <data name="Column_Closed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="Column_Reason" xml:space="preserve">
+    <value>Reason</value>
+  </data>
   <data name="Column_Status" xml:space="preserve">
     <value>Status</value>
   </data>
   <data name="Column_Transaction" xml:space="preserve">
     <value>Transaction</value>
+  </data>
+  <data name="Column_Waiting" xml:space="preserve">
+    <value>Waiting for</value>
   </data>
   <data name="Count_Many" xml:space="preserve">
     <value>{0} transactions</value>
@@ -78,6 +282,15 @@
   <data name="Data_Title" xml:space="preserve">
     <value>Data</value>
   </data>
+  <data name="Decision_CashDispensed" xml:space="preserve">
+    <value>Paid out {0}</value>
+  </data>
+  <data name="Decision_NothingDispensed" xml:space="preserve">
+    <value>Nothing paid out</value>
+  </data>
+  <data name="Decision_SettledOutside" xml:space="preserve">
+    <value>Settled outside the system</value>
+  </data>
   <data name="Details_BackToList" xml:space="preserve">
     <value>Back to the list</value>
   </data>
@@ -98,6 +311,27 @@
   </data>
   <data name="Details_NotLoaded" xml:space="preserve">
     <value>The transaction could not be loaded</value>
+  </data>
+  <data name="Duration_Days" xml:space="preserve">
+    <value>{0} d {1} h</value>
+  </data>
+  <data name="Duration_Hours" xml:space="preserve">
+    <value>{0} h {1} min</value>
+  </data>
+  <data name="Duration_Minutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="Effect_Nothing" xml:space="preserve">
+    <value>The system will send nothing to the bank.</value>
+  </data>
+  <data name="Effect_Release" xml:space="preserve">
+    <value>The bank will release all {0}.</value>
+  </data>
+  <data name="Effect_Take" xml:space="preserve">
+    <value>The bank will take {0} and release {1}.</value>
+  </data>
+  <data name="Effect_TakeAll" xml:space="preserve">
+    <value>The bank will take {0}.</value>
   </data>
   <data name="Empty_NumberText" xml:space="preserve">
     <value>Check the number. The whole history was searched.</value>
@@ -174,6 +408,72 @@
   <data name="Event_started" xml:space="preserve">
     <value>Awaiting authorization</value>
   </data>
+  <data name="Event_TakenBack" xml:space="preserve">
+    <value>taken back {0}</value>
+  </data>
+  <data name="Evidence_Broken" xml:space="preserve">
+    <value>damaged or replaced</value>
+  </data>
+  <data name="Evidence_BrokenText" xml:space="preserve">
+    <value>Entries received earlier still have a verified signature.</value>
+  </data>
+  <data name="Evidence_Complete" xml:space="preserve">
+    <value>complete</value>
+  </data>
+  <data name="Evidence_Difference" xml:space="preserve">
+    <value>Difference</value>
+  </data>
+  <data name="Evidence_Entry" xml:space="preserve">
+    <value>Entry</value>
+  </data>
+  <data name="Evidence_FromJournal" xml:space="preserve">
+    <value>journal entry {0}</value>
+  </data>
+  <data name="Evidence_Hold" xml:space="preserve">
+    <value>Last known hold</value>
+  </data>
+  <data name="Evidence_Journal" xml:space="preserve">
+    <value>ATM journal</value>
+  </data>
+  <data name="Evidence_JournalState" xml:space="preserve">
+    <value>Journal</value>
+  </data>
+  <data name="Evidence_NoCommand" xml:space="preserve">
+    <value>The ATM got no command for this withdrawal.</value>
+  </data>
+  <data name="Evidence_NoResult" xml:space="preserve">
+    <value>The ATM took the command, but the journal has no result yet.</value>
+  </data>
+  <data name="Evidence_NotClaimed" xml:space="preserve">
+    <value>The ATM has not taken the command.</value>
+  </data>
+  <data name="Evidence_NoTrace" xml:space="preserve">
+    <value>No record of this withdrawal</value>
+  </data>
+  <data name="Evidence_NoTraceText" xml:space="preserve">
+    <value>The ATM took the command, but its journal says nothing about it. This does not prove that no cash came out.</value>
+  </data>
+  <data name="Evidence_OlderEntry" xml:space="preserve">
+    <value>Entry {0}</value>
+  </data>
+  <data name="Evidence_Ordered" xml:space="preserve">
+    <value>Ordered</value>
+  </data>
+  <data name="Evidence_PerBank" xml:space="preserve">
+    <value>taken from the account</value>
+  </data>
+  <data name="Evidence_PerJournal" xml:space="preserve">
+    <value>paid out per the journal</value>
+  </data>
+  <data name="Evidence_PerReport" xml:space="preserve">
+    <value>paid out per the ATM report</value>
+  </data>
+  <data name="Evidence_Refusal" xml:space="preserve">
+    <value>Last refusal</value>
+  </data>
+  <data name="Evidence_ReportFrom" xml:space="preserve">
+    <value>Report from</value>
+  </data>
   <data name="Filter_AllAtms" xml:space="preserve">
     <value>All ATMs</value>
   </data>
@@ -212,6 +512,33 @@
   </data>
   <data name="Filter_WholeHistory" xml:space="preserve">
     <value>Searching the whole history</value>
+  </data>
+  <data name="Form_Amount" xml:space="preserve">
+    <value>Amount paid out</value>
+  </data>
+  <data name="Form_AmountError" xml:space="preserve">
+    <value>Enter an amount from 0.01 to {0}, for example 50.00. A larger one has to be settled outside the system.</value>
+  </data>
+  <data name="Form_AmountHint" xml:space="preserve">
+    <value>Up to {0}. A larger amount has to be settled outside the system.</value>
+  </data>
+  <data name="Form_ChoiceError" xml:space="preserve">
+    <value>Choose one of these.</value>
+  </data>
+  <data name="Form_Consequence" xml:space="preserve">
+    <value>A second person must approve the proposal. Nothing changes until then.</value>
+  </data>
+  <data name="Form_Justification" xml:space="preserve">
+    <value>Justification (required)</value>
+  </data>
+  <data name="Form_Propose" xml:space="preserve">
+    <value>Propose decision</value>
+  </data>
+  <data name="Form_TextError" xml:space="preserve">
+    <value>Explain it in {0} to {1} characters.</value>
+  </data>
+  <data name="Form_Title" xml:space="preserve">
+    <value>How much did the ATM pay out?</value>
   </data>
   <data name="Group_All" xml:space="preserve">
     <value>All</value>
@@ -263,6 +590,12 @@
   </data>
   <data name="Navigation_Operations" xml:space="preserve">
     <value>Operations</value>
+  </data>
+  <data name="NotCarriedOut_Text" xml:space="preserve">
+    <value>The ATM sent a new result at the same moment. Check the evidence and propose again.</value>
+  </data>
+  <data name="NotCarriedOut_Title" xml:space="preserve">
+    <value>The decision was not carried out</value>
   </data>
   <data name="NotFound_Text" xml:space="preserve">
     <value>The page you are looking for does not exist.</value>
@@ -426,6 +759,81 @@
   <data name="Preview_Withdrawal" xml:space="preserve">
     <value>Withdrawal states</value>
   </data>
+  <data name="Proposal_ApprovedBy" xml:space="preserve">
+    <value>Approved by</value>
+  </data>
+  <data name="Proposal_By" xml:space="preserve">
+    <value>Proposed by</value>
+  </data>
+  <data name="Proposal_Decision" xml:space="preserve">
+    <value>Decision</value>
+  </data>
+  <data name="Proposal_Justification" xml:space="preserve">
+    <value>Justification</value>
+  </data>
+  <data name="Proposal_Own" xml:space="preserve">
+    <value>This is your proposal, so somebody else must approve it.</value>
+  </data>
+  <data name="Proposal_Withdraw" xml:space="preserve">
+    <value>Withdraw proposal</value>
+  </data>
+  <data name="ReadOnly" xml:space="preserve">
+    <value>The operations team makes the decision. You have read-only access.</value>
+  </data>
+  <data name="Reason_CaptureRejected" xml:space="preserve">
+    <value>The bank refused to take the funds</value>
+  </data>
+  <data name="Reason_CashRetracted" xml:space="preserve">
+    <value>The ATM took the notes back</value>
+  </data>
+  <data name="Reason_ContradictoryResult" xml:space="preserve">
+    <value>The report and the journal of the ATM show different amounts</value>
+  </data>
+  <data name="Reason_ImpossibleResult" xml:space="preserve">
+    <value>The ATM paid out more than ordered</value>
+  </data>
+  <data name="Reason_LateResult" xml:space="preserve">
+    <value>The ATM sent a different result after the decision</value>
+  </data>
+  <data name="Reason_ReleaseRejected" xml:space="preserve">
+    <value>The bank refused to release the hold</value>
+  </data>
+  <data name="Reason_ReportMissing" xml:space="preserve">
+    <value>The ATM has not sent a result</value>
+  </data>
+  <data name="Refusal_forbidden" xml:space="preserve">
+    <value>Your role does not allow decisions any more. Nothing was saved.</value>
+  </data>
+  <data name="Refusal_foreign_proposal" xml:space="preserve">
+    <value>Only its author can withdraw a proposal.</value>
+  </data>
+  <data name="Refusal_idempotency_request_in_progress" xml:space="preserve">
+    <value>The decision is still being saved. Send it again in a moment, it will count once.</value>
+  </data>
+  <data name="Refusal_invalid_decision" xml:space="preserve">
+    <value>This decision is not possible any more. Nothing was saved.</value>
+  </data>
+  <data name="Refusal_invalid_justification" xml:space="preserve">
+    <value>The text has characters that cannot be saved. Write it again without them.</value>
+  </data>
+  <data name="Refusal_Other" xml:space="preserve">
+    <value>The decision was not saved. Load the page again.</value>
+  </data>
+  <data name="Refusal_own_proposal" xml:space="preserve">
+    <value>Somebody else must approve your proposal.</value>
+  </data>
+  <data name="Reject" xml:space="preserve">
+    <value>Reject</value>
+  </data>
+  <data name="Reject_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Reject_Reason" xml:space="preserve">
+    <value>Why do you reject it? (required)</value>
+  </data>
+  <data name="Reject_Send" xml:space="preserve">
+    <value>Reject proposal</value>
+  </data>
   <data name="Role_Admin" xml:space="preserve">
     <value>Administrator</value>
   </data>
@@ -441,8 +849,44 @@
   <data name="Stale" xml:space="preserve">
     <value>The service is not responding. This is the state from {0}.</value>
   </data>
+  <data name="Step_Changed" xml:space="preserve">
+    <value>The case has changed and nothing was saved. The new state could not be loaded yet.</value>
+  </data>
+  <data name="Step_SavedNotLoaded" xml:space="preserve">
+    <value>The decision was saved, but the new state could not be loaded yet.</value>
+  </data>
+  <data name="Step_Unanswered" xml:space="preserve">
+    <value>The service has not answered. Send it again, the decision will count once.</value>
+  </data>
   <data name="Tiles" xml:space="preserve">
     <value>Filter by status</value>
+  </data>
+  <data name="Title_Approved" xml:space="preserve">
+    <value>Decision approved</value>
+  </data>
+  <data name="Title_AwaitsApproval" xml:space="preserve">
+    <value>The proposal awaits approval</value>
+  </data>
+  <data name="Title_AwaitsDecision" xml:space="preserve">
+    <value>The case awaits a decision</value>
+  </data>
+  <data name="Title_CarriedOut" xml:space="preserve">
+    <value>Decision carried out</value>
+  </data>
+  <data name="Title_ClosedBySystem" xml:space="preserve">
+    <value>Closed by the system</value>
+  </data>
+  <data name="Title_Judge" xml:space="preserve">
+    <value>Approve or reject the proposal</value>
+  </data>
+  <data name="Title_SettleOutside" xml:space="preserve">
+    <value>Settle this case outside the system</value>
+  </data>
+  <data name="Title_SettleOutsideText" xml:space="preserve">
+    <value>This transaction is already finished, so the system can send nothing more to the bank.</value>
+  </data>
+  <data name="Transaction_OpenCase" xml:space="preserve">
+    <value>Open case</value>
   </data>
   <data name="Transactions_Text" xml:space="preserve">
     <value>All withdrawals and their status. The list refreshes by itself.</value>

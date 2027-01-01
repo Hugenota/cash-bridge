@@ -1,0 +1,42 @@
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+@* What one source says about the cash or the money. *@
+<section class="evidence @(IsDifferent ? "different" : null)" aria-label="@Heading">
+  <header>
+    <RadzenIcon Icon="@Icon" aria-hidden="true" />
+    <h2>@Heading</h2>
+    @if (IsDifferent)
+    {
+      <ToneBadge Tone="ResultTone.Attention" Icon="error" Text="@Texts["Evidence_Difference"]" />
+    }
+  </header>
+  <p class="amount">@(Amount is null ? Texts["MoneyState_Unknown"] : TransactionEvents.Format(Amount))</p>
+  <p class="caption">@Caption</p>
+  <dl>@Rows</dl>
+  @Footer
+</section>
+
+@code {
+  [Parameter, EditorRequired]
+  public string Icon { get; set; } = string.Empty;
+
+  [Parameter, EditorRequired]
+  public string Heading { get; set; } = string.Empty;
+
+  /// <summary>Null when nobody knows it.</summary>
+  [Parameter, EditorRequired]
+  public Money? Amount { get; set; }
+
+  [Parameter, EditorRequired]
+  public string Caption { get; set; } = string.Empty;
+
+  [Parameter]
+  public bool IsDifferent { get; set; }
+
+  /// <summary>Pairs of dt and dd, each in a div.</summary>
+  [Parameter, EditorRequired]
+  public RenderFragment? Rows { get; set; }
+
+  [Parameter]
+  public RenderFragment? Footer { get; set; }
+}

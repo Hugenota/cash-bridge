@@ -27,7 +27,13 @@
       }
       @if (details.Status is TransactionStatus.DispenseUnknown or TransactionStatus.ReconciliationRequired)
       {
-        <Notice Icon="help">@Texts[$"Notice_{details.Status}"]</Notice>
+        <Notice Icon="help">
+          @Texts[$"Notice_{details.Status}"]
+          @if (_caseId is { } caseId)
+          {
+            <a class="open-case" href="/cases/@caseId">@Texts["Transaction_OpenCase"]</a>
+          }
+        </Notice>
       }
       else if (details is { Status: TransactionStatus.Capturing or TransactionStatus.Reversing, ProviderAttempts: >= 3 })
       {

@@ -31,7 +31,9 @@ internal sealed record StatusAppearance(
     private static readonly StatusAppearance Closed =
         new("do_not_disturb_on", BadgeStyle.Base, PointStyle.Base, "status-closed", "status-closed-point");
 
-    public static StatusAppearance Of(TransactionStatus status) => Of(status switch
+    public static StatusAppearance Of(TransactionStatus status) => Of(ToneOf(status));
+
+    public static ResultTone ToneOf(TransactionStatus status) => status switch
     {
         TransactionStatus.Completed => ResultTone.Success,
         TransactionStatus.Declined => ResultTone.Refused,
@@ -40,7 +42,7 @@ internal sealed record StatusAppearance(
         TransactionStatus.Cancelled or TransactionStatus.Expired or TransactionStatus.Reversed
             or TransactionStatus.SettledManually => ResultTone.Closed,
         _ => ResultTone.Info,
-    });
+    };
 
     public static StatusAppearance Of(ResultTone tone) => tone switch
     {

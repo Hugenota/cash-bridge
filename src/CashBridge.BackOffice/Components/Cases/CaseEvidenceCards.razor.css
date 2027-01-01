@@ -1,0 +1,11 @@
+.cards {
+  display: grid;
+  gap: 1rem;
+}
+
+/* All three or one below another, so no source looks less important. */
+@media (width >= 75rem) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

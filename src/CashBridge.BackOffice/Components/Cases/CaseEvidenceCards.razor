@@ -1,0 +1,105 @@
+@inject IStringLocalizer<BackOfficeTexts> Texts
+
+<div class="cards">
+  <EvidenceCard Icon="hub" Heading="CashBridge" Amount="Report?.Amount" Caption="@Texts["Evidence_PerReport"]" IsDifferent="Differs(EvidenceSources.Platform)">
+    <Rows>
+      @TakenBack(Report?.Retracted, Report is not null)
+      <div><dt>@Texts["Evidence_Ordered"]</dt><dd>@TransactionEvents.Format(Case.Amount)</dd></div>
+      <div>
+        <dt>@Texts["Evidence_ReportFrom"]</dt>
+        <dd>
+          @if (Report is null)
+          {
+            @Texts["Data_None"]
+          }
+          else if (Report.JournalSequence is { } number)
+          {
+            @Texts["Evidence_FromJournal", number]
+          }
+          else
+          {
+            <Moment Time="Report.OccurredAt" OnlyTimeToday="true" />
+          }
+        </dd>
+      </div>
+    </Rows>
+  </EvidenceCard>
+
+  <EvidenceCard Icon="local_atm" Heading="@Texts["Evidence_Journal"]" Amount="Results.FirstOrDefault()?.Dispensed" Caption="@Texts["Evidence_PerJournal"]" IsDifferent="Differs(EvidenceSources.Journal)">
+    <Rows>
+      @TakenBack(Results.FirstOrDefault()?.Retracted, Results.Count > 0)
+      <div><dt>@Texts["Evidence_Entry"]</dt><dd>@(Results.FirstOrDefault()?.Sequence.ToString(CultureInfo.CurrentCulture) ?? Texts["Data_None"])</dd></div>
+      @foreach (var older in Results.Skip(1))
+      {
+        <div>
+          <dt>@Texts["Evidence_OlderEntry", older.Sequence]</dt>
+          <dd>
+            @TransactionEvents.Format(older.Dispensed!)@(older.Retracted is { MinorUnits: > 0 } back ? $", {Texts["Event_TakenBack", TransactionEvents.Format(back)]}" : null)
+          </dd>
+        </div>
+      }
+      @if (Case.Journal is { IsIntact: false })
+      {
+        <div><dt>@Texts["Evidence_JournalState"]</dt><dd class="attention">@Texts["Evidence_Broken"]</dd></div>
+      }
+      else if (Case.Journal is { IsTraceMissing: false })
+      {
+        <div><dt>@Texts["Evidence_JournalState"]</dt><dd>@Texts["Evidence_Complete"]</dd></div>
+      }
+    </Rows>
+    <Footer>
+      @if (Case.Journal is null)
+      {
+        <p class="explanation">@Texts["Evidence_NoCommand"]</p>
+      }
+      else if (Case.Journal.IsTraceMissing)
+      {
+        @* It looks calm without this, and that would be read as a proof that no cash came out. *@
+        <Notice Icon="help" Heading="@Texts["Evidence_NoTrace"]">@Texts["Evidence_NoTraceText"]</Notice>
+      }
+      else if (Results.Count == 0)
+      {
+        <p class="explanation">@Texts[Case.Platform.IsClaimed ? "Evidence_NoResult" : "Evidence_NotClaimed"]</p>
+      }
+      @if (Case.Journal is { IsIntact: false, Entries.Count: > 0 })
+      {
+        <p class="explanation">@Texts["Evidence_BrokenText"]</p>
+      }
+    </Footer>
+  </EvidenceCard>
+
+  <EvidenceCard Icon="account_balance" Heading="@Names.ParticipantName(Case.ProviderId)" Amount="Case.Bank.Captured" Caption="@Texts["Evidence_PerBank"]" IsDifferent="Differs(EvidenceSources.Bank)">
+    <Rows>
+      <div><dt>@Texts["Evidence_Hold"]</dt><dd>@(Case.Bank.Held is { } held ? TransactionEvents.Format(held) : Texts["MoneyState_Unknown"])</dd></div>
+      <div><dt>@Texts["Evidence_Refusal"]</dt><dd>@(Case.Bank.Refusal ?? Texts["Data_None"])</dd></div>
+    </Rows>
+  </EvidenceCard>
+</div>
+
+@code {
+  [Parameter, EditorRequired]
+  public CaseDetails Case { get; set; } = default!;
+
+  [Parameter, EditorRequired]
+  public TransactionDetails Transaction { get; set; } = default!;
+
+  [Parameter, EditorRequired]
+  public NameDirectory Names { get; set; } = default!;
+
+  // The API gives the journal in its own order. People read the latest entry first.
+  private IReadOnlyList<JournalEntry> Results => [.. (Case.Journal?.Entries ?? []).Where(entry => entry.Dispensed is not null).Reverse()];
+
+  private HistoryEntry? Report => AtmReport.Find(Transaction);
+
+  private bool Differs(EvidenceSources source) => CaseDifference.Find(Case, Report).HasFlag(source);
+
+  // The amounts are never subtracted. How much the customer took is for a person to judge.
+  private RenderFragment? TakenBack(Money? amount, bool hasResult)
+  {
+    var isUnknown = amount is null && hasResult && Case.Reason == "CashRetracted";
+
+    return amount is not { MinorUnits: > 0 } && !isUnknown
+      ? null
+      : @<div><dt>@Texts["Money_Retracted"]</dt><dd><b>@(amount is null ? Texts["MoneyState_Unknown"] : TransactionEvents.Format(amount))</b></dd></div>;
+  }
+}

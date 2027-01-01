@@ -1,0 +1,55 @@
+@inject IStringLocalizer<AtmTexts> Texts
+@inject DeviceFailures Failures
+
+<RadzenCard class="panel-card failures">
+  <h2 tabindex="-1" @ref="_heading">@Texts["Failures_Title"]</h2>
+  <p class="secondary">@Texts["Failures_Intro"]</p>
+  <FailurePicker Choices="_choices" OnceText="@Texts["Failures_Once"]" Read="Read" Arm="Arm" Clear="Failures.Clear"
+                 OnEnded="async () => await _heading.FocusAsync()" />
+</RadzenCard>
+
+@code {
+  private ElementReference _heading;
+  private IReadOnlyList<FailureChoice> _choices = [];
+
+  protected override void OnInitialized() => _choices =
+  [
+    Describe(DeviceFailure.JamBeforeDispense, "money_off"),
+    Describe(DeviceFailure.PartialDispense, "payments"),
+    Describe(DeviceFailure.DisconnectAfterDispense, "wifi_off"),
+    Describe(DeviceFailure.LateResult, "schedule_send"),
+    Describe(DeviceFailure.DuplicateResult, "content_copy"),
+    Describe(DeviceFailure.CashRetracted, "undo"),
+  ];
+
+  private FailureChoice Describe(DeviceFailure failure, string icon) =>
+    new(failure.ToString(), icon, Texts[$"Failure_{failure}"], Texts[$"Failure_{failure}Text"]);
+
+  private FailureState Read()
+  {
+    var status = Failures.Status;
+
+    return new FailureState([.. status.Armed.Keys], status switch
+    {
+      { IsDisconnected: true, DisconnectedUntil: null } => Progress("wifi_off", "Offline", "OfflineWithoutEnd", "Reconnect"),
+      { IsDisconnected: true } => Progress("wifi_off", "Offline", "OfflineForATime", "Reconnect", status.DisconnectedUntil),
+      { ResultsWaitUntil: { } until } => Progress("schedule_send", "ResultWaits", "ResultWaitsText", "SendResult", until),
+      _ => null,
+    });
+  }
+
+  private FailureProgress Progress(string icon, string heading, string text, string end, DateTimeOffset? until = null) =>
+    new(icon, Texts[$"Failures_{heading}"], Texts[$"Failures_{text}"], Texts[$"Failures_{end}"], until);
+
+  // A lost connection always gets an end here. Without it, a forgotten failure would keep the ATM offline.
+  private void Arm(string name)
+  {
+    var failure = Enum.Parse<DeviceFailure>(name);
+    Failures.Arm(failure, new FailureSettings(Amount: null, Seconds: failure switch
+    {
+      DeviceFailure.DisconnectAfterDispense => 120,
+      DeviceFailure.LateResult => 100,
+      _ => null,
+    }));
+  }
+}
