@@ -3,13 +3,13 @@ name: Images
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
 
 permissions:
   contents: read
 
 concurrency:
-  # Every main commit has its own group and gets its images. A newer push replaces only a PR run.
+  # Every commit on main and develop has its own group and gets its images. A newer push replaces only a PR run.
   group: images-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

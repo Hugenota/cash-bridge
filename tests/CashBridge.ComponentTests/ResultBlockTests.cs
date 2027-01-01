@@ -7,11 +7,11 @@ namespace CashBridge.ComponentTests;
 public sealed class ResultBlockTests : UiTestContext
 {
     [Theory]
-    [InlineData(ResultTone.Info, "result-info")]
-    [InlineData(ResultTone.Success, "result-success")]
-    [InlineData(ResultTone.Attention, "result-attention")]
-    [InlineData(ResultTone.Refused, "result-refused")]
-    [InlineData(ResultTone.Closed, "result-closed")]
+    [InlineData(ResultTone.Info, "tone-info")]
+    [InlineData(ResultTone.Success, "tone-success")]
+    [InlineData(ResultTone.Attention, "tone-attention")]
+    [InlineData(ResultTone.Refused, "tone-refused")]
+    [InlineData(ResultTone.Closed, "tone-closed")]
     public void Result_displayed_hasHeadingDescriptionAndSilentIconInItsTone(ResultTone tone, string expectedClass)
     {
         var result = Render<ResultBlock>(parameters => parameters

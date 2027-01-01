@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -29,6 +30,8 @@ internal sealed partial class AtmEngine(
     private const string SessionSetting = "session";
     private const string AbandonedSetting = "abandoned-session";
     private const string UsedCodeSetting = "used-registration-code";
+    private const string SentJournalSetting = "sent-journal";
+    private const int JournalBatch = 100;
     private static readonly TimeSpan ResultTime = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan UnknownResultTime = TimeSpan.FromSeconds(60);
     /// <summary>Longer than the platform lets a command wait. Without a command until then, there will be none.</summary>
@@ -40,6 +43,10 @@ internal sealed partial class AtmEngine(
 
     private bool _started;
     private bool _isCodeRefused;
+
+    /// <summary>Whether the server has confirmed since the start of the process that it knows no other journal of this device.</summary>
+    private bool _isJournalChecked;
+    private bool _isBreakReported;
     private OwnState? _own;
     private DateTimeOffset _ownCheckedAt;
     private Session? _session;
@@ -268,6 +275,11 @@ internal sealed partial class AtmEngine(
         if (journal.BrokenAt is { } brokenAt)
         {
             LogBroken(brokenAt);
+            if (!_isBreakReported && identities.Current is not null)
+            {
+                await platform.SendJournalAsync([], brokenAt, cancellationToken);
+                _isBreakReported = true;
+            }
 
             return;
         }
@@ -290,6 +302,16 @@ internal sealed partial class AtmEngine(
             _started = true;
         }
 
+        if (!_isJournalChecked)
+        {
+            // Before anything is reported: an old copy of the journal does not know what this device has paid out since.
+            await SendJournalAsync(cancellationToken);
+            if (!_isJournalChecked || journal.BrokenAt is not null)
+            {
+                return;
+            }
+        }
+
         // The money of the previous customer comes before anything else.
         await SendResultsAsync(cancellationToken);
         await GiveBackSessionAsync(cancellationToken);
@@ -301,7 +323,59 @@ internal sealed partial class AtmEngine(
         {
             await FollowSessionAsync(_session, cancellationToken);
         }
-        else if (!platform.IsReachable || _own is not { IsActive: true } || clock.GetUtcNow() - _ownCheckedAt >= StateCheckInterval)
+        else
+        {
+            await SendJournalAsync(cancellationToken);
+            await CheckOwnStateIfDueAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Sends what the server does not have yet. It decides alone what it has, and an entry that was sent twice does no harm.
+    /// </summary>
+    private async Task SendJournalAsync(CancellationToken cancellationToken)
+    {
+        var sent = long.TryParse(journal.ReadSetting(SentJournalSetting), CultureInfo.InvariantCulture, out var known) ? known : 0;
+        while (journal.BrokenAt is null && (!_isJournalChecked || sent < journal.Last))
+        {
+            var count = (int)Math.Clamp(journal.Last - sent, 0, JournalBatch);
+            var batch = Enumerable.Range(1, count).Select(i => journal.ReadSigned(sent + i, identities.Current!)).ToList();
+            var answer = await platform.SendJournalAsync(batch, null, cancellationToken);
+            if (answer.Value is { } position)
+            {
+                if (position.LastSequence > journal.Last)
+                {
+                    // Somebody has put an old copy of the journal back.
+                    journal.Distrust(journal.Last + 1);
+                }
+
+                sent = position.LastSequence;
+                _isJournalChecked |= sent == journal.Last;
+            }
+            else if (answer.Refusal == Refusals.JournalGap && sent > 0)
+            {
+                // The server has less than it once confirmed. From the beginning it finds the place by itself.
+                sent = 0;
+            }
+            else if (answer.Refusal == Refusals.JournalBroken)
+            {
+                journal.Distrust(answer.BrokenFrom ?? 1);
+                _isBreakReported = true;
+            }
+            else
+            {
+                LogJournalRefused(answer.Refusal!);
+
+                return;
+            }
+
+            journal.SaveSetting(SentJournalSetting, sent.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
+    private async Task CheckOwnStateIfDueAsync(CancellationToken cancellationToken)
+    {
+        if (!platform.IsReachable || _own is not { IsActive: true } || clock.GetUtcNow() - _ownCheckedAt >= StateCheckInterval)
         {
             await CheckOwnStateAsync(cancellationToken);
         }
@@ -337,8 +411,10 @@ internal sealed partial class AtmEngine(
         var answer = await platform.RegisterAsync(code, identities.PendingPublicKey(), cancellationToken);
         if (answer.Value is { } registered)
         {
-            if (identities.Current is { } current && current.DeviceId != registered.DeviceId && journal.State.IsUnfinished)
+            if (identities.Current is { } current && current.DeviceId != registered.DeviceId
+                && (journal.State.IsUnfinished || journal.ReadSetting(SessionSetting) is not null))
             {
+                // Also during a session: the customer may have agreed already, and the command is on its way.
                 // The server takes a result only from the device that claimed the command. The key belongs to the other
                 // device now, so the right code will need a new one.
                 identities.DropPending();
@@ -347,6 +423,8 @@ internal sealed partial class AtmEngine(
                 return UnfinishedWork;
             }
 
+            // The server keeps one journal for each device, so another one may know something else.
+            _isJournalChecked &= identities.Current?.DeviceId == registered.DeviceId;
             var next = identities.ReadPending(registered.DeviceId);
             journal.Entrust(identities.Current, next);
             identities.Accept(next);
@@ -675,7 +753,7 @@ internal sealed partial class AtmEngine(
             journal.BrokenAt is not null ? OutOfServiceReason.JournalBroken
             : identities.Current is null ? OutOfServiceReason.NotRegistered
             : journal.State.OpenIntent is not null ? OutOfServiceReason.CashMustBeCounted
-            : _own is null || !platform.IsReachable ? OutOfServiceReason.NoConnection
+            : _own is null || !_isJournalChecked || !platform.IsReachable ? OutOfServiceReason.NoConnection
             : !_own.IsActive ? OutOfServiceReason.Suspended
             : journal.State is not { OpenClaim: null, UnsentResults.Count: 0 } ? OutOfServiceReason.Unfinished
             : planner.Max == 0 ? OutOfServiceReason.NoCash
@@ -691,6 +769,9 @@ internal sealed partial class AtmEngine(
 
     [LoggerMessage(LogLevel.Critical, "The journal was changed from entry {Sequence}. The device stays out of service")]
     private partial void LogBroken(long sequence);
+
+    [LoggerMessage(LogLevel.Error, "The server did not take the journal: {Code}")]
+    private partial void LogJournalRefused(string code);
 
     [LoggerMessage(LogLevel.Information, "Registered as device {DeviceId}")]
     private partial void LogRegistered(Guid deviceId);

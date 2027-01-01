@@ -57,7 +57,7 @@ The provider simulator is also the application of the bank's customer. Open it o
 
 The device simulator is an ATM. An administrator adds it with `POST /admin/devices` and gets a one-time code from `POST /admin/devices/{id}/registration-code`. Start the simulator with that code in `Device:RegistrationCode` (or `DEVICE_REGISTRATION_CODE` in `.env`). A new code replaces a revoked key. The simulator creates its private key and keeps it, together with its journal, outside the repository. Open it in a browser window next to the bank's application: the screen of the ATM has a service panel beside it, where you can register the device, load the cassettes, and read the journal. In Development it can also be operated without a screen under `/service`.
 
-Every commit on `main` that passes the vulnerability scan is also published as four container images, tagged with the full commit SHA:
+Every commit on `main` or `develop` that passes the vulnerability scan is also published as four container images, tagged with the full commit SHA:
 
 ```bash
 docker compose up -d --wait        # PostgreSQL
@@ -106,4 +106,4 @@ Then change the generated class from `public` to `internal`, because only `Contr
 
 The API is a modular monolith. Each project in `src/Modules` keeps its types `internal` and exposes only its `Contracts` namespace and one registration class. Simulators and the BackOffice talk to the API over HTTP and never reference a module. `tests/CashBridge.ArchitectureTests` enforces these rules.
 
-`src/CashBridge.Ui` is the component library shared by all user interfaces: theme, layout, amounts, transaction states, and texts in English and Polish. It references no other project, so simulators stay independent of platform code. A new text needs an entry in both `.resx` files.
+`src/CashBridge.Ui` is the component library shared by all user interfaces: theme, layout, amounts, transaction states, and texts. It references no other project, so simulators stay independent of platform code. All texts are in English and live in `.resx` files.

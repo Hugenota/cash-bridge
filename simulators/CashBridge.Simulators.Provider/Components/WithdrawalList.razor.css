@@ -5,7 +5,7 @@ ul {
 }
 
 li {
-  border-bottom: 1px solid var(--rz-base-300);
+  border-bottom: 1px solid var(--cb-border);
 }
 
 .withdrawal {

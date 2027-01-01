@@ -64,12 +64,12 @@ public sealed class AtmCustomerScreenTests(PostgresFixture postgres) : AtmScreen
     [Fact]
     public async Task QrCode_shown_isDescribedWithoutItsContent()
     {
-        await OpenRegisteredAsync("pl");
+        await OpenRegisteredAsync();
 
         await StartWithdrawalAsync(50_000);
 
-        SeeHeading("Zeskanuj kod aplikacj\u0105 banku");
-        Page.Find("[role=img]").GetAttribute("aria-label").ShouldBe($"Kod QR do wyp\u0142aty 500,00{Zl}");
+        SeeHeading("Scan the code with your bank\u2019s app");
+        Page.Find("[role=img]").GetAttribute("aria-label").ShouldBe($"QR code for a withdrawal of 500.00{Zl}");
         Page.FindAll("[role=img] svg").Count.ShouldBe(1);
         Page.Markup.ShouldNotContain("secret-token");
         Logs.Messages.ShouldNotContain(message => message.Contains("secret-token", StringComparison.Ordinal));
@@ -213,7 +213,7 @@ public sealed class AtmCustomerScreenTests(PostgresFixture postgres) : AtmScreen
         SeeHeading("We are checking the result");
         See(Customer, "The funds stay on hold until this is resolved.", "Transaction number:");
         ButtonsOf(Customer).ShouldBe(["Finish"]);
-        Page.FindAll(".result-attention").Count.ShouldBe(1);
+        Page.FindAll(".result .tone-attention").Count.ShouldBe(1);
 
         await PressAsync("Finish");
         SeeHeading("ATM temporarily out of service");

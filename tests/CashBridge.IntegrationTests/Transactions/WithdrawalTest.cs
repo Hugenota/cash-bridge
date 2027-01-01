@@ -12,21 +12,25 @@ namespace CashBridge.IntegrationTests.Transactions;
 public abstract class WithdrawalTest(PostgresFixture postgres) : ApiTest(postgres)
 {
     protected static readonly Money Amount = new(50_000, Currency.PLN);
+    private protected static readonly WithdrawalTimes Times = new();
     protected static readonly ParticipantId Bank = ParticipantId.New();
 
     /// <summary>
-    /// The API without its worker for provider operations. Moving the clock would wake it up, and it would take
-    /// the operations away from the test.
+    /// The API without its workers for provider operations and deadlines. Moving the clock would wake them up, and they
+    /// would take the work away from the test.
     /// </summary>
     protected IServiceProvider Services => field ??= Api.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
-        services.Remove(services.Single(service => service.ImplementationType == typeof(ProviderOperationsWorker))))).Services;
+    {
+        services.Remove(services.Single(service => service.ImplementationType == typeof(ProviderOperationsWorker)));
+        services.Remove(services.Single(service => service.ImplementationType == typeof(WithdrawalDeadlinesWorker)));
+    })).Services;
 
     protected DateTimeOffset Now => Api.Clock.GetUtcNow();
 
     internal async Task<TransactionId> CreateAsync(params Action<WithdrawalTransaction>[] steps)
     {
         var withdrawal = WithdrawalTransaction.From(new SessionClaimed(
-            SessionId.New(), TransactionId.New(), DeviceId.New(), Bank, OperationType.Withdrawal, Amount, Now));
+            SessionId.New(), TransactionId.New(), DeviceId.New(), Bank, OperationType.Withdrawal, Amount, Now), Times);
         await using (var scope = Services.CreateAsyncScope())
         {
             var context = scope.ServiceProvider.GetRequiredService<TransactionsDbContext>();
@@ -42,9 +46,9 @@ public abstract class WithdrawalTest(PostgresFixture postgres) : ApiTest(postgre
         return withdrawal.Id;
     }
 
-    internal Task<TransactionId> CreateDispensedAsync(long minorUnits) => CreateAsync(
-        w => w.Authorize("hold-1", Amount, "bank", Now),
-        w => w.StartDispensing("device", Now),
+    internal Task<TransactionId> CreateDispensedAsync(long minorUnits, string hold = "hold-1") => CreateAsync(
+        w => w.Authorize(hold, Amount, "bank", Now, Times),
+        w => w.StartDispensing("device", Now, Times),
         w => w.ReportDispense(new Money(minorUnits, Currency.PLN), "device", Now));
 
     /// <summary>One step in its own database transaction, as every endpoint and handler does it.</summary>

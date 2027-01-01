@@ -9,6 +9,8 @@ namespace CashBridge.Devices;
 internal sealed partial class DispenseCommands(
     DevicesDbContext context, CommandBell bell, TimeProvider clock, ILogger<DispenseCommands> logger) : IDispenseCommands
 {
+    private const int MaxProofs = 20;
+
     public async Task OrderAsync(DispenseOrder order, CancellationToken cancellationToken)
     {
         if (await AddAsync(order, cancellationToken))
@@ -33,6 +35,18 @@ internal sealed partial class DispenseCommands(
         }
 
         var answer = command.Withdraw();
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return answer;
+    }
+
+    public async Task<CloseAnswer> CloseAsync(Guid commandId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var command = await LockAsync(commandId, cancellationToken)
+            ?? throw new InvalidOperationException($"Command {commandId} was never ordered, so there is nothing to close.");
+        var answer = command.Close();
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -89,7 +103,17 @@ internal sealed partial class DispenseCommands(
         }
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        if (await LockAsync(id, cancellationToken) is not { } command || command.DeviceId != device)
+        var result = await RecordAsync(entry, entryBytes, signature, key, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return result;
+    }
+
+    /// <summary>Accepts a result whose signature has been verified. Runs in the transaction of the caller.</summary>
+    public async Task<Result> RecordAsync(
+        DispenseResultEntry entry, byte[] entryBytes, byte[] signature, DeviceKey key, CancellationToken cancellationToken)
+    {
+        if (await LockAsync(entry.CommandId, cancellationToken) is not { } command || command.DeviceId != entry.DeviceId)
         {
             return CommandErrors.NotFound;
         }
@@ -100,27 +124,27 @@ internal sealed partial class DispenseCommands(
         }
 
         var first = command.Status == CommandStatus.Claimed;
-        var refusal = command.Report(entry.Dispensed);
-        if (first || (refusal is not null && !await IsKnownAsync(id, entry.Dispensed, cancellationToken)))
+        var refusal = command.Report(entry);
+        if (first || (refusal is not null && await IsNewProofAsync(entry, cancellationToken)))
         {
             context.Add(new DispenseResult
             {
-                CommandId = id,
+                CommandId = command.Id,
                 KeyId = key.Id,
                 Entry = entryBytes,
                 Signature = signature,
                 Dispensed = entry.Dispensed,
+                RetractedMinorUnits = entry.RetractedMinorUnits,
                 IsBinding = first,
                 ReceivedAt = clock.GetUtcNow(),
             });
             if (refusal is not null)
             {
-                command.Contradict(entry.Dispensed);
-                LogContradiction(id, device.Value, entry.Dispensed.MinorUnits, command.Status, command.DispensedMinorUnits);
+                command.Contradict(entry);
+                LogContradiction(command.Id, command.DeviceId.Value, entry.Dispensed.MinorUnits, command.Status, command.DispensedMinorUnits);
             }
 
             await context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
         }
 
         return refusal is null ? Result.Success : refusal;
@@ -153,9 +177,16 @@ internal sealed partial class DispenseCommands(
         return await context.Commands.SingleOrDefaultAsync(command => command.Id == id, cancellationToken);
     }
 
-    private Task<bool> IsKnownAsync(Guid command, Money dispensed, CancellationToken cancellationToken) =>
-        context.Results.AnyAsync(
-            result => result.CommandId == command && result.Dispensed.MinorUnits == dispensed.MinorUnits, cancellationToken);
+    /// <summary>A stolen key could sign any number of different results. A few of them say as much as thousands.</summary>
+    private async Task<bool> IsNewProofAsync(DispenseResultEntry entry, CancellationToken cancellationToken)
+    {
+        var known = await context.Results.AsNoTracking()
+            .Where(result => result.CommandId == entry.CommandId)
+            .Select(result => new { result.Dispensed.MinorUnits, result.RetractedMinorUnits })
+            .ToListAsync(cancellationToken);
+
+        return known.Count < MaxProofs && !known.Contains(new { entry.Dispensed.MinorUnits, entry.RetractedMinorUnits });
+    }
 
     [LoggerMessage(LogLevel.Warning,
         "A signed result contradicts command {CommandId} of device {DeviceId}: {Dispensed} minor units, but the command is {Status} with {Binding}")]

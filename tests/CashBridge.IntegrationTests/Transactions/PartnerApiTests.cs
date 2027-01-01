@@ -181,7 +181,9 @@ public sealed class PartnerApiTests(PostgresFixture postgres) : TransactionsApiT
         {
             var id = await StartAsync();
 
-            var answers = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => StepAsync(id, i % 2 == 0 ? "authorize" : "cancel")));
+            var answers = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => i % 2 == 0
+                ? StepAsync(id, "authorize", new { holdReference = $"hold-{round}", amount = Amount })
+                : StepAsync(id, "cancel")));
 
             var accepted = answers.Where(answer => answer.Status == HttpStatusCode.OK)
                 .Select(answer => answer.Body.GetProperty("status").GetString()).ToList();

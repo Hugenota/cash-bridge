@@ -3,6 +3,7 @@ using CashBridge.Sessions.Contracts;
 using CashBridge.SharedKernel;
 using CashBridge.Transactions.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace CashBridge.Transactions;
 
@@ -12,7 +13,12 @@ namespace CashBridge.Transactions;
 /// Methods that change something must run inside a database transaction, as an endpoint with an idempotency key does.
 /// </summary>
 internal sealed class DeviceSessions(
-    ISessions sessions, ClaimedSessions claimedSessions, DispenseOrders orders, TransactionsDbContext context, TimeProvider clock)
+    ISessions sessions,
+    ClaimedSessions claimedSessions,
+    DispenseOrders orders,
+    TransactionsDbContext context,
+    IOptions<WithdrawalTimes> times,
+    TimeProvider clock)
 {
     public static readonly Error DeviceBusy =
         new("device_busy", "The previous withdrawal of this device has not ended. Wait for it or cancel it.");
@@ -59,7 +65,7 @@ internal sealed class DeviceSessions(
         var withdrawal = await context.Withdrawals.AsNoTracking()
             .SingleOrDefaultAsync(w => w.Id == session.Claim.TransactionId, cancellationToken);
 
-        return View(withdrawal ?? WithdrawalTransaction.From(session.Claim));
+        return View(withdrawal ?? WithdrawalTransaction.From(session.Claim, times.Value));
     }
 
     /// <summary>
@@ -115,7 +121,8 @@ internal sealed class DeviceSessions(
             w => w.DeviceId == deviceId
                 && ((w.Status == WithdrawalStatus.AwaitingAuthorization && w.ExpiresAt > now)
                     || w.Status == WithdrawalStatus.Authorized
-                    || w.Status == WithdrawalStatus.Dispensing),
+                    || w.Status == WithdrawalStatus.Dispensing
+                    || w.Status == WithdrawalStatus.DispenseUnknown),
             cancellationToken);
     }
 

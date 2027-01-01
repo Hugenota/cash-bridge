@@ -1,7 +1,9 @@
 extern alias DeviceSimulator;
 
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using CashBridge.Devices.Contracts;
 using CashBridge.IntegrationTests.Devices;
@@ -291,6 +293,9 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
         /// <summary>Requests whose path ends so are carried out, but the device does not learn about it.</summary>
         public string? LosesAnswer { get; set; }
 
+        /// <summary>Requests whose path ends so get a refusal that the device does not expect.</summary>
+        public string? Refuses { get; set; }
+
         /// <summary>The last access token, to look for it in logs.</summary>
         public AuthenticationHeaderValue? Authorization { get; private set; }
 
@@ -303,6 +308,11 @@ public abstract class AtmTest(PostgresFixture postgres) : DeviceTest(postgres), 
                 if (network.LosesRequest is { } lost && path.EndsWith(lost, StringComparison.Ordinal))
                 {
                     throw new HttpRequestException("The cable is out.");
+                }
+
+                if (network.Refuses is { } refused && path.EndsWith(refused, StringComparison.Ordinal))
+                {
+                    return new HttpResponseMessage(HttpStatusCode.Conflict) { Content = JsonContent.Create(new { code = "invalid_transition" }) };
                 }
 
                 var response = await base.SendAsync(request, cancellationToken);

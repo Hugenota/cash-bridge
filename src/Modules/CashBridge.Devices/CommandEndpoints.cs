@@ -55,18 +55,11 @@ internal static class CommandEndpoints
     private static async Task<IResult> ReportAsync(
         Guid id, SignedEntry request, ClaimsPrincipal user, DispenseCommands commands, CancellationToken cancellationToken)
     {
-        var result = Decode(request.Entry) is { } entry && Decode(request.Signature) is { } signature
+        var result = SignedJson.Decode(request.Entry) is { } entry && SignedJson.Decode(request.Signature) is { } signature
             ? await commands.ReportAsync(id, user.GetDeviceId(), entry, signature, cancellationToken)
             : CommandErrors.SignatureInvalid;
 
         return result.IsSuccess ? TypedResults.NoContent() : Refuse(result.Error);
-    }
-
-    private static byte[]? Decode(string text)
-    {
-        var bytes = new byte[text.Length];
-
-        return Convert.TryFromBase64String(text, bytes, out var length) ? bytes[..length] : null;
     }
 
     private static ProblemHttpResult Refuse(Error error) => error.ToProblem(

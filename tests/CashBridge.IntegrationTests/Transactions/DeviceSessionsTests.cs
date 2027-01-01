@@ -169,9 +169,9 @@ public sealed class DeviceSessionsTests(PostgresFixture postgres) : WithdrawalTe
                 default:
                     await ChangeAsync(id, w => _ = step switch
                     {
-                        "authorize" => w.Authorize("hold-1", Amount, "bank", Now),
+                        "authorize" => w.Authorize("hold-1", Amount, "bank", Now, Times),
                         "decline" => w.Decline("bank", Now),
-                        "start" => w.StartDispensing("device", Now),
+                        "start" => w.StartDispensing("device", Now, Times),
                         "dispense" => w.ReportDispense(Amount, "device", Now),
                         "dispense nothing" => w.ReportDispense(new Money(0, Currency.PLN), "device", Now),
                         _ => throw new ArgumentException(step),

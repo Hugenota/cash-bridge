@@ -130,6 +130,69 @@ namespace CashBridge.Devices.Migrations
                     b.ToTable("device_actions", "devices");
                 });
 
+            modelBuilder.Entity("CashBridge.Devices.DeviceJournal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BreakReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("break_reason");
+
+                    b.Property<DateTimeOffset?>("BrokenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("broken_at");
+
+                    b.Property<long?>("BrokenFrom")
+                        .HasColumnType("bigint")
+                        .HasColumnName("broken_from");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<bool>("IsCurrent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_current");
+
+                    b.Property<string>("KeyId")
+                        .IsRequired()
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key_id");
+
+                    b.Property<string>("LastHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("last_hash");
+
+                    b.Property<long>("LastSequence")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_sequence");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_device_journals");
+
+                    b.HasIndex("DeviceId")
+                        .HasDatabaseName("ix_device_journals_device_id");
+
+                    b.HasIndex("KeyId")
+                        .HasDatabaseName("ix_device_journals_key_id");
+
+                    b.HasIndex(new[] { "DeviceId" }, "Current")
+                        .IsUnique()
+                        .HasDatabaseName("ix_device_journals_current")
+                        .HasFilter("is_current");
+
+                    b.ToTable("device_journals", "devices");
+                });
+
             modelBuilder.Entity("CashBridge.Devices.DeviceKey", b =>
                 {
                     b.Property<string>("Id")
@@ -189,6 +252,14 @@ namespace CashBridge.Devices.Migrations
                     b.Property<long?>("DispensedMinorUnits")
                         .HasColumnType("bigint")
                         .HasColumnName("dispensed_minor_units");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_closed");
+
+                    b.Property<long?>("RetractedMinorUnits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("retracted_minor_units");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -255,6 +326,10 @@ namespace CashBridge.Devices.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("received_at");
 
+                    b.Property<long?>("RetractedMinorUnits")
+                        .HasColumnType("bigint")
+                        .HasColumnName("retracted_minor_units");
+
                     b.Property<byte[]>("Signature")
                         .IsRequired()
                         .HasColumnType("bytea")
@@ -290,6 +365,57 @@ namespace CashBridge.Devices.Migrations
                         .HasFilter("is_binding");
 
                     b.ToTable("dispense_results", "devices");
+                });
+
+            modelBuilder.Entity("CashBridge.Devices.JournalEntry", b =>
+                {
+                    b.Property<Guid>("JournalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("journal_id");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    b.Property<Guid?>("CommandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("command_id");
+
+                    b.Property<byte[]>("Entry")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("entry");
+
+                    b.Property<string>("KeyId")
+                        .IsRequired()
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key_id");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<byte[]>("Signature")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("signature");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("type");
+
+                    b.HasKey("JournalId", "Sequence")
+                        .HasName("pk_journal_entries");
+
+                    b.HasIndex("CommandId")
+                        .HasDatabaseName("ix_journal_entries_command_id");
+
+                    b.HasIndex("KeyId")
+                        .HasDatabaseName("ix_journal_entries_key_id");
+
+                    b.ToTable("journal_entries", "devices");
                 });
 
             modelBuilder.Entity("CashBridge.SharedKernel.Persistence.InboxMessage", b =>
@@ -373,6 +499,23 @@ namespace CashBridge.Devices.Migrations
                         .HasConstraintName("fk_device_actions_devices_device_id");
                 });
 
+            modelBuilder.Entity("CashBridge.Devices.DeviceJournal", b =>
+                {
+                    b.HasOne("CashBridge.Devices.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_device_journals_devices_device_id");
+
+                    b.HasOne("CashBridge.Devices.DeviceKey", null)
+                        .WithMany()
+                        .HasForeignKey("KeyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_device_journals_device_keys_key_id");
+                });
+
             modelBuilder.Entity("CashBridge.Devices.DeviceKey", b =>
                 {
                     b.HasOne("CashBridge.Devices.Device", null)
@@ -408,6 +551,23 @@ namespace CashBridge.Devices.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_dispense_results_device_keys_key_id");
+                });
+
+            modelBuilder.Entity("CashBridge.Devices.JournalEntry", b =>
+                {
+                    b.HasOne("CashBridge.Devices.DeviceJournal", null)
+                        .WithMany()
+                        .HasForeignKey("JournalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_journal_entries_device_journals_journal_id");
+
+                    b.HasOne("CashBridge.Devices.DeviceKey", null)
+                        .WithMany()
+                        .HasForeignKey("KeyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_journal_entries_device_keys_key_id");
                 });
 #pragma warning restore 612, 618
         }

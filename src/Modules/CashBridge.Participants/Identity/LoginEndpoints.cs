@@ -36,7 +36,7 @@ internal static class LoginEndpoints
     }
 
     private static async Task<IResult> SignInAsync(
-        HttpContext http, IAntiforgery antiforgery, PasswordLogin login, CancellationToken cancellationToken, string returnUrl = "")
+        HttpContext http, IAntiforgery antiforgery, PasswordLogin login, StaffSession session, CancellationToken cancellationToken, string returnUrl = "")
     {
         if (!IsAllowed(returnUrl) || !http.Request.HasFormContentType || !await antiforgery.IsRequestValidAsync(http))
         {
@@ -44,12 +44,14 @@ internal static class LoginEndpoints
         }
 
         var form = await http.Request.ReadFormAsync(cancellationToken);
-        if (await login.FindAsync(form["user"].ToString(), form["password"].ToString(), cancellationToken) is not { } user)
+        var address = http.Connection.RemoteIpAddress;
+        if (await login.FindAsync(form["user"].ToString(), form["password"].ToString(), address, cancellationToken) is not { } user)
         {
             return Page(http, antiforgery, "The user name or the password is not correct.");
         }
 
-        return TypedResults.SignIn(PrincipalOf(user), new() { RedirectUri = returnUrl }, IdentityServices.LoginScheme);
+        return TypedResults.SignIn(
+            PrincipalOf(user, await session.BeginAsync(user.Id, cancellationToken)), new() { RedirectUri = returnUrl }, IdentityServices.LoginScheme);
     }
 
     /// <summary>
@@ -60,8 +62,13 @@ internal static class LoginEndpoints
         returnUrl.StartsWith("/connect/authorize?", StringComparison.Ordinal)
         && returnUrl.All(character => character is > ' ' and <= '~');
 
-    private static ClaimsPrincipal PrincipalOf(IdentityUser<Guid> user) => new(new ClaimsIdentity(
-        [new Claim(Claims.Subject, user.Id.ToString()), new Claim(SecurityStamp, user.SecurityStamp!)], IdentityServices.LoginScheme));
+    private static ClaimsPrincipal PrincipalOf(IdentityUser<Guid> user, string session) => new(new ClaimsIdentity(
+        [
+            new Claim(Claims.Subject, user.Id.ToString()),
+            new Claim(SecurityStamp, user.SecurityStamp!),
+            new Claim(StaffSession.Id, session),
+        ],
+        IdentityServices.LoginScheme));
 
     private static IResult Page(HttpContext http, IAntiforgery antiforgery, string? error)
     {

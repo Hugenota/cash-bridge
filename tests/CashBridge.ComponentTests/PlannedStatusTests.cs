@@ -23,13 +23,9 @@ public sealed class PlannedStatusTests : UiTestContext
     public void Statuses_comparedWithBothDiagrams_areTheSame() =>
         Enum.GetNames<TransactionStatus>().ShouldBe(Withdrawal.Union(Deposit), ignoreOrder: true);
 
-    [Theory]
-    [InlineData("en")]
-    [InlineData("pl")]
-    public void EveryStatus_displayed_hasItsOwnText(string language)
+    [Fact]
+    public void EveryStatus_displayed_hasItsOwnText()
     {
-        UseLanguage(language);
-
         var texts = Enum.GetValues<TransactionStatus>().Select(status => Badge(status).QuerySelector(".status-text")!.TextContent).ToList();
 
         texts.ShouldBeUnique();

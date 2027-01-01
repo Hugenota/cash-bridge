@@ -3,9 +3,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CashBridge.Devices.Contracts;
 using CashBridge.IntegrationTests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace CashBridge.IntegrationTests.Devices;
 
@@ -25,6 +27,53 @@ public sealed class CommandResultTests(PostgresFixture postgres) : CommandTest(p
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await EventsAsync(order)).ShouldBe(["devices.dispense_claimed", $"devices.dispense_reported {dispensed}"]);
         (await ProofsAsync(order)).ShouldBe([(dispensed, true)]);
+    }
+
+    [Theory]
+    [InlineData(20_000, 20_000L)]
+    [InlineData(50_000, 50_000L)]
+    [InlineData(0, null)]
+    public async Task Cash_takenBack_isPartOfTheResult(long retracted, long? announced)
+    {
+        var order = await ClaimedOrderAsync();
+        var entry = Entry(order);
+        entry["retracted"] = new JsonObject { ["minorUnits"] = retracted, ["currency"] = "PLN" };
+
+        using var response = await ReportAsync(order.CommandId, entry);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await RetractedAsync(order)).ShouldBe(announced);
+        // The same amount without the cash that came back says something else.
+        using var other = await ReportAsync(order);
+        other.StatusCode.ShouldBe(announced is null ? HttpStatusCode.NoContent : HttpStatusCode.Conflict);
+    }
+
+    [Theory]
+    [InlineData(50_001, "PLN")]
+    [InlineData(-1, "PLN")]
+    [InlineData(1, "EUR")]
+    public async Task Cash_takenBackWithoutSense_isRefused(long retracted, string currency)
+    {
+        var order = await ClaimedOrderAsync();
+        var entry = Entry(order);
+        entry["retracted"] = new JsonObject { ["minorUnits"] = retracted, ["currency"] = currency };
+
+        await ShouldBeRefusedAsync(await ReportAsync(order.CommandId, entry), HttpStatusCode.BadRequest, "result_invalid");
+    }
+
+    [Fact]
+    public async Task ContradictingResults_withoutEnd_areStoredOnlyAtFirst()
+    {
+        var order = await ClaimedOrderAsync();
+        (await ReportAsync(order)).Dispose();
+
+        for (var amount = 1; amount <= 25; amount++)
+        {
+            await ShouldBeRefusedAsync(await ReportAsync(order, amount), HttpStatusCode.Conflict, "result_conflict");
+        }
+
+        (await ProofsAsync(order)).Count.ShouldBe(20);
+        (await EventsAsync(order)).Count.ShouldBe(21);
     }
 
     [Fact]
@@ -227,5 +276,20 @@ public sealed class CommandResultTests(PostgresFixture postgres) : CommandTest(p
             HttpMethod.Post, $"/v1/device/commands/{order.CommandId}/result", new { entry, signature }, Token);
 
         await ShouldBeRefusedAsync(response, HttpStatusCode.BadRequest, "signature_invalid");
+    }
+
+    private async Task<long?> RetractedAsync(DispenseOrder order)
+    {
+        await using var connection = await Postgres.OpenConnectionAsync(CancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT (payload -> 'retracted' ->> 'minorUnits')::bigint FROM devices.outbox_messages
+            WHERE event_name = 'devices.dispense_reported' AND payload ->> 'commandId' = $1
+            """, connection)
+        {
+            Parameters = { new() { Value = order.CommandId.ToString() } },
+        };
+
+        return await command.ExecuteScalarAsync(CancellationToken) as long?;
     }
 }
